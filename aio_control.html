@@ -7,277 +7,1302 @@
 <style>
   :root{
     --bg:#101414;--card:#171d1e;--card2:#202829;--edge:#384243;--accent:#d92027;
-    --text:#f4f4f4;--muted:#aab3b4;--ok:#5ee07a;--err:#ff8585;
+    --text:#f4f4f4;--muted:#aab3b4;--ok:#5ee07a;--err:#ff8585;--warn:#ffb347;
+    --p1:#f28c28;--p2:#e0312f;
   }
   *{box-sizing:border-box}
   html,body{min-height:100%;margin:0}
-  body{background:radial-gradient(1200px 500px at 50% -10%,rgba(217,32,39,.22),transparent 65%),var(--bg);color:var(--text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:18px 16px 40px}
-  .wrap{max-width:920px;margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
-  h1{margin:0;font-size:21px;letter-spacing:.01em}
+  body{background:radial-gradient(1200px 500px at 50% -10%,rgba(217,32,39,.22),transparent 65%),var(--bg);color:var(--text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px 14px 40px}
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+  h1{margin:0;font-size:20px;letter-spacing:.01em}
   h1 span{color:var(--accent)}
   .pill{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--edge);color:var(--muted)}
-  .intro{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.55}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
-  .card{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:10px;background:var(--card)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--edge);padding-bottom:8px}
+  .tabs button{padding:9px 14px;border:1px solid var(--edge);border-radius:8px;background:var(--card);color:var(--muted);font:700 13px Arial,sans-serif;cursor:pointer}
+  .tabs button:hover{border-color:var(--accent);color:#fff}
+  .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tab{display:none}
+  .tab.on{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+  .card{min-width:0;padding:15px;border:1px solid var(--edge);border-radius:10px;background:var(--card)}
   .card.wide{grid-column:1/-1}
   h2{margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#e4e9e9}
-  label{display:block;margin:9px 0 4px;color:#b8c0c0;font-size:12px;font-weight:600}
-  input[type=text],input[type=number]{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 14px Arial,sans-serif}
+  h3{margin:0 0 8px;font-size:13px;color:#e4e9e9}
+  label{display:block;margin:8px 0 4px;color:#b8c0c0;font-size:12px;font-weight:600}
+  input[type=text],input[type=number]{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 13.5px Arial,sans-serif}
   input:focus{outline:2px solid var(--accent);border-color:transparent}
+  input:disabled{opacity:.6}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .p1c{color:#f28c28}.p2c{color:#e0312f}
+  .row3{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:10px}
   .seg{display:flex;gap:6px;flex-wrap:wrap}
   .seg button{flex:1}
   button{padding:8px 11px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:700 13px Arial,sans-serif;cursor:pointer}
-  button:hover{border-color:var(--accent)}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.35;cursor:not-allowed}
   button.on{background:var(--accent);border-color:var(--accent)}
-  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .score-box{display:flex;align-items:center;gap:6px;margin-top:4px}
-  .score-box button{width:36px;padding:8px 0;font-size:16px}
-  .score-box input{text-align:center}
-  .note{margin:9px 0 0;color:#9da8a9;font-size:12px;line-height:1.55}
+  button.primary{background:var(--accent);border-color:var(--accent)}
+  button.ghost{background:transparent}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .note{margin:8px 0 0;color:#9da8a9;font-size:12px;line-height:1.55}
   .note code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:11px Consolas,monospace}
-  .status{min-height:20px;margin-top:12px;font-size:12px;color:var(--ok)}
+  .p1c{color:var(--p1)}.p2c{color:var(--p2)}.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
+  .status{min-height:20px;margin-top:10px;font-size:12px;color:var(--ok)}
   .status.err{color:var(--err)}
-  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
-  .kv:first-of-type{border-top:0}
-  .kv b{color:#fff;font-weight:600;text-align:right}
-  @media(max-width:640px){.row{grid-template-columns:1fr}}
+  .status.muted{color:var(--muted)}
+
+  /* Tab 1: jadwal */
+  .sched-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+  .mcard{padding:12px;border:1px solid var(--edge);border-radius:9px;background:var(--card2)}
+  .mcard.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px rgba(217,32,39,.35)}
+  .mcard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .mnum{font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#e4e9e9}
+  .mbadge{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;display:none}
+  .mcard.active .mbadge{display:inline-block}
+  .score-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .score-box{display:flex;align-items:center;gap:5px}
+  .score-box button{width:30px;padding:6px 0;font-size:15px;flex:none}
+  .score-box input{text-align:center;padding:6px 4px}
+  .timer-display{font-size:44px;font-weight:800;text-align:center;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#fff;margin:2px 0 10px}
+
+  /* Tab 2 */
+  .match-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+  .match-btn{text-align:left;padding:10px 12px;line-height:1.35}
+  .match-btn small{display:block;color:var(--muted);font-weight:600;font-size:11px;margin-top:2px}
+  .match-btn.on small{color:#ffe1df}
+  .active-info{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .info-box{padding:9px 11px;border:1px solid var(--edge);border-radius:7px;background:var(--card2)}
+  .info-box span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+  .info-box b{font-size:15px;word-break:break-word}
+  .seed-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--edge);border-radius:7px;background:var(--card2);font-size:13px}
+  .seed-badge b{color:#fff}
+
+  /* Tab 3 */
+  .step-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+  .step-chip{padding:7px 6px;border:1px solid var(--edge);border-radius:7px;background:var(--card2);text-align:center;font-size:11px;line-height:1.3}
+  .step-chip small{display:block;color:var(--muted);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+  .step-chip b{display:block;font-size:12px;margin-top:2px}
+  .step-chip.done{border-color:#2f5a3a;background:rgba(94,224,122,.08)}
+  .step-chip.now{border-color:var(--accent);background:rgba(217,32,39,.2);box-shadow:0 0 12px rgba(217,32,39,.25)}
+  .now-step{padding:11px 13px;border-radius:8px;background:var(--card2);border-left:5px solid var(--sc,#666);font-size:15px;font-weight:700}
+  .now-step.who-p1{--sc:var(--p1)}.now-step.who-p2{--sc:var(--p2)}.now-step.who-x{--sc:var(--warn)}
+  .pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .pick-btn{position:relative;height:104px;padding:0;overflow:hidden;background:#16080a center/cover no-repeat;border:2px solid var(--edge);display:flex;align-items:flex-end;text-align:left}
+  .pick-btn span{width:100%;padding:18px 8px 7px;background:linear-gradient(transparent,rgba(0,0,0,.9));font-weight:800;font-size:12.5px}
+  .pick-btn small{position:absolute;top:6px;right:6px;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800;background:rgba(0,0,0,.78)}
+  .pick-btn.used{filter:grayscale(.85) brightness(.55)}
+  .pick-btn:not(:disabled):hover{border-color:#fff}
+
+  /* Tab 4 */
+  .stats-names{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .stats-names b{font-size:15px}
+  .scope-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+  .scope-row .seg{flex:1;min-width:200px}
+
+  /* Tab 5 */
+  .instr{margin:0;padding-left:18px;color:#d6dcdc;font-size:13px;line-height:1.7}
+  .instr li{margin-bottom:5px}
+  .instr code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:11px Consolas,monospace}
+  @media(max-width:620px){.row,.row3,.score-row,.active-info{grid-template-columns:1fr}.step-chips{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>IDOFFS <span>AIO Control Panel</span></h1>
-    <span class="pill">Tahap awal · Player &amp; Match</span>
+    <span class="pill" id="globalStatus">siap</span>
   </header>
-  <p class="intro">Panel kontrol terpusat sederhana. Perubahan di sini langsung dikirim ke state <b>tournament.html</b> (<code>mcTourneyState</code>) lewat localStorage + BroadcastChannel, sehingga ikut terbaca oleh overlay tournament, pickban (yang tertaut), dan caster panel bagian playoffs.</p>
 
-  <div class="grid">
-    <section class="card">
-      <h2>Nama Pemain</h2>
-      <div class="row">
-        <div>
-          <label class="p1c" for="p1">Player 1</label>
-          <input type="text" id="p1" data-key="p1" autocomplete="off" spellcheck="false" placeholder="Player 1">
-        </div>
-        <div>
-          <label class="p2c" for="p2">Player 2</label>
-          <input type="text" id="p2" data-key="p2" autocomplete="off" spellcheck="false" placeholder="Player 2">
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label class="p1c" for="p1Sub">Sub-info Player 1 (opsional)</label>
-          <input type="text" id="p1Sub" data-key="p1Sub" autocomplete="off" placeholder="mis. SEED 1 / HE/HIM">
-        </div>
-        <div>
-          <label class="p2c" for="p2Sub">Sub-info Player 2 (opsional)</label>
-          <input type="text" id="p2Sub" data-key="p2Sub" autocomplete="off" placeholder="mis. SEED 4 / HE/HIM">
-        </div>
-      </div>
-      <div class="actions">
-        <button type="button" id="btnSwap">⇄ Tukar P1 / P2</button>
-        <button type="button" id="btnReload">↻ Muat ulang state</button>
-      </div>
-      <p class="note">Mengubah nama pemain otomatis mematikan mode <b>Pemain: Otomatis (JSON)</b> di tournament.html supaya nama manual yang dipakai.</p>
-    </section>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button type="button" data-tab="schedule">1 · Jadwal Match</button>
+    <button type="button" data-tab="match">2 · Match Setting</button>
+    <button type="button" data-tab="pickban">3 · Pick &amp; Ban</button>
+    <button type="button" data-tab="stats">4 · Stats</button>
+    <button type="button" data-tab="help">5 · Instruksi</button>
+  </nav>
 
-    <section class="card">
-      <h2>Info Match</h2>
-      <label for="eventTitle">Judul event (strip kiri)</label>
-      <input type="text" id="eventTitle" data-key="eventTitle" autocomplete="off">
-      <label for="matchInfo">Info match (strip kanan)</label>
-      <input type="text" id="matchInfo" data-key="matchInfo" autocomplete="off">
-      <label>Format Match (Best of)</label>
-      <div class="seg" id="boSeg">
-        <button type="button" data-bo="1">BO1</button>
-        <button type="button" data-bo="3">BO3</button>
-        <button type="button" data-bo="5">BO5</button>
-        <button type="button" data-bo="7">BO7</button>
+  <!-- ============ TAB 1: JADWAL MATCH ============ -->
+  <section class="tab" id="tab-schedule">
+    <div class="grid">
+      <div class="card wide">
+        <h2>Jadwal Match · 4 Match (starting_brb.html)</h2>
+        <div class="sched-grid" id="scheduleList"></div>
+        <p class="note">Format hanya <b>BO3 / BO5</b>. Skor di sini sama dengan skor di Tab Match Setting. Match yang aktif (highlight) diatur dari Tab 2.</p>
       </div>
-      <div class="row" style="margin-top:4px">
-        <div>
-          <label class="p1c">Skor Player 1</label>
-          <div class="score-box">
-            <button type="button" data-score="p1" data-d="-1" aria-label="Kurangi skor P1">−</button>
-            <input type="number" id="scoreP1" min="0" step="1" value="0">
-            <button type="button" data-score="p1" data-d="1" aria-label="Tambah skor P1">+</button>
+      <div class="card">
+        <h2>Countdown Timer (starting_brb.html)</h2>
+        <div class="timer-display" id="brbTimerDisplay">10:00</div>
+        <div class="row">
+          <div><label for="brbMin">Menit</label><input type="number" id="brbMin" min="0" max="180" value="10"></div>
+          <div><label for="brbSec">Detik</label><input type="number" id="brbSec" min="0" max="59" value="0"></div>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="brbStart">Start</button>
+          <button type="button" id="brbPause">Pause</button>
+          <button type="button" id="brbSet">Set / Reset</button>
+          <button type="button" data-brb-preset="5">5m</button>
+          <button type="button" data-brb-preset="10">10m</button>
+          <button type="button" data-brb-preset="15">15m</button>
+        </div>
+        <label class="chk" style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12.5px;color:#d2d8d8"><input type="checkbox" id="brbTimerVisible" checked> Tampilkan countdown timer</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: MATCH SETTING ============ -->
+  <section class="tab" id="tab-match">
+    <div class="grid">
+      <div class="card wide">
+        <h2>Pilih Match Aktif (mengatur tournament.html)</h2>
+        <div class="match-btns" id="matchButtons"></div>
+        <div class="active-info">
+          <div class="info-box"><span class="p1c">Player 1 (dari Tab Jadwal)</span><b id="m2P1">-</b></div>
+          <div class="info-box"><span class="p2c">Player 2 (dari Tab Jadwal)</span><b id="m2P2">-</b></div>
+          <div class="info-box"><span>Match Info (otomatis)</span><b id="m2Info">-</b></div>
+          <div class="info-box"><span>Seed Type (otomatis dari Pick &amp; Ban)</span><b id="m2Seed">-</b></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div>
+            <label class="p1c">Skor Player 1</label>
+            <div class="score-box">
+              <button type="button" data-m2-score="p1" data-d="-1">−</button>
+              <input type="number" id="m2ScoreP1" min="0" step="1" value="0">
+              <button type="button" data-m2-score="p1" data-d="1">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="p2c">Skor Player 2</label>
+            <div class="score-box">
+              <button type="button" data-m2-score="p2" data-d="-1">−</button>
+              <input type="number" id="m2ScoreP2" min="0" step="1" value="0">
+              <button type="button" data-m2-score="p2" data-d="1">+</button>
+            </div>
           </div>
         </div>
-        <div>
-          <label class="p2c">Skor Player 2</label>
-          <div class="score-box">
-            <button type="button" data-score="p2" data-d="-1" aria-label="Kurangi skor P2">−</button>
-            <input type="number" id="scoreP2" min="0" step="1" value="0">
-            <button type="button" data-score="p2" data-d="1" aria-label="Tambah skor P2">+</button>
+        <p class="note">Nama pemain terkunci dari Tab Jadwal (tidak bisa diedit di sini). Mengubah skor di sini langsung memperbarui kartu jadwal di <code>starting_brb.html</code> dan <code>tournament.html</code>; mengubah skor lewat panel <code>starting_brb.html</code> juga otomatis terbaca ke sini. Saat pindah match, highlight di <code>starting_brb.html</code> ikut pindah.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: PICK & BAN ============ -->
+  <section class="tab" id="tab-pickban">
+    <div class="grid">
+      <div class="card wide">
+        <h2>Pick &amp; Ban · Diamond Bracket (BO3 · 5 Seed)</h2>
+        <div class="scope-row">
+          <span class="note" style="margin:0">Player A adalah:</span>
+          <div class="seg" id="pbFirstSeg" style="max-width:420px">
+            <button type="button" data-pb-first="p1" id="pbFirstP1">A = Player 1</button>
+            <button type="button" data-pb-first="p2" id="pbFirstP2">A = Player 2</button>
           </div>
         </div>
+        <div class="step-chips" id="pbStepChips"></div>
+        <div class="now-step" id="pbNow">-</div>
+        <p class="note" id="pbNote"></p>
+        <div class="pb-grid" id="pbGrid"></div>
+        <div class="actions">
+          <button type="button" id="pbUndo">↶ Undo</button>
+          <button type="button" id="pbReset">Reset Draft</button>
+          <span style="flex:1"></span>
+          <span class="seed-badge">Seed aktif: <b id="pbActiveSeed">-</b></span>
+        </div>
+        <p class="note">Urutan: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa 1 seed otomatis jadi Decider (Game 3). Seed type di <code>tournament.html</code> otomatis mengikuti seed game aktif (berdasarkan total skor di Tab 2). Pemenang game/skor diatur di Tab 2.</p>
       </div>
-      <p class="note">Round / game aktif dihitung otomatis dari total skor dan format Best of (sama seperti di tournament.html).</p>
-    </section>
+    </div>
+  </section>
 
-    <section class="card wide">
-      <h2>Status Sinkronisasi</h2>
-      <div class="kv"><span>State</span><b id="stState">mcTourneyState</b></div>
-      <div class="kv"><span>Terakhir diperbarui</span><b id="stTime">-</b></div>
-      <div class="kv"><span>Sumber</span><b id="stSource">-</b></div>
-      <p class="save-status status" id="status" role="status" aria-live="polite"></p>
-      <p class="note">Buka halaman ini di <b>OBS → Docks → Custom Browser Docks</b> dengan URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>, dan pastikan semua Browser Source overlay juga dibuka lewat <b>Local File</b> (<code>file:///</code>) agar sinkron otomatis. Kalau dibuka di Chrome/Edge terpisah, localStorage-nya beda dengan OBS.</p>
-    </section>
-  </div>
+  <!-- ============ TAB 4: STATS ============ -->
+  <section class="tab" id="tab-stats">
+    <div class="grid">
+      <div class="card">
+        <h2>Player Stats · playoff-stats.html</h2>
+        <div class="stats-names"><span class="p1c">P1: <b id="statsP1">-</b></span><span class="p2c">P2: <b id="statsP2">-</b></span></div>
+        <div class="scope-row">
+          <span style="font-size:12px;color:var(--muted)">Scope:</span>
+          <div class="seg" id="statsScopeSeg">
+            <button type="button" data-stats-scope="season">Season ini</button>
+            <button type="button" data-stats-scope="total">All-time</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="btnStatsFetch">Ambil / Refresh P1 &amp; P2</button>
+        </div>
+        <p class="note">Nama pemain otomatis dari match aktif (Tab 2). Data diambil dari API MCSR Ranked lalu ditulis ke state <code>playoff-stats.html</code>.</p>
+        <p class="status muted" id="statsStatus">Belum diambil.</p>
+      </div>
+      <div class="card">
+        <h2>Last Match · last-seed.html</h2>
+        <div class="stats-names"><span class="p1c">P1: <b id="lastP1">-</b></span><span class="p2c">P2: <b id="lastP2">-</b></span></div>
+        <div class="actions">
+          <button type="button" class="primary" id="btnLastFetch">Ambil Last Match (P1 vs P2)</button>
+        </div>
+        <p class="note">Mengambil match ranked terakhir P1 vs P2 dari API MCSR Ranked lalu mengisi split di <code>last-seed.html</code>.</p>
+        <p class="status muted" id="lastStatus">Belum diambil.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 5: INSTRUKSI ============ -->
+  <section class="tab" id="tab-help">
+    <div class="card">
+      <h2>Instruksi Singkat</h2>
+      <ol class="instr">
+        <li><b>Buka AIO:</b> OBS → Docks → Custom Browser Docks → URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>. Semua Browser Source overlay juga dibuka lewat <b>Local File</b> (<code>file:///</code>) agar sinkron.</li>
+        <li><b>Tab 1 · Jadwal Match:</b> isi 4 match (round, waktu, P1, P2, BO3/BO5) dan atur countdown timer.</li>
+        <li><b>Tab 2 · Match Setting:</b> klik Match 1–4 untuk memilih match aktif; nama pemain &amp; match info otomatis diterapkan ke <code>tournament.html</code>. Atur skor di sini atau di Tab 1.</li>
+        <li><b>Tab 3 · Pick &amp; Ban:</b> pilih A = P1/P2, klik seed sesuai langkah (A PICK → B PICK → A BAN → B BAN → Decider otomatis). Seed type tournament ikut game aktif; Undo/Reset tersedia.</li>
+        <li><b>Tab 4 · Stats:</b> klik <b>Ambil / Refresh P1 &amp; P2</b> untuk <code>playoff-stats.html</code>, dan <b>Ambil Last Match</b> untuk <code>last-seed.html</code>.</li>
+        <li><b>Catatan:</b> perubahan dari panel asli overlay (mis. skor di <code>starting_brb.html</code>) otomatis terbaca balik di AIO. Kalau tidak berubah, refresh cache source di OBS.</li>
+      </ol>
+    </div>
+  </section>
 </div>
 
 <script>
 (() => {
   'use strict';
-  const KEY = 'mcTourneyState';
-  const DEFAULTS = {
-    layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
-    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
-    score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
-    auto: { players: false, seed: false, items: false, splits: false, timer: false }
+
+  /* =================== KONSTANTA & HELPER =================== */
+  const KEYS = {
+    brb: 'idoffsStartingBrbOverlay',
+    tourney: 'mcTourneyState',
+    pickban: 'mcPickBanState',
+    stats: 'mcPlayoffStats',
+    last: 'mcLastSeed',
+    aio: 'idoffsAioPanel'
+  };
+  const CHANNEL_NAMES = {
+    brb: 'idoffsStartingBrbChannel',
+    tourney: 'mcTourneyState',
+    pickban: 'mcPickBanState',
+    stats: 'mcPlayoffStats',
+    last: 'mcLastSeed'
   };
   const clone = o => JSON.parse(JSON.stringify(o));
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
-  let bc = null;
-  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(KEY); } catch {}
+  const nowMs = () => Date.now();
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const p2d = n => String(n).padStart(2, '0');
 
-  function readState() {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && typeof s === 'object' && !Array.isArray(s)) {
-        const base = Object.assign(clone(DEFAULTS), s);
-        base.score = Object.assign({ p1: 0, p2: 0 }, s.score || {});
-        base.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, s.auto || {});
-        return base;
-      }
-    } catch {}
-    return clone(DEFAULTS);
-  }
-
-  let state = readState();
-  let lastSource = 'awal';
-
-  function setStatus(msg, err = false) {
-    const el = $('#status');
-    el.textContent = msg;
-    el.classList.toggle('err', err);
-  }
-
-  function writeState(patch, sourceLabel) {
-    const base = readState();                       // baca ulang supaya perubahan dari kontrol lain tidak tertimpa
-    const next = Object.assign({}, base, patch);
-    next.score = Object.assign({ p1: 0, p2: 0 }, base.score || {}, patch.score || {});
-    next.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, base.auto || {}, patch.auto || {});
-    const bo = Math.max(1, Math.min(99, Math.floor(+next.bestOf || 3)));
-    const maxWins = Math.max(1, Math.ceil(bo / 2));
-    const w1 = Math.max(0, Math.min(maxWins, Math.floor(+next.score.p1 || 0)));
-    const w2 = Math.max(0, Math.min(maxWins, Math.floor(+next.score.p2 || 0)));
-    next.bestOf = bo;
-    next.score = { p1: w1, p2: w2 };
-    next.round = String(Math.min(w1 + w2 + 1, bo));
-    next.rev = Date.now() + Math.random();
-    state = next;
-    lastSource = sourceLabel || 'panel';
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch (e) {
-      setStatus('Gagal menyimpan: ' + (e.message || e), true);
-      return false;
+  const CHANNELS = {};
+  try {
+    if ('BroadcastChannel' in window) {
+      Object.entries(CHANNEL_NAMES).forEach(([k, name]) => { CHANNELS[k] = new BroadcastChannel(name); });
     }
-    if (bc) { try { bc.postMessage(next); } catch {} }
-    render(sourceLabel);
-    setStatus('Tersimpan · dikirim ke overlay · ' + new Date().toLocaleTimeString());
-    return true;
+  } catch {}
+  const RAW = {};   // raw localStorage strings terakhir yang sudah diproses
+
+  function readRaw(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
+  function parseJSON(s) { try { return s ? JSON.parse(s) : null; } catch { return null; } }
+  function broadcast(kind, data) { const bc = CHANNELS[kind]; if (bc) { try { bc.postMessage(data); } catch {} } }
+  function setGlobal(msg, err) {
+    const el = $('#globalStatus');
+    el.textContent = msg;
+    el.style.borderColor = err ? 'var(--err)' : '';
+    el.style.color = err ? 'var(--err)' : '';
+  }
+  function setLocalStatus(sel, msg, cls) {
+    const el = $(sel); if (!el) return;
+    el.innerHTML = msg;
+    el.className = 'status ' + (cls || '');
   }
 
-  function render(sourceLabel) {
-    $$('[data-key]').forEach(inp => {
-      if (document.activeElement !== inp) inp.value = state[inp.dataset.key] ?? '';
+  /* =================== DEFAULTS =================== */
+  const BRB_DEFAULT = {
+    mode: 'starting',
+    modes: {
+      starting: { badge: 'EVENT STARTING', line1: 'STARTING', line2: 'SOON', timerLabel: 'STREAM STARTS IN', noteTitle: 'UP NEXT', noteBody: 'Siapkan diri untuk pertandingan hari ini' },
+      brb: { badge: 'INTERMISSION', line1: 'BE RIGHT', line2: 'BACK', timerLabel: 'RETURNING IN', noteTitle: 'PLEASE STAND BY', noteBody: 'Broadcast akan segera dilanjutkan' }
+    },
+    fields: {
+      eventKicker: 'MCSR Ranked · Season 12 Playoffs', eventName: 'Midseason Showdown', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
+      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'Event Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
+    },
+    accent: '#d92027', brandImage: '', backgroundImage: '',
+    showSchedule: true, matchCount: 4,
+    matches: [
+      { stage: 'SEMIFINALS', format: 'BO5', time: '19:00 WIB', p1: 'BLAZEMIND', p2: 'LOWKEY', p1Score: '', p2Score: '', highlight: true },
+      { stage: 'SEMIFINALS', format: 'BO5', time: '20:20 WIB', p1: 'INFUME', p2: 'FEINBERG', p1Score: '', p2Score: '', highlight: false },
+      { stage: '3RD PLACE', format: 'BO5', time: '21:40 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false },
+      { stage: 'GRAND FINALS', format: 'BO5', time: '23:00 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false }
+    ],
+    sponsorCount: 1,
+    sponsors: [{ text: 'Minecraft Speedrunning', image: '', scale: 100 }, { text: '', image: '', scale: 100 }],
+    timer: { visible: true, durationSec: 600, remainingSec: 600, running: false, endTime: 0 }
+  };
+
+  const SPLIT_NAMES = ['Nether', 'Bastion', 'Fortress', 'Blind', 'Stronghold', 'End'];
+  const TOURNEY_DEFAULT = {
+    layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
+    c1: 'Commentator 1', c2: 'Commentator 2',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+    score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
+    seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor',
+    logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: '',
+    items: { p1: [0, 0, 0, 0, 0], p2: [0, 0, 0, 0, 0] },
+    splits: SPLIT_NAMES.map(name => ({ name, a: '', b: '' })),
+    timer: { running: false, start: 0, elapsed: 0 },
+    auto: { players: false, seed: false, items: false, splits: false, timer: false },
+    autoSwap: false, jsonPath: '', rev: 0
+  };
+
+  const DIAMOND_SEQ = 'A-PICK B-PICK A-BAN B-BAN DECIDER';
+  const PB_VERSION = 2;
+  const PB_SEEDS = [
+    { name: 'Village', img: 'seeds/village.jpg' },
+    { name: 'Shipwreck', img: 'seeds/shipwreck.jpg' },
+    { name: 'Desert Temple', img: 'seeds/desert_temple.jpg' },
+    { name: 'Ruined Portal', img: 'seeds/ruined_portal.jpg' },
+    { name: 'Buried Treasure', img: 'seeds/buried_treasure.jpg' }
+  ];
+  const PB_DEFAULT = {
+    version: PB_VERSION,
+    p1: 'Player 1', p2: 'Player 2', score: { p1: 0, p2: 0 }, bestOf: 3,
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+    linkTourney: true, clearBg: false,
+    seeds: PB_SEEDS, seq: DIAMOND_SEQ, first: 'p1',
+    cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {},
+    turnSec: 30, turn: { running: false, end: 0 },
+    logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
+    sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: '', rev: 0
+  };
+
+  const STATS_ROW = (k, label, dir, on = true) => ({ k, label, dir, on, a: '', b: '' });
+  const STATS_DEFAULT = {
+    mode: 'h2h', pill: 'PLAYOFF', title: 'PLAYER STATS', stageText: 'UPPER BRACKET · SEMIFINAL',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE',
+    footer1: 'UP NEXT · BEST OF 5', footer2: 'DATA: MCSR RANKED',
+    p1: 'Player 1', p2: 'Player 2', p1Sub: 'SEED #1', p2Sub: 'SEED #4', p1Country: 'id', p2Country: 'id',
+    showElo: true, scope: 'season', autoFetch: true,
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+    rows: [
+      STATS_ROW('elo', 'Elo Rating', 1), STATS_ROW('rank', 'Global Rank', -1), STATS_ROW('pb', 'Personal Best', -1),
+      STATS_ROW('avg', 'Avg Completion', -1), STATS_ROW('winrate', 'Win Rate', 1), STATS_ROW('matches', 'Matches Played', 1),
+      STATS_ROW('streak', 'Best Win Streak', 1), STATS_ROW('ffrate', 'Forfeit Rate', -1), STATS_ROW('record', 'Tournament Record', 1)
+    ],
+    skin: {
+      p1: { pose: 'cheer', yaw: 28, speed: 1, zoom: 0.85, sway: true },
+      p2: { pose: 'crossed', yaw: -28, speed: 1, zoom: 0.85, sway: true }
+    },
+    anim: 0, rev: 0
+  };
+
+  const LAST_SPLITS = [
+    ['nether', 'Enter Nether', 'story.enter_the_nether'],
+    ['bastion', 'Enter Bastion', 'nether.find_bastion'],
+    ['fortress', 'Enter Fortress', 'nether.find_fortress'],
+    ['blind', 'Blind Portal', 'projectelo.timeline.blind_travel'],
+    ['stronghold', 'Stronghold', 'story.follow_ender_eye'],
+    ['end', 'Enter End', 'story.enter_the_end'],
+    ['finish', 'Finish', 'projectelo.timeline.complete']
+  ];
+  const LAST_DEFAULT = {
+    pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · UPPER BRACKET SEMIFINAL',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE', footer2: '',
+    p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
+    seedOw: '', seedNether: '', matchId: '', jsonPath: '', winner: 'auto', showMs: false, gapScale: 60,
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+    splits: LAST_SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
+    skin: {
+      p1: { pose: 'cheer', yaw: 28, speed: 1, zoom: 0.85, sway: true },
+      p2: { pose: 'crossed', yaw: -28, speed: 1, zoom: 0.85, sway: true }
+    },
+    autoPose: true, anim: 0, rev: 0
+  };
+  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, drafts: {}, seedBackup: {} };
+
+  /* =================== READERS =================== */
+  function readBrb() {
+    const raw = parseJSON(readRaw(KEYS.brb));
+    const base = Object.assign(clone(BRB_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    base.fields = Object.assign(clone(BRB_DEFAULT.fields), raw?.fields || {});
+    base.modes = {
+      starting: Object.assign(clone(BRB_DEFAULT.modes.starting), raw?.modes?.starting || {}),
+      brb: Object.assign(clone(BRB_DEFAULT.modes.brb), raw?.modes?.brb || {})
+    };
+    const rawMatches = Array.isArray(raw?.matches) ? raw.matches : [];
+    base.matches = [0, 1, 2, 3].map(i => Object.assign(clone(BRB_DEFAULT.matches[i]), rawMatches[i] || {}));
+    base.matches.forEach(m => {
+      m.p1Score = m.p1Score == null ? '' : String(m.p1Score);
+      m.p2Score = m.p2Score == null ? '' : String(m.p2Score);
+      // AIO hanya memakai BO3 / BO5; format lama (mis. BO7) dipetakan ke BO5
+      m.format = /^BO3$/i.test(String(m.format || '')) ? 'BO3' : 'BO5';
+      m.highlight = !!m.highlight;
     });
-    const bo = +state.bestOf || 3;
-    $$('#boSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bo === bo));
-    const s1 = $('#scoreP1'), s2 = $('#scoreP2');
-    if (document.activeElement !== s1) s1.value = +(state.score?.p1 || 0);
-    if (document.activeElement !== s2) s2.value = +(state.score?.p2 || 0);
-    $('#stTime').textContent = state.rev ? new Date().toLocaleTimeString() : '-';
-    $('#stSource').textContent = lastSource || '-';
+    base.timer = Object.assign(clone(BRB_DEFAULT.timer), raw?.timer || {});
+    base.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
+    base.matchCount = 4;
+    return base;
+  }
+  function readTourney() {
+    const raw = parseJSON(readRaw(KEYS.tourney));
+    const base = Object.assign(clone(TOURNEY_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    base.score = Object.assign({ p1: 0, p2: 0 }, raw?.score || {});
+    base.auto = Object.assign(clone(TOURNEY_DEFAULT.auto), raw?.auto || {});
+    base.timer = Object.assign(clone(TOURNEY_DEFAULT.timer), raw?.timer || {});
+    base.splits = Array.isArray(raw?.splits) && raw.splits.length ? raw.splits : clone(TOURNEY_DEFAULT.splits);
+    return base;
+  }
+  function readPickBan() {
+    const raw = parseJSON(readRaw(KEYS.pickban));
+    if (!raw || typeof raw !== 'object') return clone(PB_DEFAULT);
+    const s = Object.assign(clone(PB_DEFAULT), raw);
+    if ((+raw.version || 0) < PB_VERSION) {
+      const oldNames = ['village', 'shipwreck', 'desert temple', 'ruined portal', 'jungle temple', 'buried treasure'];
+      const names = (s.seeds || []).map(x => String(x?.name || '').toLowerCase());
+      const isOldDefault = names.length === 6 && oldNames.every((n, i) => names[i] === n);
+      if (isOldDefault) {
+        s.seeds = clone(PB_SEEDS);
+        s.actions = []; s.winners = {}; s.pending = null; s.turn = { running: false, end: 0 };
+        if (s.linkTourney) s.score = { p1: 0, p2: 0 };
+      }
+      const oldSeqMap = {
+        'A-BAN B-BAN A-BAN B-BAN A-BAN DECIDER': 'A-BAN B-BAN A-BAN B-BAN DECIDER',
+        'A-BAN B-BAN A-PICK B-PICK A-BAN DECIDER': 'A-BAN B-BAN A-PICK B-PICK DECIDER',
+        'A-BAN B-BAN A-PICK B-PICK A-PICK DECIDER': DIAMOND_SEQ,
+        'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER': DIAMOND_SEQ
+      };
+      if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
+      s.version = PB_VERSION;
+    }
+    if (!Array.isArray(s.seeds) || !s.seeds.length) s.seeds = clone(PB_SEEDS);
+    if (!Array.isArray(s.actions)) s.actions = [];
+    if (!s.winners || typeof s.winners !== 'object') s.winners = {};
+    s.score = Object.assign({ p1: 0, p2: 0 }, s.score || {});
+    s.turn = Object.assign({ running: false, end: 0 }, s.turn || {});
+    s.mode = s.mode === 'free' ? 'free' : 'seq';
+    return s;
+  }
+  function readStats() {
+    const raw = parseJSON(readRaw(KEYS.stats));
+    const s = Object.assign(clone(STATS_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    s.rows = Array.isArray(raw?.rows) && raw.rows.length ? raw.rows : clone(STATS_DEFAULT.rows);
+    s.skin = Object.assign(clone(STATS_DEFAULT.skin), raw?.skin || {});
+    return s;
+  }
+  function readLast() {
+    const raw = parseJSON(readRaw(KEYS.last));
+    const s = Object.assign(clone(LAST_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    s.splits = Array.isArray(raw?.splits) && raw.splits.length ? raw.splits : clone(LAST_DEFAULT.splits);
+    s.skin = Object.assign(clone(LAST_DEFAULT.skin), raw?.skin || {});
+    return s;
+  }
+  function readAio() {
+    const raw = parseJSON(readRaw(KEYS.aio));
+    const s = Object.assign(clone(AIO_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    s.activeMatch = Math.max(0, Math.min(3, +s.activeMatch || 0));
+    s.activeTab = ['schedule', 'match', 'pickban', 'stats', 'help'].includes(s.activeTab) ? s.activeTab : 'schedule';
+    if (!s.drafts || typeof s.drafts !== 'object') s.drafts = {};
+    if (!s.seedBackup || typeof s.seedBackup !== 'object') s.seedBackup = {};
+    return s;
   }
 
-  function applyRemote(next, source) {
-    if (!next || typeof next !== 'object' || Array.isArray(next)) return;
-    if ((next.rev ?? 0) === state.rev) return;
-    const base = Object.assign(clone(DEFAULTS), next);
-    base.score = Object.assign({ p1: 0, p2: 0 }, next.score || {});
-    base.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, next.auto || {});
-    state = base;
-    lastSource = source || 'overlay lain';
-    render(lastSource);
+  /* =================== INITIAL STATE =================== */
+  let aio = readAio();
+  const S = {
+    brb: readBrb(), tourney: readTourney(), pb: readPickBan(), stats: readStats(), last: readLast()
+  };
+  ['brb', 'tourney', 'pickban', 'stats', 'last'].forEach(kind => { RAW[KEYS[kind]] = readRaw(KEYS[kind]); });
+
+  function saveAio() { try { localStorage.setItem(KEYS.aio, JSON.stringify(aio)); } catch {} }
+
+  function writeState(kind, key, obj) {
+    obj.rev = nowMs() + Math.random();
+    const raw = JSON.stringify(obj);
+    RAW[key] = raw;
+    try { localStorage.setItem(key, raw); } catch (e) { setGlobal('Gagal menyimpan state', true); }
+    S[kind] = obj;
+    broadcast(kind, obj);
+    return obj;
+  }
+  function writeBrb(obj) {
+    writeState('brb', KEYS.brb, obj);
+    renderSchedule();
+    renderTab2();
+    broadcast('brb', obj);
+  }
+  function writeTourney(obj) {
+    writeState('tourney', KEYS.tourney, obj);
+    broadcast('tourney', obj);
+    renderTab2();
+    renderTab3();
+  }
+  function writePickBan(obj) {
+    writeState('pickban', KEYS.pickban, obj);
+    aio.drafts[aio.activeMatch] = clone(obj);
+    saveAio();
+    renderTab3();
+  }
+  function writeStats(obj) {
+    writeState('stats', KEYS.stats, obj);
+    renderTab4();
+  }
+  function writeLast(obj) {
+    writeState('last', KEYS.last, obj);
   }
 
-  /* ---- inputs teks ---- */
-  $$('[data-key]').forEach(inp => inp.addEventListener('input', () => {
-    const key = inp.dataset.key;
-    const patch = { [key]: inp.value };
-    if (key === 'p1' || key === 'p2') patch.auto = { players: false };
-    writeState(patch, 'panel');
-  }));
-
-  /* ---- swap ---- */
-  $('#btnSwap').addEventListener('click', () => {
-    writeState({
-      p1: state.p2, p2: state.p1,
-      p1Sub: state.p2Sub, p2Sub: state.p1Sub,
-      score: { p1: state.score?.p2 || 0, p2: state.score?.p1 || 0 },
-      auto: { players: false }
-    }, 'panel');
-  });
-
-  /* ---- best of ---- */
-  $$('#boSeg button').forEach(b => b.addEventListener('click', () => {
-    writeState({ bestOf: +b.dataset.bo }, 'panel');
-  }));
-
-  /* ---- skor ---- */
-  function setScore(p, value) {
-    writeState({ score: Object.assign({ p1: 0, p2: 0 }, state.score, { [p]: value }) }, 'panel');
+  /* =================== TABS =================== */
+  function renderTabs() {
+    $$('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === aio.activeTab));
+    $$('.tab').forEach(sec => sec.classList.toggle('on', sec.id === 'tab-' + aio.activeTab));
   }
-  $$('[data-score]').forEach(b => b.addEventListener('click', () => {
-    const p = b.dataset.score;
-    setScore(p, (+state.score?.[p] || 0) + (+b.dataset.d));
+  $('#tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    aio.activeTab = b.dataset.tab; saveAio(); renderTabs();
+    if (aio.activeTab === 'pickban') renderTab3();
+    if (aio.activeTab === 'stats') renderTab4();
+  });
+
+  /* =================== TAB 1: JADWAL + TIMER =================== */
+  function boOf(m) { return /BO5/i.test(String(m.format || '')) ? 5 : 3; }
+  function scoreNum(v) { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; }
+  function getActiveMatch() {
+    return S.brb.matches[aio.activeMatch] || BRB_DEFAULT.matches[0];
+  }
+  function activeMatchSnapshot(m) {
+    const bo = boOf(m);
+    return {
+      p1: String(m.p1 || '').trim() || 'Player 1',
+      p2: String(m.p2 || '').trim() || 'Player 2',
+      stage: String(m.stage || '').trim() || 'MATCH',
+      time: String(m.time || '').trim(),
+      bo,
+      score: { p1: scoreNum(m.p1Score), p2: scoreNum(m.p2Score) }
+    };
+  }
+
+  function buildScheduleCards() {
+    $('#scheduleList').innerHTML = [0, 1, 2, 3].map(i => `
+      <div class="mcard" data-sched-card="${i}">
+        <div class="mcard-head"><span class="mnum">Match ${i + 1}</span><span class="mbadge">Aktif</span></div>
+        <div class="row">
+          <div><label>Round / Stage</label><input type="text" data-sched-field="stage" data-i="${i}" autocomplete="off" placeholder="SEMIFINALS"></div>
+          <div><label>Waktu</label><input type="text" data-sched-field="time" data-i="${i}" autocomplete="off" placeholder="19:00 WIB"></div>
+        </div>
+        <div class="row">
+          <div><label class="p1c">Player 1</label><input type="text" data-sched-field="p1" data-i="${i}" autocomplete="off" spellcheck="false" placeholder="Player 1"></div>
+          <div><label class="p2c">Player 2</label><input type="text" data-sched-field="p2" data-i="${i}" autocomplete="off" spellcheck="false" placeholder="Player 2"></div>
+        </div>
+        <div class="row">
+          <div><label>Format</label>
+            <div class="seg" data-sched-bo="${i}">
+              <button type="button" data-bo="BO3">BO3</button><button type="button" data-bo="BO5">BO5</button>
+            </div>
+          </div>
+          <div><label>Skor P1 / P2</label>
+            <div class="score-row">
+              <div class="score-box">
+                <button type="button" data-sched-score="p1" data-i="${i}" data-d="-1">−</button>
+                <input type="number" min="0" step="1" data-sched-score-input="p1" data-i="${i}" placeholder="-">
+                <button type="button" data-sched-score="p1" data-i="${i}" data-d="1">+</button>
+              </div>
+              <div class="score-box">
+                <button type="button" data-sched-score="p2" data-i="${i}" data-d="-1">−</button>
+                <input type="number" min="0" step="1" data-sched-score-input="p2" data-i="${i}" placeholder="-">
+                <button type="button" data-sched-score="p2" data-i="${i}" data-d="1">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  function renderSchedule() {
+    [0, 1, 2, 3].forEach(i => {
+      const card = $(`[data-sched-card="${i}"]`); if (!card) return;
+      const m = S.brb.matches[i];
+      card.classList.toggle('active', i === aio.activeMatch);
+      $$(`[data-sched-field][data-i="${i}"]`).forEach(inp => {
+        if (document.activeElement !== inp) inp.value = m[inp.dataset.schedField] ?? '';
+      });
+      const bo = /BO5/i.test(String(m.format || '')) ? 'BO5' : (/BO3/i.test(String(m.format || '')) ? 'BO3' : '');
+      $$(`[data-sched-bo="${i}"] [data-bo]`).forEach(b => b.classList.toggle('on', b.dataset.bo === bo));
+      ['p1', 'p2'].forEach(p => {
+        const inp = $(`[data-sched-score-input="${p}"][data-i="${i}"]`);
+        if (inp && document.activeElement !== inp) inp.value = m[p + 'Score'] ?? '';
+      });
+    });
+  }
+
+  function updateScheduleField(i, field, value) {
+    if (i < 0 || i > 3) return;
+    const brb = readBrb();
+    if (field === 'format') value = value === 'BO5' ? 'BO5' : 'BO3';
+    brb.matches[i][field] = value;
+    if (field === 'format') {
+      const maxWins = Math.ceil(boOf(brb.matches[i]) / 2);
+      ['p1Score', 'p2Score'].forEach(k => {
+        if (String(brb.matches[i][k] ?? '') === '') return;
+        brb.matches[i][k] = String(Math.min(maxWins, scoreNum(brb.matches[i][k])));
+      });
+    }
+    // jaga highlight selalu sesuai match aktif
+    brb.matches.forEach((m, j) => { m.highlight = (j === aio.activeMatch); });
+    writeBrb(brb);
+    if (i === aio.activeMatch) syncTournamentFromActiveMatch();
+    setGlobal('Jadwal tersimpan');
+  }
+
+  function setScheduleScore(i, p, value) {
+    if (i < 0 || i > 3) return;
+    const brb = readBrb();
+    const maxWins = Math.ceil(boOf(brb.matches[i]) / 2);
+    const clean = value === '' ? '' : String(Math.max(0, Math.min(maxWins, scoreNum(value))));
+    brb.matches[i][p + 'Score'] = clean;
+    writeBrb(brb);
+    if (i === aio.activeMatch) syncTournamentFromActiveMatch();
+    setGlobal('Skor tersimpan');
+  }
+  function bumpScheduleScore(i, p, d) {
+    const brb = readBrb();
+    const cur = scoreNum(brb.matches[i][p + 'Score']);
+    setScheduleScore(i, p, cur + d);
+  }
+
+  $('#scheduleList').addEventListener('input', e => {
+    const t = e.target;
+    const i = +t.dataset.i;
+    if (t.dataset.schedField != null) updateScheduleField(i, t.dataset.schedField, t.value);
+    else if (t.dataset.schedScoreInput != null) {
+      if (t.value === '') setScheduleScore(i, t.dataset.schedScoreInput, '');
+      else setScheduleScore(i, t.dataset.schedScoreInput, t.value);
+    }
+  });
+  $('#scheduleList').addEventListener('click', e => {
+    const bo = e.target.closest('[data-sched-bo] [data-bo]');
+    if (bo) { const i = +bo.closest('[data-sched-bo]').dataset.schedBo; updateScheduleField(i, 'format', bo.dataset.bo); return; }
+    const sc = e.target.closest('[data-sched-score]');
+    if (sc) { bumpScheduleScore(+sc.dataset.i, sc.dataset.schedScore, +sc.dataset.d); }
+  });
+  $('#scheduleList').addEventListener('focusout', e => {
+    if (e.target.dataset.schedScoreInput != null) renderSchedule();
+  });
+
+  /* ---- Timer starting_brb ---- */
+  function brbRemaining() {
+    const t = S.brb.timer || {};
+    if (t.running && t.endTime) return Math.max(0, Math.ceil((t.endTime - nowMs()) / 1000));
+    return Math.max(0, Number(t.remainingSec) || 0);
+  }
+  function fmtTimer(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return p2d(Math.floor(s / 60)) + ':' + p2d(s % 60);
+  }
+  function updateBrbTimer(patch) {
+    const brb = readBrb();
+    brb.timer = Object.assign({}, brb.timer, patch);
+    writeBrb(brb);
+    renderTimerPanel();
+  }
+  function renderTimerPanel() {
+    const t = S.brb.timer || {};
+    const rem = brbRemaining();
+    $('#brbTimerDisplay').textContent = fmtTimer(rem);
+    $('#brbTimerVisible').checked = t.visible !== false;
+    $('#brbStart').classList.toggle('on', !!t.running);
+    $('#brbPause').classList.toggle('on', !t.running);
+  }
+  function setTimerInputs(min, sec) { $('#brbMin').value = min; $('#brbSec').value = sec; }
+  function timerTotalFromInputs() {
+    const m = Math.max(0, parseInt($('#brbMin').value, 10) || 0);
+    const s = Math.max(0, Math.min(59, parseInt($('#brbSec').value, 10) || 0));
+    return m * 60 + s;
+  }
+  $('#brbStart').addEventListener('click', () => {
+    const t = S.brb.timer || {};
+    let rem = brbRemaining() || Number(t.durationSec) || 0;
+    if (rem <= 0) return;
+    updateBrbTimer({ running: true, remainingSec: rem, endTime: nowMs() + rem * 1000 });
+    setGlobal('Timer berjalan');
+  });
+  $('#brbPause').addEventListener('click', () => {
+    const rem = brbRemaining();
+    updateBrbTimer({ running: false, remainingSec: rem, endTime: 0 });
+    setGlobal('Timer dijeda');
+  });
+  $('#brbSet').addEventListener('click', () => {
+    const total = timerTotalFromInputs();
+    updateBrbTimer({ durationSec: total, remainingSec: total, running: false, endTime: 0 });
+    setGlobal('Timer di-set');
+  });
+  $$('[data-brb-preset]').forEach(b => b.addEventListener('click', () => {
+    const sec = (+b.dataset.brbPreset) * 60;
+    setTimerInputs(+b.dataset.brbPreset, 0);
+    updateBrbTimer({ durationSec: sec, remainingSec: sec, running: true, endTime: nowMs() + sec * 1000 });
+    setGlobal('Timer preset ' + b.dataset.brbPreset + 'm berjalan');
   }));
-  $('#scoreP1').addEventListener('input', e => { const v = parseInt(e.target.value, 10); setScore('p1', isNaN(v) ? 0 : v); });
-  $('#scoreP2').addEventListener('input', e => { const v = parseInt(e.target.value, 10); setScore('p2', isNaN(v) ? 0 : v); });
-  $('#scoreP1').addEventListener('blur', () => render());
-  $('#scoreP2').addEventListener('blur', () => render());
+  $('#brbTimerVisible').addEventListener('change', e => {
+    updateBrbTimer({ visible: e.target.checked });
+  });
+  setInterval(() => { renderTimerPanel(); }, 250);
 
-  /* ---- reload manual ---- */
-  $('#btnReload').addEventListener('click', () => {
-    const fresh = readState();
-    state = fresh;
-    lastSource = 'muat ulang';
-    render(lastSource);
-    setStatus('State dimuat ulang dari localStorage.');
+  /* =================== TAB 2: MATCH SETTING =================== */
+  function renderTab2() {
+    if (!S.tourney) return;
+    const t = S.tourney;
+    const activeSnap = activeMatchSnapshot(getActiveMatch());
+    // tombol match
+    const host = $('#matchButtons');
+    host.innerHTML = [0, 1, 2, 3].map(i => {
+      const m = S.brb.matches[i];
+      const s = activeMatchSnapshot(m);
+      const sc = (String(m.p1Score ?? '') === '' && String(m.p2Score ?? '') === '') ? '' : `${scoreNum(m.p1Score)} - ${scoreNum(m.p2Score)}`;
+      return `<button type="button" class="match-btn${i === aio.activeMatch ? ' on' : ''}" data-match-select="${i}">
+        <b>Match ${i + 1}</b> · ${esc(s.stage)} · BO${s.bo}${sc ? ' · ' + esc(sc) : ''}
+        <small>${esc(s.p1)} vs ${esc(s.p2)} · ${esc(s.time || '—')}</small>
+      </button>`;
+    }).join('');
+    $('#m2P1').textContent = activeSnap.p1;
+    $('#m2P2').textContent = activeSnap.p2;
+    $('#m2Info').textContent = `${activeSnap.stage.toUpperCase()} · BO${activeSnap.bo}`;
+    $('#m2Seed').textContent = t.seed || 'Random Seed';
+    const s1 = $('#m2ScoreP1'), s2 = $('#m2ScoreP2');
+    if (document.activeElement !== s1) s1.value = activeSnap.score.p1;
+    if (document.activeElement !== s2) s2.value = activeSnap.score.p2;
+    const maxWins = Math.ceil(activeSnap.bo / 2);
+    s1.max = maxWins; s2.max = maxWins;
+    // tab1 active card badge & seed? renderSchedule handles active
+  }
+
+  $('#matchButtons').addEventListener('click', e => {
+    const b = e.target.closest('[data-match-select]'); if (!b) return;
+    selectActiveMatch(+b.dataset.matchSelect);
   });
 
-  /* ---- sinkron dari tab / overlay lain ---- */
-  if (bc) bc.onmessage = e => { if (e.data && typeof e.data === 'object' && !e.data.live) applyRemote(e.data, 'BroadcastChannel'); };
-  addEventListener('storage', e => {
-    if (e.key !== KEY) return;
-    try { applyRemote(JSON.parse(e.newValue), 'storage event'); } catch {}
+  $('#m2ScoreP1').addEventListener('input', e => setScheduleScore(aio.activeMatch, 'p1', e.target.value));
+  $('#m2ScoreP2').addEventListener('input', e => setScheduleScore(aio.activeMatch, 'p2', e.target.value));
+  $('#m2ScoreP1').addEventListener('blur', () => renderTab2());
+  $('#m2ScoreP2').addEventListener('blur', () => renderTab2());
+  $$('[data-m2-score]').forEach(b => b.addEventListener('click', () => {
+    bumpScheduleScore(aio.activeMatch, b.dataset.m2Score, +b.dataset.d);
+  }));
+
+  /* =================== TAB 3: PICK & BAN =================== */
+  function parseSeq(str) {
+    return String(str || '').toUpperCase().split(/[\s,>|]+/).filter(Boolean).map(tok => {
+      if (/DEC/.test(tok)) return { who: null, type: 'decider' };
+      const who = /^B/.test(tok) ? 'B' : /^A/.test(tok) ? 'A' : null;
+      const type = /PICK/.test(tok) ? 'pick' : /BAN/.test(tok) ? 'ban' : null;
+      return who && type ? { who, type } : null;
+    }).filter(Boolean);
+  }
+  const otherP = p => p === 'p1' ? 'p2' : 'p1';
+  function pbSteps(pb) {
+    const a = pb.first === 'p2' ? 'p2' : 'p1';
+    return parseSeq(pb.seq).map(s => ({ ...s, by: s.who === 'A' ? a : s.who === 'B' ? otherP(a) : null }));
+  }
+  function pbFreeSeeds(pb) {
+    const used = new Set((pb.actions || []).map(x => x.seed));
+    return (pb.seeds || []).map((_, i) => i).filter(i => !used.has(i));
+  }
+  function pbCurrentStep(pb) {
+    if (pb.mode === 'free') return pb.pending && pbFreeSeeds(pb).length ? { ...pb.pending } : null;
+    return pbSteps(pb)[(pb.actions || []).length] || null;
+  }
+  function pbSeedStatus(pb, i) { return (pb.actions || []).find(x => x.seed === i) || null; }
+  function pbGameOrder(pb) { return (pb.actions || []).filter(x => x.type !== 'ban'); }
+  function pbAutoDecider(pb) {
+    const st = pbCurrentStep(pb), free = pbFreeSeeds(pb);
+    if (pb.mode !== 'free' && st && st.type === 'decider' && free.length === 1) {
+      pb.actions.push({ seed: free[0], type: 'decider', by: null });
+    }
+  }
+  function tbPname(p) {
+    const t = S.tourney;
+    const n = p === 'p1' ? (t?.p1 || 'Player 1') : (t?.p2 || 'Player 2');
+    return n || p.toUpperCase();
+  }
+  function activeSeedName(pb, score) {
+    const order = pbGameOrder(pb);
+    if (!order.length) return '';
+    const sc = Math.max(0, (+score?.p1 || 0) + (+score?.p2 || 0));
+    const cur = order[Math.min(sc, order.length - 1)];
+    return String(pb.seeds?.[cur.seed]?.name || '').trim();
+  }
+  function ensureDiamondDraft(pb, resetDraft) {
+    let changed = false;
+    if (pb.mode !== 'seq' || pb.seq !== DIAMOND_SEQ) {
+      if (resetDraft !== false) {
+        pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
+      }
+      pb.mode = 'seq'; pb.seq = DIAMOND_SEQ; changed = true;
+    }
+    if (!Array.isArray(pb.seeds) || pb.seeds.length !== PB_SEEDS.length) {
+      // hanya pakai default kalau pool masih pool lama / kosong
+      const names = (pb.seeds || []).map(x => String(x?.name || '').toLowerCase());
+      const isDefaultSix = names.includes('jungle temple');
+      if (!names.length || isDefaultSix) pb.seeds = clone(PB_SEEDS);
+    }
+    if (changed) pb.rev = nowMs() + Math.random();
+    return changed;
+  }
+
+  function renderTab3() {
+    const pb = S.pb;
+    const t = S.tourney;
+    const steps = pbSteps(pb);
+    const st = pbCurrentStep(pb);
+    const order = pbGameOrder(pb);
+    const scoreSum = Math.max(0, (+t?.score?.p1 || 0) + (+t?.score?.p2 || 0));
+    const activeGame = order.length ? Math.min(scoreSum, order.length - 1) : -1;
+    // A/B toggle
+    $('#pbFirstP1').textContent = 'A = ' + tbPname('p1');
+    $('#pbFirstP2').textContent = 'A = ' + tbPname('p2');
+    $$('#pbFirstSeg [data-pb-first]').forEach(b => b.classList.toggle('on', b.dataset.pbFirst === (pb.first === 'p2' ? 'p2' : 'p1')));
+    // step chips
+    const typeLabel = { ban: 'BAN', pick: 'PICK', decider: 'DECIDER' };
+    const stepKind = (s) => s.type === 'decider' ? 'DECIDER' : `${s.by === 'p1' ? 'P1' : 'P2'} ${typeLabel[s.type]}`;
+    $('#pbStepChips').innerHTML = steps.map((x, i) => {
+      const done = i < (pb.actions || []).length;
+      const isNow = i === (pb.actions || []).length && st;
+      return `<div class="step-chip${done ? ' done' : ''}${isNow ? ' now' : ''}"><small>Langkah ${i + 1}</small><b>${esc(x.who ? (x.by ? tbPname(x.by) : '') : '')}</b>${esc(typeLabel[x.type])}</div>`;
+    }).join('');
+    // now step
+    const nowEl = $('#pbNow');
+    const whoCls = st ? (st.by || 'x') : 'x';
+    nowEl.className = 'now-step who-' + whoCls;
+    if (!steps.length) {
+      nowEl.innerHTML = 'Urutan belum diatur.';
+      $('#pbNote').textContent = 'Klik Reset Draft untuk memakai urutan Diamond Bracket.';
+    } else if (!st) {
+      nowEl.innerHTML = '✔ Draft selesai — semua seed sudah ditentukan.';
+      $('#pbNote').textContent = order.length ? 'Urutan game: ' + order.map((a, i) => `G${i + 1} ${a.type === 'decider' ? 'Decider' : 'Pick ' + tbPname(a.by)} → ${S.pb.seeds[a.seed]?.name || '-'}`).join(' · ') : '';
+    } else {
+      const gameNo = st.type === 'pick' ? (order.length ? order.length + 1 : 1) : null;
+      const gameLabel = st.type === 'pick' ? ` — PICK seed untuk Game ${countPicksSoFar(pb) + 1}` : st.type === 'decider' ? ' — DECIDER (otomatis dari sisa seed)' : ' — BAN seed';
+      nowEl.innerHTML = `Langkah ${(pb.actions || []).length + 1}/${steps.length}: <span class="${st.by ? st.by + 'c' : ''}">${esc(st.by ? tbPname(st.by) : 'Decider')}</span> — ${typeLabel[st.type]}${esc(gameLabel)}`;
+      $('#pbNote').textContent = 'Klik salah satu seed di bawah untuk menerapkan langkah sekarang.';
+    }
+    // grid
+    $('#pbGrid').innerHTML = (pb.seeds || []).map((seed, i) => {
+      const a = pbSeedStatus(pb, i);
+      const tag = a ? `${typeLabel[a.type]}${a.by ? ' · ' + tbPname(a.by) : ''}` : '';
+      return `<button type="button" class="pick-btn${a ? ' used' : ''}" data-pb-seed="${i}" ${a || !st ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
+        ${tag ? `<small>${esc(tag)}</small>` : ''}<span>${i + 1}. ${esc(seed.name)}</span></button>`;
+    }).join('');
+    $('#pbUndo').disabled = !(pb.actions || []).length;
+    const activeName = activeSeedName(pb, t?.score);
+    $('#pbActiveSeed').textContent = activeName || '-';
+    $('#pbReset').disabled = !(pb.actions || []).length && !(pb.winners && Object.keys(pb.winners).length);
+  }
+  function countPicksSoFar(pb) {
+    return (pb.actions || []).filter(a => a.type === 'pick' || a.type === 'decider').length;
+  }
+
+  function commitPickBan(pb) {
+    const t = readTourney();
+    pb.p1 = t.p1; pb.p2 = t.p2; pb.score = Object.assign({ p1: 0, p2: 0 }, t.score || {});
+    pb.bestOf = +t.bestOf || 3; pb.matchInfo = t.matchInfo || '';
+    writePickBan(pb);
+    syncSeedFromDraft({ score: t.score });
+  }
+  function syncSeedFromDraft(opts = {}) {
+    const t = readTourney();
+    const score = opts.score || t.score;
+    const name = activeSeedName(S.pb, score) || 'Random Seed';
+    if (t.seed === name && t.auto?.seed === false) return;
+    t.seed = name;
+    t.auto = Object.assign({}, t.auto, { seed: false });
+    writeTourney(t);
+    renderTab2();
+    renderTab3();
+  }
+  function syncTournamentFromActiveMatch() {
+    const brb = readBrb();
+    const rawMatch = brb.matches[aio.activeMatch];
+    if (!rawMatch) return;
+    const bo = boOf(rawMatch);
+    const snap = activeMatchSnapshot(rawMatch);
+    const maxWins = Math.max(1, Math.ceil(bo / 2));
+    const w1 = Math.min(maxWins, snap.score.p1);
+    const w2 = Math.min(maxWins, snap.score.p2);
+    const t = readTourney();
+    t.p1 = snap.p1; t.p2 = snap.p2; t.p1Sub = ''; t.p2Sub = '';
+    t.bestOf = bo;
+    t.score = { p1: w1, p2: w2 };
+    t.matchInfo = `${snap.stage.toUpperCase()} · BO${bo}`;
+    t.round = String(Math.min(w1 + w2 + 1, bo));
+    t.auto = Object.assign({}, t.auto, { players: false });
+    const seedName = activeSeedName(S.pb, t.score) || 'Random Seed';
+    t.seed = seedName;
+    t.auto = Object.assign({}, t.auto, { seed: false });
+    writeTourney(t);
+  }
+
+  function selectActiveMatch(i) {
+    if (i === aio.activeMatch) {
+      // klik ulang match aktif = terapkan ulang ke tournament
+      const brb = readBrb();
+      brb.matches.forEach((m, j) => { m.highlight = (j === i); });
+      writeBrb(brb);
+      syncTournamentFromActiveMatch();
+      renderAll();
+      setGlobal('Match ' + (i + 1) + ' diterapkan ke tournament');
+      return;
+    }
+    aio.drafts[aio.activeMatch] = clone(S.pb);
+    aio.activeMatch = i;
+    saveAio();
+    // highlight pindah
+    const brb = readBrb();
+    brb.matches.forEach((m, j) => { m.highlight = (j === i); });
+    writeBrb(brb);
+    // muat draft match baru (atau draft baru)
+    const saved = aio.drafts[i];
+    const pb = saved ? Object.assign(clone(PB_DEFAULT), clone(saved)) : freshDraftFrom(S.pb);
+    ensureDiamondDraft(pb, true);
+    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ; pb.pending = null;
+    pb.rev = nowMs() + Math.random();
+    RAW[KEYS.pickban] = JSON.stringify(pb);
+    try { localStorage.setItem(KEYS.pickban, RAW[KEYS.pickban]); } catch {}
+    S.pb = pb;
+    aio.drafts[i] = clone(pb);
+    saveAio();
+    broadcast('pickban', pb);
+    syncTournamentFromActiveMatch();
+    renderAll();
+    setGlobal('Match ' + (i + 1) + ' aktif');
+  }
+  function freshDraftFrom(pb) {
+    const d = clone(PB_DEFAULT);
+    ['seeds', 'first', 'linkTourney', 'clearBg', 'cardView', 'logoImg', 'logoText', 'sponsorLabel', 'sponsor', 'sponsorImg', 'turnSec'].forEach(k => {
+      if (pb && pb[k] !== undefined) d[k] = clone(pb[k]);
+    });
+    d.version = PB_VERSION;
+    if (!Array.isArray(d.seeds) || !d.seeds.length) d.seeds = clone(PB_SEEDS);
+    d.seq = DIAMOND_SEQ; d.mode = 'seq'; d.actions = []; d.winners = {}; d.pending = null;
+    d.turn = { running: false, end: 0 }; d.score = { p1: 0, p2: 0 }; d.bestOf = 3;
+    return d;
+  }
+
+  $('#pbFirstSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-pb-first]'); if (!b) return;
+    const pb = readPickBan();
+    pb.first = b.dataset.pbFirst === 'p2' ? 'p2' : 'p1';
+    commitPickBan(pb);
+    renderTab3();
+    setGlobal('Player A = ' + tbPname(pb.first));
   });
-  setInterval(() => {
+  $('#pbGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-pb-seed]'); if (!b || b.disabled) return;
+    const pb = readPickBan();
+    ensureDiamondDraft(pb, false);
+    const st = pbCurrentStep(pb); if (!st) return;
+    pb.actions.push({ seed: +b.dataset.pbSeed, type: st.type, by: st.by });
+    pbAutoDecider(pb);
+    commitPickBan(pb);
+    renderTab3();
+    setGlobal('Draft diperbarui');
+  });
+  $('#pbUndo').addEventListener('click', () => {
+    const pb = readPickBan();
+    const a = pb.actions.pop();
+    if (pb.mode !== 'free' && a && a.type === 'decider' && pb.actions.length) pb.actions.pop();
+    if (a) delete pb.winners[a.seed];
+    commitPickBan(pb);
+    renderTab3();
+    setGlobal('Undo draft');
+  });
+  $('#pbReset').addEventListener('click', () => {
+    if (!confirm('Reset draft Pick & Ban match aktif?')) return;
+    const pb = readPickBan();
+    pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
+    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ;
+    commitPickBan(pb);
+    renderTab3();
+    setGlobal('Draft di-reset');
+  });
+
+  /* =================== TAB 4: STATS =================== */
+  const API_BASES = ['https://api.mcsrranked.com', 'https://mcsrranked.com/api'];
+  const USER_CACHE_PREFIX = 'mcPlayoffStats:user:';
+  const USER_CACHE_TTL = 2 * 60 * 1000;
+  function readUserCache(name) {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      if (raw && (raw.rev ?? 0) !== state.rev) applyRemote(raw, 'polling');
+      const o = JSON.parse(localStorage.getItem(USER_CACHE_PREFIX + name));
+      if (o && o.data && nowMs() - o.at < USER_CACHE_TTL) return o.data;
     } catch {}
-  }, 700);
+    return null;
+  }
+  function writeUserCache(name, data) {
+    try { localStorage.setItem(USER_CACHE_PREFIX + name, JSON.stringify({ at: nowMs(), data })); } catch {}
+  }
+  async function requestUser(base, name) {
+    let r;
+    try { r = await fetch(base + '/users/' + encodeURIComponent(name), { cache: 'no-store' }); }
+    catch { const e = new Error('tidak bisa menghubungi ' + base.replace(/^https?:\/\//, '') + ' (cek internet)'); e.network = true; throw e; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.status !== 'success' || !j.data) {
+      const detail = j && j.data != null ? (typeof j.data === 'string' ? j.data : JSON.stringify(j.data)) : ('HTTP ' + r.status);
+      const e = new Error(r.status === 429 ? 'rate limit API (429) — coba lagi beberapa menit' : detail);
+      e.httpStatus = r.status; throw e;
+    }
+    return j.data;
+  }
+  async function getUser(name, force = false) {
+    const clean = String(name || '').trim();
+    if (!clean) throw new Error('username kosong');
+    const cacheId = clean.toLowerCase();
+    if (!force) { const cached = readUserCache(cacheId); if (cached) return cached; }
+    let lastErr;
+    for (const base of API_BASES) {
+      try { const data = await requestUser(base, clean); writeUserCache(cacheId, data); return data; }
+      catch (e) { lastErr = e; if (e.httpStatus === 400 || e.httpStatus === 401 || e.httpStatus === 429) break; }
+    }
+    throw lastErr || new Error('gagal mengambil data');
+  }
+  const fmtRun = ms => { ms = Math.round(ms); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+    return m + ':' + p2d(s) + '.' + String(ms % 1000).padStart(3, '0'); };
+  function statsFrom(d, scope) {
+    const s = d.statistics?.[scope] || {}, R = x => +(x?.ranked || 0);
+    const w = R(s.wins), l = R(s.loses), pm = R(s.playedMatches), comp = R(s.completions);
+    return {
+      elo: d.eloRate != null ? String(d.eloRate) : '-',
+      rank: d.eloRank ? '#' + d.eloRank : '-',
+      pb: R(s.bestTime) ? fmtRun(R(s.bestTime)) : '-',
+      avg: comp ? fmtRun(R(s.completionTime) / comp) : '-',
+      winrate: w + l ? (w / (w + l) * 100).toFixed(1) + '%' : '-',
+      matches: String(pm),
+      streak: String(R(s.highestWinStreak)),
+      ffrate: pm ? (R(s.forfeits) / pm * 100).toFixed(1) + '%' : '-'
+    };
+  }
+  function activeMatchNames() {
+    const snap = activeMatchSnapshot(getActiveMatch());
+    return { p1: snap.p1, p2: snap.p2 };
+  }
+  function renderTab4() {
+    const names = activeMatchNames();
+    $('#statsP1').textContent = names.p1;
+    $('#statsP2').textContent = names.p2;
+    $('#lastP1').textContent = names.p1;
+    $('#lastP2').textContent = names.p2;
+    const scope = S.stats.scope === 'total' ? 'total' : 'season';
+    $$('#statsScopeSeg [data-stats-scope]').forEach(b => b.classList.toggle('on', b.dataset.statsScope === scope));
+  }
+  $('#statsScopeSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-stats-scope]'); if (!b) return;
+    const st = readStats();
+    st.scope = b.dataset.statsScope === 'total' ? 'total' : 'season';
+    writeStats(st);
+    setLocalStatus('#statsStatus', 'Scope diubah ke ' + (st.scope === 'total' ? 'All-time' : 'Season ini') + '. Klik Ambil / Refresh untuk memperbarui data.', 'muted');
+  });
+  $('#btnStatsFetch').addEventListener('click', async () => {
+    const btn = $('#btnStatsFetch');
+    const names = activeMatchNames();
+    btn.disabled = true;
+    setLocalStatus('#statsStatus', 'Mengambil data P1 & P2…', 'muted');
+    const base = readStats();
+    const scope = base.scope === 'total' ? 'total' : 'season';
+    base.p1 = names.p1; base.p2 = names.p2;
+    const ok = [], err = [];
+    for (const p of ['p1', 'p2']) {
+      const name = names[p];
+      try {
+        if (!name || /^player\s*\d+$/i.test(name)) throw new Error('nama pemain belum diisi di jadwal');
+        const d = await getUser(name, true);
+        const st = statsFrom(d, scope);
+        base[p] = d.nickname || name;
+        if (d.country) base[p + 'Country'] = d.country;
+        base.rows.forEach(r => { if (r.k in st) r[p === 'p1' ? 'a' : 'b'] = st[r.k]; });
+        ok.push(d.nickname || name);
+      } catch (e) { err.push(`${name}: ${e.message || e}`); }
+    }
+    writeStats(base);
+    btn.disabled = false;
+    if (ok.length) setLocalStatus('#statsStatus', `✓ ${esc(ok.join(' & '))} (${scope === 'total' ? 'All-time' : 'Season ini'}) · ${new Date().toLocaleTimeString()}` + (err.length ? `<br><span class="err">Gagal — ${esc(err.join(' · '))}</span>` : ''), '');
+    else setLocalStatus('#statsStatus', `<span class="err">Gagal — ${esc(err.join(' · '))}</span>`, 'err');
+    setGlobal('Stats diperbarui');
+  });
 
-  render();
-  setStatus('Siap. Perubahan tersimpan otomatis saat diketik.');
+  /* ---- Last match ---- */
+  const normUuid = u => String(u || '').replace(/-/g, '').toLowerCase();
+  async function apiGet(path) {
+    let lastErr;
+    for (const base of API_BASES) {
+      let r;
+      try { r = await fetch(base + path, { cache: 'no-store' }); }
+      catch { lastErr = new Error('tidak bisa menghubungi ' + base.replace(/^https?:\/\//, '') + ' (cek internet)'); continue; }
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || j.status !== 'success') {
+        const detail = j && j.data != null ? (typeof j.data === 'string' ? j.data : JSON.stringify(j.data)) : ('HTTP ' + r.status);
+        lastErr = new Error(r.status === 429 ? 'rate limit API (429)' : detail);
+        if (r.status >= 400 && r.status < 500) throw lastErr;
+        continue;
+      }
+      return j.data;
+    }
+    throw lastErr || new Error('gagal mengambil data');
+  }
+  function advFromTimelines(timelines, completes) {
+    const adv = {};
+    [...(timelines || [])].filter(t => t && t.type).sort((a, b) => (a.time || 0) - (b.time || 0)).forEach(t => {
+      const u = normUuid(t.uuid);
+      // reset/mati: pertahankan progres terakhir sebelum mati
+      if (/^projectelo\.timeline\.reset$/i.test(t.type)) return;
+      adv[u] = adv[u] || {};
+      if (adv[u][t.type] == null) adv[u][t.type] = t.time;
+    });
+    (completes || []).forEach(c => {
+      const u = normUuid(c.uuid || c.player);
+      if (!(c.time > 0)) return;
+      adv[u] = adv[u] || {};
+      if (adv[u]['projectelo.timeline.complete'] == null) adv[u]['projectelo.timeline.complete'] = c.time;
+    });
+    return adv;
+  }
+  function fmtMs(ms, withMs) {
+    ms = Math.max(0, Math.round(ms));
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+    return (h ? h + ':' + p2d(m) : m) + ':' + p2d(s) + (withMs ? '.' + String(ms % 1000).padStart(3, '0') : '');
+  }
+  function applyLastMatch(d, wanted) {
+    const list = d.players || [];
+    if (list.length < 1) throw new Error('match tidak punya data pemain');
+    const find = n => list.find(x => x.nickname.toLowerCase() === String(n || '').trim().toLowerCase());
+    let a = find(wanted.p1), b = find(wanted.p2);
+    if (!a) a = list.find(x => x !== b);
+    if (!b) b = list.find(x => x !== a);
+    const ls = readLast();
+    const typeOf = Object.fromEntries(LAST_SPLITS.map(([k, , t]) => [k, t]));
+    const val = (pl, k) => {
+      if (!pl) return '';
+      const ms = d.adv[pl.uuid]?.[typeOf[k]];
+      if (ms != null) return fmtMs(ms, true);
+      if (k === 'finish' && d.forfeit?.[pl.uuid]) return 'FORFEIT';
+      if (k === 'finish') return 'DNF';
+      return '';
+    };
+    ls.splits.forEach(r => { if (typeOf[r.k]) { r.a = val(a, r.k); r.b = val(b, r.k); } });
+    if (a) { ls.p1 = a.nickname; if (a.country) ls.p1Country = a.country; }
+    if (b) { ls.p2 = b.nickname; if (b.country) ls.p2Country = b.country; }
+    if (d.seedOw != null) ls.seedOw = d.seedOw || '';
+    if (d.seedNether != null) ls.seedNether = d.seedNether || '';
+    if (d.id) ls.matchId = String(d.id);
+    ls.winner = 'auto';
+    ls.anim = (ls.anim || 0) + 1;
+    writeLast(ls);
+    return (a?.nickname || '?') + ' vs ' + (b?.nickname || '?');
+  }
+  $('#btnLastFetch').addEventListener('click', async () => {
+    const btn = $('#btnLastFetch');
+    const names = activeMatchNames();
+    btn.disabled = true;
+    setLocalStatus('#lastStatus', 'Mengambil last match P1 vs P2…', 'muted');
+    try {
+      if (!names.p1 || !names.p2 || /^player\s*\d+$/i.test(names.p1) || /^player\s*\d+$/i.test(names.p2)) throw new Error('nama pemain belum diisi di jadwal');
+      const list = await apiGet(`/users/${encodeURIComponent(names.p1)}/versus/${encodeURIComponent(names.p2)}/matches?count=1`);
+      if (!list?.length) throw new Error(`tidak ada match ${names.p1} vs ${names.p2} di MCSR Ranked`);
+      const id = list[0].id;
+      const m = await apiGet('/matches/' + encodeURIComponent(id));
+      const players = (m.players || []).map(p => ({ uuid: normUuid(p.uuid), nickname: p.nickname, country: p.country }));
+      const forfeit = {};
+      if (m.forfeited && m.result?.uuid) players.forEach(p => { if (p.uuid !== normUuid(m.result.uuid)) forfeit[p.uuid] = true; });
+      const who = applyLastMatch({
+        id: m.id, players, adv: advFromTimelines(m.timelines, m.completions), forfeit,
+        seedOw: m.seed?.overworld || m.seedType || '', seedNether: m.seed?.nether || m.bastionType || ''
+      }, names);
+      setLocalStatus('#lastStatus', `✓ ${esc(who)} · match #${esc(id)} · ${new Date().toLocaleTimeString()}`, '');
+      setGlobal('Last match diperbarui');
+    } catch (e) {
+      setLocalStatus('#lastStatus', `<span class="err">Gagal — ${esc(e.message || e)}</span>`, 'err');
+    }
+    btn.disabled = false;
+  });
+
+  /* =================== EXTERNAL SYNC (polling) =================== */
+  function activeMatchDiffersFromTourney() {
+    const snap = activeMatchSnapshot(getActiveMatch());
+    const t = S.tourney;
+    const bo = +t.bestOf || 3;
+    const w1 = Math.min(Math.ceil(bo / 2), snap.score.p1);
+    const w2 = Math.min(Math.ceil(bo / 2), snap.score.p2);
+    return t.p1 !== snap.p1 || t.p2 !== snap.p2 || bo !== snap.bo ||
+      (+t.score?.p1 || 0) !== w1 || (+t.score?.p2 || 0) !== w2 ||
+      t.matchInfo !== `${snap.stage.toUpperCase()} · BO${snap.bo}`;
+  }
+  function pollExternal() {
+    // BRB / schedule
+    let raw = readRaw(KEYS.brb);
+    if (raw !== RAW[KEYS.brb]) {
+      RAW[KEYS.brb] = raw;
+      S.brb = readBrb();
+      renderSchedule();
+      renderTab2();
+      if (aio.activeTab === 'stats') renderTab4();
+      if (activeMatchDiffersFromTourney()) syncTournamentFromActiveMatch();
+    }
+    // tournament
+    raw = readRaw(KEYS.tourney);
+    if (raw !== RAW[KEYS.tourney]) {
+      RAW[KEYS.tourney] = raw;
+      S.tourney = readTourney();
+      renderTab2();
+      renderTab3();
+    }
+    // pickban
+    raw = readRaw(KEYS.pickban);
+    if (raw !== RAW[KEYS.pickban]) {
+      RAW[KEYS.pickban] = raw;
+      S.pb = readPickBan();
+      renderTab3();
+    }
+    // stats
+    raw = readRaw(KEYS.stats);
+    if (raw !== RAW[KEYS.stats]) {
+      RAW[KEYS.stats] = raw;
+      S.stats = readStats();
+      renderTab4();
+    }
+    // last
+    raw = readRaw(KEYS.last);
+    if (raw !== RAW[KEYS.last]) {
+      RAW[KEYS.last] = raw;
+      S.last = readLast();
+    }
+  }
+  setInterval(pollExternal, 450);
+  ['brb', 'tourney', 'pickban', 'stats', 'last'].forEach(kind => {
+    const bc = CHANNELS[kind];
+    if (bc) bc.onmessage = () => pollExternal();
+  });
+  addEventListener('storage', () => pollExternal());
+
+  /* =================== INIT =================== */
+  function renderAll() {
+    renderTabs();
+    renderSchedule();
+    renderTab2();
+    renderTab3();
+    renderTab4();
+    renderTimerPanel();
+  }
+  buildScheduleCards();
+  // Pastikan draft match aktif memakai format Diamond Bracket (5 seed)
+  {
+    const pb = readPickBan();
+    let changed = ensureDiamondDraft(pb, true);
+    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ;
+    if (changed || pb.mode !== 'seq' || pb.seq !== DIAMOND_SEQ) {
+      pb.rev = nowMs() + Math.random();
+      RAW[KEYS.pickban] = JSON.stringify(pb);
+      try { localStorage.setItem(KEYS.pickban, RAW[KEYS.pickban]); } catch {}
+      S.pb = pb;
+      broadcast('pickban', pb);
+    } else {
+      S.pb = pb;
+    }
+    aio.drafts[aio.activeMatch] = clone(pb);
+    saveAio();
+  }
+  // Isi input timer dari durasi tersimpan
+  {
+    const dur = Math.max(0, Number(S.brb.timer?.durationSec) || 0);
+    setTimerInputs(Math.floor(dur / 60), dur % 60);
+  }
+  renderAll();
+  setGlobal('Siap · perubahan tersimpan otomatis');
 })();
 </script>
 </body>

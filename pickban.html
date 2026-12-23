@@ -452,23 +452,23 @@ const DEFAULT_SEEDS = [
   { name: 'Shipwreck',       img: 'seeds/shipwreck.jpg' },
   { name: 'Desert Temple',   img: 'seeds/desert_temple.jpg' },
   { name: 'Ruined Portal',   img: 'seeds/ruined_portal.jpg' },
-  { name: 'Jungle Temple',   img: 'seeds/jungle_temple.jpg' },
   { name: 'Buried Treasure', img: 'seeds/buried_treasure.jpg' }
 ];
-// Preset untuk pool 6 seed. Total langkah = jumlah seed.
+// Preset untuk pool 5 seed. Total langkah = jumlah seed.
 const PRESETS = [
-  { name: 'BO1', bo: 1, seq: 'A-BAN B-BAN A-BAN B-BAN A-BAN DECIDER' },
-  { name: 'BO3', bo: 3, seq: 'A-BAN B-BAN A-PICK B-PICK A-BAN DECIDER' },
-  { name: 'BO5', bo: 5, seq: 'A-BAN B-BAN A-PICK B-PICK A-PICK DECIDER' },
-  { name: 'BO5 (1 ban)', bo: 5, seq: 'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER' }
+  { name: 'BO1', bo: 1, seq: 'A-BAN B-BAN A-BAN B-BAN DECIDER' },
+  { name: 'BO3', bo: 3, seq: 'A-BAN B-BAN A-PICK B-PICK DECIDER' },
+  { name: 'Diamond Bracket', bo: 3, seq: 'A-PICK B-PICK A-BAN B-BAN DECIDER' }
 ];
+const PB_VERSION = 2;
 const DEFAULT = {
+  version: PB_VERSION,
   p1: 'Player 1', p2: 'Player 2', score: { p1: 0, p2: 0 }, bestOf: 3,
   eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
   linkTourney: true, clearBg: false,
-  seeds: DEFAULT_SEEDS, seq: PRESETS[1].seq, first: 'p1',
+  seeds: DEFAULT_SEEDS, seq: PRESETS[2].seq, first: 'p1',
   cardView: 'slots',      // 'slots' = kartu terisi berurutan (belum dipilih = "?"), 'pool' = semua seed terlihat
-  mode: 'free',           // 'free' = operator pilih aksi lewat tombol, 'seq' = ikut urutan langkah
+  mode: 'seq',            // 'free' = operator pilih aksi lewat tombol, 'seq' = ikut urutan langkah
   pending: null,          // mode bebas: aksi yang sedang dipilih { type, by }
   actions: [],            // [{ seed, type: 'ban'|'pick'|'decider', by: 'p1'|'p2'|null }]
   winners: {},            // { seedIndex: 'p1'|'p2' }
@@ -479,7 +479,34 @@ const DEFAULT = {
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const merge = s => Object.assign(clone(DEFAULT), s && typeof s === 'object' ? s : {});
-let state = (() => { try { return merge(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); } })();
+function loadPickBan(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (!raw || typeof raw !== 'object') return clone(DEFAULT);
+    const s = merge(raw);
+    if ((+raw.version || 0) < PB_VERSION) {
+      // Migrasi default lama (6 seed termasuk Jungle Temple) -> default baru 5 seed.
+      const oldNames = ['village', 'shipwreck', 'desert temple', 'ruined portal', 'jungle temple', 'buried treasure'];
+      const names = (s.seeds || []).map(x => String(x?.name || '').toLowerCase());
+      const isOldDefault = names.length === 6 && oldNames.every((n, i) => names[i] === n);
+      if (isOldDefault) {
+        s.seeds = clone(DEFAULT_SEEDS);
+        s.actions = []; s.winners = {}; s.pending = null; s.turn = { running: false, end: 0 };
+        if (s.linkTourney) s.score = { p1: 0, p2: 0 };
+      }
+      const oldSeqMap = {
+        'A-BAN B-BAN A-BAN B-BAN A-BAN DECIDER': 'A-BAN B-BAN A-BAN B-BAN DECIDER',
+        'A-BAN B-BAN A-PICK B-PICK A-BAN DECIDER': 'A-BAN B-BAN A-PICK B-PICK DECIDER',
+        'A-BAN B-BAN A-PICK B-PICK A-PICK DECIDER': 'A-PICK B-PICK A-BAN B-BAN DECIDER',
+        'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER': 'A-PICK B-PICK A-BAN B-BAN DECIDER'
+      };
+      if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
+      s.version = PB_VERSION;
+    }
+    return s;
+  } catch { return clone(DEFAULT); }
+}
+let state = loadPickBan();
 const readTourney = () => { try { return JSON.parse(localStorage.getItem(TOURNEY_KEY)) || null; } catch { return null; } };
 let tourney = readTourney();
 const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(KEY) : null;
@@ -523,15 +550,22 @@ const pname = p => p ? (V(p) || p.toUpperCase()) : 'Decider';
 const typeLabel = { ban: 'BAN', pick: 'PICK', decider: 'DECIDER' };
 
 /* ---- sinkron seed type ke tournament.html ----
-   Seed yang di-pick (atau decider) untuk game yang sedang aktif otomatis ditulis ke state
-   tournament.html (`mcTourneyState`.seed). Game aktif = game pertama yang belum ada pemenangnya;
-   kalau semua sudah selesai = game terakhir. Saat pick di-undo/reset sampai habis, seed type
-   dikembalikan ke nilai sebelumnya. */
+   Seed untuk game yang sedang aktif otomatis ditulis ke state tournament.html (`mcTourneyState`.seed).
+   Game aktif = total skor series di tournament.html (0 = Game 1, 1 = Game 2, 2 = Decider);
+   kalau state.winners sedang dipakai (mode pickban manual), game pertama tanpa pemenang yang dipakai.
+   Saat pick di-undo/reset sampai habis, seed type dikembalikan ke nilai sebelumnya. */
 function currentGameSeedName(){
   const order = gameOrder();
   if (!order.length) return '';
   const w = state.winners || {};
-  const cur = order.find(a => !w[a.seed]) || order[order.length - 1];
+  let cur;
+  if (Object.keys(w).length) {
+    cur = order.find(a => !w[a.seed]) || order[order.length - 1];
+  } else {
+    const t = readTourney();
+    const sc = t && t.score ? Math.max(0, (+t.score.p1 || 0) + (+t.score.p2 || 0)) : 0;
+    cur = order[Math.min(sc, order.length - 1)];
+  }
   return String(state.seeds[cur.seed]?.name || '').trim();
 }
 let autoSeedTracking = null;   // { applied, previous }
@@ -713,7 +747,10 @@ addEventListener('resize', fitMode);
   function applyTourney(t){
     if (!t || typeof t !== 'object') return;
     if (JSON.stringify(t) === JSON.stringify(tourney)) return;
+    const prevScore = JSON.stringify(tourney?.score || null);
     tourney = t; render(); renderPanel();
+    // Skor series berubah dari tournament/AIO -> seed game aktif ikut pindah
+    if (JSON.stringify(tourney?.score || null) !== prevScore && !Object.keys(state.winners || {}).length) syncTourneySeed();
   }
   if (bc) bc.onmessage = e => apply(e.data);
   if (tbc) tbc.onmessage = e => { if (!e.data?.live) applyTourney(e.data); };
