@@ -35,7 +35,7 @@
     --panel:rgba(10,12,13,.88);
     --pixel:Minecraft,monospace;
     --display:MinecraftTen,Impact,sans-serif;
-    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506;
+    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("background.png") center/cover no-repeat #0a0506;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   [hidden]{display:none !important}
@@ -379,7 +379,7 @@
         <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
         <input id="sponsorLogoInput" type="file" accept="image/*">
         <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
-        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>../Leaderboard Qualifiers/Background.png</code>.</p>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>background.png</code>.</p>
       </section>
     </div>
 
@@ -704,7 +704,7 @@
     const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
     const bg = s.background
       ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
-      : `${baseGrad},url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506`;
+      : `${baseGrad},url("background.png") center/cover no-repeat #0a0506`;
     $('#stage').style.setProperty('--stage-background', bg);
   }
 

@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Seed Match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<!-- Renderer skin 3D (pose & animasi). Kalau gagal dimuat (offline), otomatis pakai gambar skin biasa. -->
+<script src="https://cdn.jsdelivr.net/npm/skinview3d@3.4.2/bundles/skinview3d.bundle.js"></script>
+<!--
+  LAST SEED MATCH — rekap seed terakhir (scene penuh 1920 x 1080, satu halaman: overlay + control panel)
+
+  Menampilkan split kedua pemain + selisihnya: Enter Nether, Bastion, Fortress, Blind Portal, Stronghold, Finish.
+  Ukuran sama seperti playoff-stats.html:
+  - 1920 x 1080 (Browser Source OBS)    -> overlay saja.
+  - 1920 x >1080 (mis. 1920 x 1500)     -> overlay di atas + panel di bawah (crop bawah di OBS).
+  - Browser biasa / Custom Browser Dock -> preview + control panel.
+
+  Sumber data (semua bisa diedit manual setelahnya):
+  - MCSR Ranked API: match terakhir P1 vs P2, atau ID match tertentu.
+  - spectate_match.json (lewat OBS local file/absolute), atau data live terakhir dari tournament.html.
+-->
+<script>
+  const inOBS = typeof window.obsstudio !== 'undefined';
+  const isObsBottom = () => innerWidth === 1920 && innerHeight > 1080;
+  const isOverlayOnly = () => !isObsBottom() && (
+    (innerWidth === 1920 && innerHeight === 1080) ||
+    (inOBS && innerHeight > 0 && Math.abs(innerWidth / innerHeight - 16 / 9) < 0.06));
+  document.documentElement.classList.toggle('obsbottom', isObsBottom());
+  document.documentElement.classList.toggle('control', !isOverlayOnly() && !isObsBottom());
+</script>
+<style>
+  @font-face{font-family:'MinecraftTen';src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'Minecraft';src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --font:'Plus Jakarta Sans',system-ui,sans-serif;
+    --mc-ten:'MinecraftTen','Silkscreen',monospace;
+    --pixel:'Minecraft','Silkscreen',monospace;
+    --hairline:rgba(255,255,255,.10);
+    --grass:#d92027; --crimson-dark:#8f1116; --gold:#ffb347;
+    --text:#fff; --muted:#d7b8b6;
+    --p1:#f28c28; --p2:#e0312f; --win:#5ee07a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
+  body{font-family:var(--font);font-weight:600;color:var(--text)}
+
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    display:grid;grid-template-rows:22px 128px 1fr 104px;
+    background-image:linear-gradient(rgba(10,3,5,.80),rgba(10,3,5,.86)), url('background.png'),
+      radial-gradient(ellipse at 50% 30%,#3a0a10 0%,#140306 60%,#070102 100%);
+    background-size:auto,cover,cover;background-position:center;
+  }
+  .stage::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;
+    background:repeating-linear-gradient(0deg,#fff 0 2px,transparent 2px 8px),repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 8px);
+  }
+  .stage > *{position:relative}
+
+  /* ---------- Strip & header ---------- */
+  .top-strip{
+    display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+    background:linear-gradient(90deg,var(--crimson-dark),var(--grass) 50%,var(--crimson-dark));
+    font-family:var(--pixel);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    text-shadow:1px 1px 0 rgba(0,0,0,.7);
+  }
+  .header{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    border-bottom:2px solid var(--grass);background:rgba(0,0,0,.40);
+  }
+  .hdr-row{display:flex;align-items:center;gap:18px}
+  .pill{
+    font-family:var(--pixel);font-size:16px;letter-spacing:.12em;text-transform:uppercase;
+    padding:6px 14px 5px;background:var(--grass);box-shadow:0 0 18px rgba(217,32,39,.55);
+    text-shadow:1px 1px 0 rgba(0,0,0,.6);
+  }
+  .title{
+    font-family:var(--mc-ten);font-size:62px;line-height:1;letter-spacing:.04em;text-transform:uppercase;
+    text-shadow:3px 3px 0 #000, 0 5px 0 #4a0a0e;
+  }
+  .stage-txt{font-family:var(--pixel);font-size:17px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;text-shadow:2px 2px 0 #000}
+  .stage-txt:empty{display:none}
+
+  /* ---------- Main ---------- */
+  .main{display:grid;grid-template-columns:430px 1fr 430px;min-height:0}
+  .card{
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+    padding:18px 22px 26px;position:relative;overflow:hidden;
+  }
+  .card::before{
+    content:"";position:absolute;left:50%;top:44%;width:420px;height:420px;transform:translate(-50%,-50%);
+    background:radial-gradient(circle,var(--pc) 0%,transparent 66%);opacity:.28;
+  }
+  .card.p1{--pc:var(--p1)} .card.p2{--pc:var(--p2)}
+  .skin{
+    position:relative;width:390px;height:440px;margin-bottom:8px;flex:none;
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  .skin canvas{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 12px 16px rgba(0,0,0,.7));transition:filter .3s}
+  .skin.gl .body{display:none}
+  .body{
+    height:400px;width:auto;image-rendering:pixelated;position:relative;margin-bottom:6px;
+    filter:drop-shadow(0 12px 18px rgba(0,0,0,.75));transition:filter .3s,opacity .3s;
+  }
+  .card.p2 .body{transform:scaleX(-1)}
+  .card.lost .body, .card.lost .skin canvas{filter:drop-shadow(0 12px 18px rgba(0,0,0,.75)) grayscale(.55) brightness(.75)}
+  .crown{
+    position:absolute;top:22px;left:50%;transform:translateX(-50%);display:none;
+    font-family:var(--mc-ten);font-size:30px;letter-spacing:.08em;color:#1a0b00;
+    background:linear-gradient(#ffd77a,var(--gold));padding:8px 20px 4px;
+    box-shadow:0 0 26px rgba(255,179,71,.6), 0 4px 0 #7a4a00;text-shadow:none;
+  }
+  .card.won .crown{display:block}
+  .nameplate{
+    width:100%;position:relative;text-align:center;
+    background:rgba(0,0,0,.6);border:1px solid var(--hairline);border-top:4px solid var(--pc);
+    padding:14px 16px 12px;
+  }
+  .card.won .nameplate{box-shadow:0 0 0 2px var(--gold) inset, 0 0 30px rgba(255,179,71,.25)}
+  .pname{
+    font-family:var(--mc-ten);font-size:42px;line-height:1.05;letter-spacing:.03em;text-transform:uppercase;
+    text-shadow:3px 3px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .pmeta{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;
+    font-family:var(--pixel);font-size:14px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .pmeta img.flag{height:18px;width:auto;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+  .pmeta:empty{display:none}
+  .final{margin-top:10px;font-family:var(--mc-ten);font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:3px 3px 0 #000}
+  .card.won .final{color:var(--gold)}
+  .card.lost .final{color:rgba(255,255,255,.6)}
+  .final small{display:block;font-family:var(--pixel);font-size:12px;letter-spacing:.12em;color:var(--muted);margin-bottom:6px}
+
+  .center{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:20px 24px;min-height:0}
+  .vs-hdr{display:grid;grid-template-columns:240px 1fr 240px;align-items:center;margin-bottom:2px;
+    font-family:var(--pixel);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .vs-hdr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vs-hdr .a{color:var(--p1);text-align:center} .vs-hdr .b{color:var(--p2);text-align:center}
+  .vs-hdr .m{text-align:center}
+  .srow{
+    display:grid;grid-template-columns:240px 1fr 240px;align-items:stretch;
+    background:rgba(0,0,0,.48);border:1px solid var(--hairline);height:82px;flex:none;
+  }
+  .srow:nth-child(even){background:rgba(255,255,255,.035)}
+  .srow.fin{border-color:rgba(255,179,71,.45);background:rgba(40,20,0,.5)}
+  .v{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    font-family:var(--pixel);font-size:30px;font-variant-numeric:tabular-nums;text-shadow:2px 2px 0 #000;
+  }
+  .v .d{font-size:16px;letter-spacing:.04em;color:#ff8a80;min-height:16px}
+  .v .d:empty{display:none}
+  .v.win{color:var(--win);background:linear-gradient(90deg,rgba(94,224,122,.16),transparent)}
+  .v.b.win{background:linear-gradient(270deg,rgba(94,224,122,.16),transparent)}
+  .v.lose{color:rgba(255,255,255,.65)}
+  .v.na{color:rgba(255,255,255,.35);font-size:24px}
+  .mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:0 18px;
+    border-left:1px solid var(--hairline);border-right:1px solid var(--hairline)}
+  .lab{display:flex;align-items:center;gap:10px;font-family:var(--pixel);font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:#fff;white-space:nowrap}
+  .lab .ic{width:24px;height:24px;image-rendering:pixelated}
+  .gapbar{position:relative;width:100%;height:8px;background:rgba(255,255,255,.08)}
+  .gapbar::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
+  .gapbar i{position:absolute;top:0;bottom:0;width:0;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .gapbar i.l{right:50%;background:linear-gradient(270deg,var(--p1),#ffb370)}
+  .gapbar i.r{left:50%;background:linear-gradient(90deg,var(--p2),#ff7a6e)}
+  .gtxt{font-family:var(--pixel);font-size:17px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  .gtxt.l{color:var(--p1)} .gtxt.r{color:var(--p2)}
+  .gtxt.even{color:#fff}
+
+  /* ---------- Footer ---------- */
+  .footer{
+    display:grid;grid-template-columns:420px 1fr 420px;align-items:center;
+    border-top:2px solid var(--grass);background:rgba(0,0,0,.55);
+  }
+  .fbox{height:100%;display:flex;align-items:center;justify-content:center;padding:12px 24px;gap:16px}
+  .fbox img{max-height:78px;max-width:100%;object-fit:contain}
+  .fbox .lbl{font-family:var(--pixel);font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .fbox.sp{border-left:1px solid var(--hairline);flex-direction:column;gap:6px}
+  .fbox.lg{border-right:1px solid var(--hairline)}
+  .logo{font-family:var(--mc-ten);font-size:44px;line-height:1;letter-spacing:.05em;
+    text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 4px 0 #4a4a4a,0 6px 0 #000}
+  .logo .id-red{color:#e0312f}
+  .sponsor{font-family:var(--mc-ten);font-size:26px;text-shadow:2px 2px 0 #000}
+  .seedimg{height:72px;width:128px;object-fit:cover;border:2px solid rgba(255,255,255,.25);box-shadow:0 4px 0 #000}
+  .seedimg[hidden]{display:none}
+  .finfo{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  .finfo.solo{align-items:center;text-align:center}
+  .finfo .t1{font-family:var(--mc-ten);font-size:30px;letter-spacing:.04em;text-transform:uppercase;text-shadow:2px 2px 0 #000}
+  .finfo .t1 .w{color:var(--gold)}
+  .finfo .t2{font-family:var(--pixel);font-size:13px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .finfo .t2:empty{display:none}
+
+  /* ---------- Animasi masuk ---------- */
+  @keyframes inL{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
+  @keyframes inR{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
+  @keyframes inU{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+  @keyframes inD{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{opacity:0;transform:translateX(-50%) scale(.4)}70%{transform:translateX(-50%) scale(1.12)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+  .anim .header{animation:inD .5s both}
+  .anim .card.p1{animation:inL .6s .1s both}
+  .anim .card.p2{animation:inR .6s .1s both}
+  .anim .vs-hdr{animation:inU .4s .25s both}
+  .anim .srow{animation:inU .45s both;animation-delay:calc(.35s + var(--i) * .12s)}
+  .anim .gapbar i{width:0 !important}
+  .anim .card.won .crown{animation:pop .5s 1.3s both}
+  .anim .footer{animation:inU .5s .2s both}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{display:none}
+  html.control, html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control #cp{display:block}
+  html.control .preview-wrap{
+    position:relative;margin:16px 16px 0;max-width:1280px;overflow:hidden;
+    border:1px solid #4a1a1f;border-radius:10px;background:#0e0405;
+  }
+  html.control .preview-wrap .stage{position:absolute;left:0;top:0;transform-origin:0 0}
+  .preview-label{display:none;margin:12px 16px 0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#d7a7a3}
+  html.control .preview-label{display:block}
+  html.obsbottom, html.obsbottom body{width:1920px;height:100%;overflow:hidden;background:transparent}
+  html.obsbottom #cp{
+    display:block;position:fixed;left:0;top:1080px;width:1920px;bottom:0;overflow-y:auto;
+    background:#140607;border-top:4px solid #e0312f;padding:14px 18px 40px
+  }
+  html.obsbottom #cp .grid{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-items:start}
+  html.obsbottom #cp::before{
+    content:"PANEL KONTROL — area di bawah 1080 px ini di-crop di OBS, tidak tampil di siaran";
+    display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#d7a7a3;margin-bottom:8px
+  }
+  #cp{
+    --card:#21090c; --card-2:#2d0d11; --cline:#4a1a1f; --accent:#e0312f; --ok:#4cc46a;
+    font-size:14px;padding:16px;min-width:320px;color:var(--text)
+  }
+  #cp h1{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #cp .status{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--card-2);color:var(--muted)}
+  #cp .status.ok{color:var(--ok)} #cp .status.err{color:#ff7070}
+  #cp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px}
+  #cp .pcard{background:var(--card);border:1px solid var(--cline);border-radius:10px;padding:14px}
+  #cp .pcard.wide{grid-column:1 / -1}
+  #cp h2{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  #cp label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+  #cp input[type=text], #cp input[type=password]{width:100%;background:var(--card-2);border:1px solid var(--cline);border-radius:6px;color:var(--text);
+    padding:8px 10px;font:inherit;font-weight:600}
+  #cp input:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp .row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+  #cp button{font:inherit;font-weight:700;border:1px solid var(--cline);background:var(--card-2);color:var(--text);
+    border-radius:6px;padding:8px 12px;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp button.primary, #cp button.on{background:var(--accent);border-color:var(--accent)}
+  #cp button:disabled{opacity:.5;cursor:wait}
+  #cp .seg{display:flex;gap:6px} #cp .seg button{flex:1}
+  #cp .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  #cp .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #cp .p1c{color:var(--p1)} #cp .p2c{color:var(--p2)}
+  #cp table{width:100%;border-collapse:collapse}
+  #cp .st th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:0 4px 6px}
+  #cp .st td{padding:3px 4px;vertical-align:middle}
+  #cp .st td:first-child{width:34px;text-align:center}
+  #cp .st td.gap{font-size:12px;color:var(--muted);white-space:nowrap;width:120px}
+  #cp .st input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+  #cp .st input[type=text]{padding:6px 8px}
+  #cp .st tr.off input[type=text]{opacity:.4}
+  #cp input[type=range]{width:100%;accent-color:var(--accent)}
+  #cp .rng{display:grid;grid-template-columns:150px 1fr 56px;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--muted)}
+  #cp .rng b{color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
+  #cp .chk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+  #cp .chk input{width:16px;height:16px;accent-color:var(--accent)}
+  #cp .poses{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #cp .poses button{padding:7px 4px;font-size:13px}
+  #cp .poses.locked{opacity:.45}
+  #cp .pcol{background:var(--card-2);border:1px solid var(--cline);border-radius:8px;padding:12px}
+  #cp .pcol h3{font-size:14px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="preview-label">PREVIEW OVERLAY (LIVE) — di OBS (1920×1080) hanya bagian ini yang tampil</div>
+<div class="preview-wrap" id="previewWrap">
+<div class="stage" id="stage">
+  <div class="top-strip"><span data-bind="eventTitle"></span><span data-bind="stripRight"></span></div>
+
+  <div class="header">
+    <div class="hdr-row"><span class="pill" data-bind="pill"></span><span class="title" data-bind="title"></span></div>
+    <div class="stage-txt" data-bind="stageText"></div>
+  </div>
+
+  <div class="main">
+    <div class="card p1" data-card="p1">
+      <div class="crown">WINNER</div>
+      <div class="skin" data-skin="p1"><img class="body" data-body="p1" alt=""></div>
+      <div class="nameplate">
+        <div class="pname" data-bind="p1"></div><div class="pmeta" data-meta="p1"></div>
+        <div class="final" data-final="p1"></div>
+      </div>
+    </div>
+    <div class="center">
+      <div class="vs-hdr"><span class="a" data-bind="p1"></span><span class="m">SPLIT · SELISIH</span><span class="b" data-bind="p2"></span></div>
+      <div id="rows" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div class="card p2" data-card="p2">
+      <div class="crown">WINNER</div>
+      <div class="skin" data-skin="p2"><img class="body" data-body="p2" alt=""></div>
+      <div class="nameplate">
+        <div class="pname" data-bind="p2"></div><div class="pmeta" data-meta="p2"></div>
+        <div class="final" data-final="p2"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="fbox lg" id="logoBox"></div>
+    <div class="fbox">
+      <img class="seedimg" id="seedImg" alt="" hidden>
+      <div class="finfo" id="finfo"><div class="t1" id="footT1"></div><div class="t2" id="footT2"></div></div>
+    </div>
+    <div class="fbox sp"><div class="lbl" data-bind="sponsorLabel"></div><div id="sponsorBox"></div></div>
+  </div>
+</div>
+</div><!-- /preview-wrap -->
+
+<!-- ================= CONTROL PANEL ================= -->
+<div id="cp">
+  <h1>Last Seed Match <span class="status" id="cpStatus">lokal</span></h1>
+  <div class="grid">
+    <div class="pcard">
+      <h2>Ambil data match</h2>
+      <div class="actions">
+        <button class="primary" id="btnVersus">Match terakhir P1 vs P2 (MCSR Ranked)</button>
+      </div>
+      <label>…atau ID match tertentu</label>
+      <div class="row"><input type="text" data-field="matchId" placeholder="mis. 15662971"><button id="btnMatchId">Ambil ID ini</button></div>
+      <label>spectate_match.json (path lokal)</label>
+      <input type="text" data-field="jsonPath" placeholder="C:/Users/NAMA/mcsrranked/spectate_match.json">
+      <div class="actions">
+        <button id="btnJson">Ambil dari JSON</button>
+        <button id="btnTourney">Ambil dari overlay Tournament</button>
+      </div>
+      <p class="note" id="fetchStatus">Mengisi waktu split, nama, negara &amp; tipe seed. "Overlay Tournament" memakai data live terakhir dari tournament.html (browser/OBS yang sama). Private room kadang tidak muncul di API — pakai JSON atau isi manual.</p>
+    </div>
+
+    <div class="pcard">
+      <h2>Tampilan</h2>
+      <div class="actions">
+        <button class="primary" id="btnAnim">▶ Putar animasi masuk</button>
+        <button id="btnSwap">⇄ Tukar pemain</button>
+      </div>
+      <div class="row">
+        <div><label>Label kecil (pill)</label><input type="text" data-field="pill"></div>
+        <div><label>Judul besar</label><input type="text" data-field="title"></div>
+      </div>
+      <label>Babak / game</label>
+      <input type="text" data-field="stageText">
+      <label>Pemenang</label>
+      <div class="seg" id="winSeg"><button data-win="auto">Otomatis</button><button data-win="p1" class="p1c">P1</button><button data-win="p2" class="p2c">P2</button><button data-win="none">Tidak ada</button></div>
+      <label class="chk"><input type="checkbox" id="chkMs"> Tampilkan milidetik di split (finish selalu pakai milidetik)</label>
+      <div class="rng"><span>Skala bar selisih</span><input type="range" id="rngScale" min="10" max="180" step="5"><b id="rngScaleV"></b></div>
+      <p class="note">Bar selisih penuh (setengah lebar) saat selisih ≥ skala ini.</p>
+    </div>
+
+    <div class="pcard">
+      <h2>Pemain</h2>
+      <div class="row3">
+        <div><label class="p1c">Player 1 (username MC)</label><input type="text" data-field="p1"></div>
+        <div><label class="p1c">Sub-info</label><input type="text" data-field="p1Sub" placeholder="SEED #1"></div>
+        <div><label class="p1c">Negara</label><input type="text" data-field="p1Country" placeholder="id"></div>
+      </div>
+      <div class="row3">
+        <div><label class="p2c">Player 2 (username MC)</label><input type="text" data-field="p2"></div>
+        <div><label class="p2c">Sub-info</label><input type="text" data-field="p2Sub" placeholder="SEED #4"></div>
+        <div><label class="p2c">Negara</label><input type="text" data-field="p2Country" placeholder="id"></div>
+      </div>
+      <div class="row">
+        <div><label>Tipe seed (overworld)</label><input type="text" data-field="seedOw" placeholder="BURIED_TREASURE"></div>
+        <div><label>Bastion</label><input type="text" data-field="seedNether" placeholder="STABLES"></div>
+      </div>
+    </div>
+
+    <div class="pcard wide">
+      <h2>Pose Skin 3D</h2>
+      <label class="chk"><input type="checkbox" id="chkAutoPose"> Pose otomatis dari hasil: pemenang <b>&nbsp;Juara</b>, yang kalah <b>&nbsp;Angkat bahu</b> (matikan untuk pilih pose sendiri)</label>
+      <div class="row" id="poseCols" style="margin-top:10px"></div>
+      <p class="note">Pose & animasi pakai renderer 3D (skinview3d). <b>Arah hadap</b> memutar badan kiri/kanan, <b>Goyang</b> membuat badan bergerak pelan supaya tidak kaku.
+        Kalau renderer 3D tidak bisa dimuat (tanpa internet), overlay otomatis pakai gambar skin biasa.</p>
+    </div>
+
+    <div class="pcard wide">
+      <h2>Split (centang = tampil · format m:ss atau m:ss.mmm · isi teks bebas seperti DNF / FF)</h2>
+      <table class="st">
+        <thead><tr><th></th><th>Label</th><th class="p1c" data-label="p1">P1</th><th class="p2c" data-label="p2">P2</th><th>Selisih</th></tr></thead>
+        <tbody id="splitBody"></tbody>
+      </table>
+      <div class="actions"><button id="btnClear">Kosongkan waktu</button></div>
+      <p class="note">Baris <b>Finish</b> menentukan pemenang (mode Otomatis). Yang lebih cepat di tiap split otomatis hijau, selisih tampil di tengah dan di bawah waktu yang kalah.</p>
+    </div>
+
+    <div class="pcard">
+      <h2>Teks, Logo &amp; Sponsor</h2>
+      <div class="row">
+        <div><label>Strip kiri</label><input type="text" data-field="eventTitle"></div>
+        <div><label>Strip kanan</label><input type="text" data-field="stripRight"></div>
+      </div>
+      <label>Footer baris 2 (kosongkan = info seed otomatis)</label>
+      <input type="text" data-field="footer2">
+      <label>Gambar logo (kosongkan = teks IDOFFS)</label>
+      <input type="text" data-field="logoImg">
+      <div class="row">
+        <div><label>Label sponsor</label><input type="text" data-field="sponsorLabel"></div>
+        <div><label>Teks sponsor (jika tanpa gambar)</label><input type="text" data-field="sponsor"></div>
+      </div>
+      <label>Gambar sponsor</label>
+      <input type="text" data-field="sponsorImg">
+    </div>
+
+    <div class="pcard">
+      <h2>OBS WebSocket (opsional)</h2>
+      <p class="note">Pakai hanya kalau overlay di OBS tidak ikut berubah. Aktifkan di OBS: <b>Tools → WebSocket Server Settings</b>.</p>
+      <div class="row">
+        <div><label>Port</label><input type="text" id="wsPort" value="4455"></div>
+        <div><label>Password</label><input type="password" id="wsPass" placeholder="kosong jika tanpa auth"></div>
+      </div>
+      <div class="actions"><button id="btnWs">Hubungkan</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =================== STATE =================== */
+const KEY = 'mcLastSeed';
+const COMPLETE = 'projectelo.timeline.complete';
+// k, label, tipe timeline MCSR, ikon (mc-heads item / kosong)
+const SPLITS = [
+  ['nether',     'Enter Nether',    'story.enter_the_nether'],
+  ['bastion',    'Enter Bastion',   'nether.find_bastion'],
+  ['fortress',   'Enter Fortress',  'nether.find_fortress'],
+  ['blind',      'Blind Portal',    'projectelo.timeline.blind_travel'],
+  ['stronghold', 'Stronghold',      'story.follow_ender_eye'],
+  ['end',        'Enter End',       'story.enter_the_end'],
+  ['finish',     'Finish',          COMPLETE]
+];
+const DEFAULT = {
+  pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · UPPER BRACKET SEMIFINAL',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE',
+  footer2: '',
+  p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
+  seedOw: '', seedNether: '', matchId: '', jsonPath: '',
+  winner: 'auto', showMs: false, gapScale: 60,
+  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+  splits: SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
+  skin: {
+    p1: { pose: 'cheer',   yaw: 28,  speed: 1, zoom: 0.85, sway: true },
+    p2: { pose: 'crossed', yaw: -28, speed: 1, zoom: 0.85, sway: true }
+  },
+  autoPose: true,   // pemenang otomatis pose "Juara", yang kalah "Angkat bahu"
+  anim: 0, rev: 0
+};
+// Daftar pose: animasi bawaan skinview3d + pose buatan sendiri (lihat CUSTOM_POSES)
+const POSES = [
+  ['idle', 'Diam'], ['walk', 'Jalan'], ['run', 'Lari'], ['wave', 'Lambai'],
+  ['crouch', 'Jongkok'], ['hit', 'Pukul'], ['cheer', 'Sorak'], ['victory', 'Juara'],
+  ['point', 'Tunjuk'], ['crossed', 'Lipat tangan'], ['think', 'Mikir'], ['ready', 'Siap tempur'],
+  ['dab', 'Dab'], ['flex', 'Pamer otot'], ['shrug', 'Angkat bahu'], ['tpose', 'T-Pose'],
+  ['sad', 'Sedih'], ['facepalm', 'Tepok jidat'], ['salute', 'Hormat'], ['clap', 'Tepuk tangan']
+];
+const skinCfg = p => Object.assign({ pose: 'idle', yaw: 0, speed: 1, zoom: 0.85, sway: true }, state.skin?.[p]);
+const clone = o => JSON.parse(JSON.stringify(o));
+function readStored(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign(clone(DEFAULT), s); } catch {}
+  return clone(DEFAULT);
+}
+let state = readStored();
+let renderPanel = () => {};
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(KEY) : null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const p2d = n => String(n).padStart(2, '0');
+const nice = s => String(s || '').replace(/_/g, ' ').trim().toUpperCase();
+
+/* ---- waktu ---- */
+// "6:19", "6:19.100", "1:02:03" -> ms; selain itu null
+function toMs(s){
+  const t = String(s ?? '').trim().match(/^(?:(\d+):)?(\d+):(\d{1,2}(?:\.\d+)?)$/);
+  if (!t) return null;
+  return Math.round(((+(t[1] || 0)) * 3600 + +t[2] * 60 + +t[3]) * 1000);
+}
+function fmtMs(ms, withMs){
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+  return (h ? h + ':' + p2d(m) : m) + ':' + p2d(s) + (withMs ? '.' + String(ms % 1000).padStart(3, '0') : '');
+}
+function fmtGap(ms){
+  ms = Math.abs(ms);
+  if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+  const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+// tampilan satu nilai: waktu diformat ulang, teks (DNF/FF) apa adanya
+const showVal = (v, withMs) => { const ms = toMs(v); return ms == null ? String(v || '').trim() : fmtMs(ms, withMs); };
+function cmp(r){
+  const a = toMs(r.a), b = toMs(r.b);
+  if (a == null || b == null) return { a, b, gap: null, wa: a != null && b == null && !!String(r.b).trim(), wb: b != null && a == null && !!String(r.a).trim() };
+  return { a, b, gap: b - a, wa: a < b, wb: b < a };     // gap > 0 -> P1 lebih cepat
+}
+function winnerOf(s){
+  if (s.winner && s.winner !== 'auto') return s.winner === 'none' ? null : s.winner;
+  const f = s.splits.find(r => r.k === 'finish'); if (!f) return null;
+  const c = cmp(f);
+  return c.wa ? 'p1' : c.wb ? 'p2' : null;
+}
+
+/* ---- mode tampilan ---- */
+function fitMode(){
+  const bottom = isObsBottom(), control = !isOverlayOnly() && !bottom;
+  document.documentElement.classList.toggle('obsbottom', bottom);
+  document.documentElement.classList.toggle('control', control);
+  const wrap = document.getElementById('previewWrap'), stage = document.getElementById('stage');
+  if (control) {
+    const s = wrap.clientWidth / 1920;
+    stage.style.transform = `scale(${s})`; wrap.style.height = Math.round(1080 * s) + 'px';
+  } else if (!bottom && (innerWidth !== 1920 || innerHeight !== 1080)) {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transformOrigin = '0 0'; stage.style.transform = `scale(${s})`; wrap.style.height = '';
+  } else { stage.style.transform = ''; wrap.style.height = ''; }
+}
+addEventListener('resize', fitMode);
+
+/* =================== OVERLAY =================== */
+{
+  const stage = document.getElementById('stage');
+  let lastBodies = '', lastAnim = null, animTimer = 0;
+  const SEED_IMG = ['buried_treasure', 'desert_temple', 'jungle_temple', 'ruined_portal', 'shipwreck', 'village'];
+  function loadBodies(){
+    const key = state.p1 + '|' + state.p2; if (key === lastBodies) return; lastBodies = key;
+    document.querySelectorAll('[data-body]').forEach(img => {
+      const name = (state[img.dataset.body] || 'MHF_Steve').trim();
+      img.onerror = () => { img.onerror = null; img.src = 'https://mc-heads.net/body/MHF_Steve/400'; };
+      img.src = 'https://mc-heads.net/body/' + encodeURIComponent(name) + '/400';
+    });
+  }
+  function render(){
+    const s = state;
+    for (const k of ['p1','p2','pill','title','stageText','eventTitle','stripRight','sponsorLabel'])
+      document.querySelectorAll(`[data-bind="${k}"]`).forEach(el => el.textContent = s[k] ?? '');
+    const win = winnerOf(s);
+    const fin = s.splits.find(r => r.k === 'finish') || { a: '', b: '' };
+    for (const p of ['p1','p2']) {
+      const cc = String(s[p + 'Country'] || '').trim().toLowerCase();
+      document.querySelectorAll(`[data-meta="${p}"]`).forEach(el => el.innerHTML = [
+        /^[a-z]{2}$/.test(cc) ? `<img class="flag" src="https://flagcdn.com/w40/${cc}.png" alt="">` : '',
+        s[p + 'Sub'] ? `<span>${esc(s[p + 'Sub'])}</span>` : ''
+      ].join(''));
+      const card = document.querySelector(`[data-card="${p}"]`);
+      card.classList.toggle('won', win === p);
+      card.classList.toggle('lost', !!win && win !== p);
+      const v = showVal(p === 'p1' ? fin.a : fin.b, true);
+      document.querySelector(`[data-final="${p}"]`).innerHTML = `<small>FINAL TIME</small>${esc(v || '-')}`;
+    }
+
+    const scale = Math.max(5, +s.gapScale || 60) * 1000;
+    const rows = s.splits.filter(r => r.on);
+    document.getElementById('rows').innerHTML = rows.map((r, i) => {
+      const c = cmp(r), isFin = r.k === 'finish', withMs = isFin || !!s.showMs;
+      const cell = (side, val, w, l) => {
+        const txt = showVal(val, withMs);
+        const cls = !txt ? ' na' : w ? ' win' : l ? ' lose' : '';
+        const d = c.gap != null && l && c.gap !== 0 ? '+' + fmtGap(c.gap) : '';
+        return `<div class="v ${side}${cls}"><span>${esc(txt || '—')}</span><span class="d">${d}</span></div>`;
+      };
+      let bar = '', gtxt = '';
+      if (c.gap != null) {
+        const w = (Math.min(1, Math.abs(c.gap) / scale) * 50).toFixed(1) + '%';
+        if (c.gap > 0) { bar = `<i class="l" style="width:${w}"></i>`; gtxt = `<span class="gtxt l">◀ ${esc(s.p1)} +${fmtGap(c.gap)}</span>`; }
+        else if (c.gap < 0) { bar = `<i class="r" style="width:${w}"></i>`; gtxt = `<span class="gtxt r">${esc(s.p2)} +${fmtGap(c.gap)} ▶</span>`; }
+        else gtxt = `<span class="gtxt even">SAMA CEPAT</span>`;
+      } else if (c.wa || c.wb) gtxt = `<span class="gtxt ${c.wa ? 'l' : 'r'}">${c.wa ? '◀ ' + esc(s.p1) + ' SAJA' : esc(s.p2) + ' SAJA ▶'}</span>`;
+      else gtxt = `<span class="gtxt">—</span>`;
+      return `<div class="srow${isFin ? ' fin' : ''}" style="--i:${i}">
+        ${cell('a', r.a, c.wa, c.wb)}
+        <div class="mid"><div class="lab">${esc(r.label)}</div><div class="gapbar">${bar}</div>${gtxt}</div>
+        ${cell('b', r.b, c.wb, c.wa)}</div>`;
+    }).join('');
+    const h = rows.length > 7 ? Math.max(56, Math.floor(700 / rows.length) - 10) : 82;
+    document.querySelectorAll('.srow').forEach(el => el.style.height = h + 'px');
+
+    // footer: hasil + seed
+    const t1 = document.getElementById('footT1'), t2 = document.getElementById('footT2');
+    const fc = cmp(fin);
+    if (win) {
+      const by = fc.gap != null && (win === 'p1' ? fc.gap > 0 : fc.gap < 0) ? ' BY ' + fmtGap(fc.gap) : '';
+      t1.innerHTML = `<span class="w">${esc(s[win])}</span> WINS${esc(by)}`;
+    } else t1.textContent = 'LAST SEED RESULT';
+    const seedTxt = [s.seedOw && 'SEED: ' + nice(s.seedOw), s.seedNether && 'BASTION: ' + nice(s.seedNether)].filter(Boolean).join(' · ');
+    t2.textContent = s.footer2 || seedTxt;
+    const sk = String(s.seedOw || '').trim().toLowerCase().replace(/\s+/g, '_');
+    const img = document.getElementById('seedImg');
+    img.hidden = !SEED_IMG.includes(sk);
+    if (!img.hidden && !img.src.endsWith(sk + '.jpg')) img.src = 'seeds/' + sk + '.jpg';
+    document.getElementById('finfo').classList.toggle('solo', img.hidden);
+
+    document.getElementById('logoBox').innerHTML = s.logoImg ? `<img src="${esc(s.logoImg)}" alt="">` : `<div class="logo"><span class="id-red">ID</span>OFFS</div>`;
+    document.getElementById('sponsorBox').innerHTML = s.sponsorImg
+      ? `<img src="${esc(s.sponsorImg)}" alt="" style="max-height:66px">` : `<div class="sponsor">${esc(s.sponsor)}</div>`;
+    loadBodies();
+    updateSkins();
+    if (lastAnim !== s.anim) {
+      lastAnim = s.anim;
+      stage.classList.remove('anim'); void stage.offsetWidth; stage.classList.add('anim');
+      clearTimeout(animTimer);
+      animTimer = setTimeout(() => stage.classList.remove('anim'), 2400);
+    }
+  }
+  /* ---------- Skin 3D (skinview3d) ---------- */
+  // Rotasi tulang: lengan x negatif = ke depan, x = PI = lurus ke atas; lengan kanan z negatif / kiri z positif = ke samping.
+  const PI = Math.PI;
+  const CUSTOM_POSES = {
+    cheer:   (s, t) => { s.rightArm.rotation.z = -2.5 - Math.sin(t * 6) * .18; s.leftArm.rotation.z = 2.5 + Math.sin(t * 6 + 1) * .18; s.head.rotation.x = -.15; },
+    victory: (s, t) => { s.rightArm.rotation.z = -2.55 + Math.sin(t * 4) * .12; s.rightArm.rotation.x = -.25; s.leftArm.rotation.z = .3; s.head.rotation.x = -.15; },
+    point:   (s, t) => { s.rightArm.rotation.x = -PI / 2 + Math.sin(t * 2) * .04; s.rightArm.rotation.z = .12; s.leftArm.rotation.z = .1; },
+    crossed: (s, t) => { s.rightArm.rotation.set(-1.05, 0, .85); s.leftArm.rotation.set(-1.15, 0, -.85); s.head.rotation.x = -.05; },
+    think:   (s, t) => { s.rightArm.rotation.set(-2.45, 0, .55); s.leftArm.rotation.set(-1.1, 0, -.75); s.head.rotation.x = .12; s.head.rotation.z = .1 + Math.sin(t) * .04; },
+    ready:   (s, t) => { const b = Math.sin(t * 4) * .06; s.rightArm.rotation.set(-.95 + b, 0, -.12); s.leftArm.rotation.set(-1.35 - b, 0, .22);
+                         s.rightLeg.rotation.x = .35; s.leftLeg.rotation.x = -.35; s.head.rotation.x = .12; },
+    dab:     (s, t) => { s.rightArm.rotation.z = -2.35; s.leftArm.rotation.set(-1.45, 0, -1.2); s.head.rotation.set(.45, -.5, 0); },
+    flex:    (s, t) => { const b = Math.sin(t * 5) * .08; s.rightArm.rotation.z = -2.1 - b; s.leftArm.rotation.z = 2.1 + b; s.rightArm.rotation.x = -.3; s.leftArm.rotation.x = -.3; },
+    shrug:   (s, t) => { s.rightArm.rotation.set(-.55, 0, -.55); s.leftArm.rotation.set(-.55, 0, .55); s.head.rotation.z = .18 + Math.sin(t * 1.5) * .05; },
+    tpose:   (s, t) => { s.rightArm.rotation.z = -PI / 2; s.leftArm.rotation.z = PI / 2; },
+    sad:     (s, t) => { s.head.rotation.x = .55 + Math.sin(t * .9) * .03; s.head.rotation.y = 0; s.rightArm.rotation.set(.12, 0, .06); s.leftArm.rotation.set(.12, 0, -.06); },
+    facepalm:(s, t) => { s.rightArm.rotation.set(-2.6, 0, .62); s.head.rotation.x = .3 + Math.sin(t * 1.2) * .04; s.leftArm.rotation.z = .1; },
+    salute:  (s, t) => { s.rightArm.rotation.set(-2.5, 0, .95); s.leftArm.rotation.z = .05; s.head.rotation.x = -.05; },
+    clap:    (s, t) => { const c = Math.abs(Math.sin(t * 7)) * .32; s.rightArm.rotation.set(-1.3, 0, .55 - c); s.leftArm.rotation.set(-1.3, 0, -.55 + c); s.head.rotation.x = -.08; }
+  };
+  function makeAnim(pose){
+    const S = window.skinview3d;
+    switch (pose) {
+      case 'idle': return new S.IdleAnimation();
+      case 'walk': return new S.WalkingAnimation();
+      case 'run': return new S.RunningAnimation();
+      case 'wave': return new S.WaveAnimation('right');
+      case 'crouch': return new S.CrouchAnimation();
+      case 'hit': return new S.HitAnimation();
+    }
+    const fn = CUSTOM_POSES[pose] || CUSTOM_POSES.victory;
+    return new S.FunctionAnimation((pl, t) => {
+      const s = pl.skin;
+      for (const b of [s.head, s.body, s.rightArm, s.leftArm, s.rightLeg, s.leftLeg]) b.rotation.set(0, 0, 0);
+      s.rightArm.rotation.z = -.04 - Math.sin(t * 2) * .03; s.leftArm.rotation.z = .04 + Math.sin(t * 2) * .03;   // napas halus
+      s.head.rotation.y = Math.sin(t * .8) * .08;
+      fn(s, t);
+    });
+  }
+  // pose yang dipakai: otomatis dari hasil (kalau aktif & ada pemenang) atau pilihan manual
+  function poseOf(p){
+    const win = winnerOf(state);
+    if (state.autoPose && win) return win === p ? 'victory' : 'shrug';
+    return skinCfg(p).pose;
+  }
+  window.poseOf = poseOf;
+  const viewers = [];
+  function initSkins(){
+    if (!window.skinview3d) return;
+    document.querySelectorAll('[data-skin]').forEach(box => {
+      try {
+        const canvas = document.createElement('canvas'); box.prepend(canvas);
+        const cs = getComputedStyle(box);
+        const v = new skinview3d.SkinViewer({ canvas, width: parseFloat(cs.width) || 390, height: parseFloat(cs.height) || 440 });
+        v.fov = 38;
+        box.classList.add('gl');
+        viewers.push({ box, p: box.dataset.skin, v, name: null, pose: null });
+      } catch (e) { console.warn('skinview3d gagal:', e); }
+    });
+  }
+  function updateSkins(){
+    for (const w of viewers) {
+      const c = skinCfg(w.p), name = (state[w.p] || 'MHF_Steve').trim(), pose = poseOf(w.p);
+      if (name !== w.name) {
+        w.name = name;
+        w.v.loadSkin('https://mc-heads.net/skin/' + encodeURIComponent(name))
+          .catch(() => w.v.loadSkin('https://mc-heads.net/skin/MHF_Steve').catch(() => {}));
+      }
+      if (pose !== w.pose) {
+        w.pose = pose;
+        w.v.playerObject.resetJoints?.();
+        w.v.animation = makeAnim(pose);
+      }
+      if (w.v.animation) w.v.animation.speed = +c.speed;
+      w.v.zoom = +c.zoom;
+    }
+  }
+  (function swayLoop(){
+    const t = performance.now() / 1000;
+    for (const w of viewers) {
+      const c = skinCfg(w.p);
+      const sway = c.sway ? Math.sin(t * .7 + (w.p === 'p2' ? 1.7 : 0)) * .22 : 0;
+      w.v.playerObject.rotation.y = (+c.yaw || 0) * PI / 180 + sway;
+    }
+    requestAnimationFrame(swayLoop);
+  })();
+  initSkins();
+
+  window.renderOverlay = render;
+  function apply(s){ if (s && typeof s === 'object' && (s.rev ?? 0) !== state.rev) { state = Object.assign(clone(DEFAULT), s); render(); renderPanel(); } }
+  if (bc) bc.onmessage = e => apply(e.data);
+  addEventListener('storage', e => { try { if (e.key === KEY) apply(JSON.parse(e.newValue)); } catch {} });
+  setInterval(() => { try { apply(JSON.parse(localStorage.getItem(KEY))); } catch {} }, 500);
+  addEventListener('mcLastSeed', e => {
+    let d = e.detail; try { if (typeof d === 'string') d = JSON.parse(d); } catch {}
+    apply(d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {}
+  });
+  render();
+}
+
+/* =================== CONTROL PANEL =================== */
+{
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  let ws = null, wsReady = false, wsId = 0;
+
+  function save(){
+    state.rev = Date.now() + Math.random();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (bc) bc.postMessage(state);
+    window.renderOverlay();
+    renderPoses();      // pemenang bisa berubah -> pose otomatis ikut
+    if (wsReady) ws.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId: 'r' + (++wsId),
+      requestData: { vendorName: 'obs-browser', requestType: 'emit_event', requestData: { event_name: 'mcLastSeed', event_data: state } } } }));
+  }
+
+  $$('[data-field]').forEach(inp => inp.addEventListener('input', () => {
+    state[inp.dataset.field] = inp.value; save();
+    if (inp.dataset.field === 'p1' || inp.dataset.field === 'p2') renderLabels();
+  }));
+  function renderFields(){ $$('[data-field]').forEach(inp => { if (document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? ''; }); }
+  function renderLabels(){ $$('[data-label]').forEach(el => el.textContent = state[el.dataset.label] || el.dataset.label.toUpperCase()); }
+
+  $$('#winSeg button').forEach(b => b.addEventListener('click', () => { state.winner = b.dataset.win; save(); renderSegs(); }));
+  $('#chkMs').addEventListener('change', e => { state.showMs = e.target.checked; save(); });
+  $('#rngScale').addEventListener('input', e => { state.gapScale = +e.target.value; save(); renderSegs(); });
+  function renderSegs(){
+    $$('#winSeg button').forEach(b => b.classList.toggle('on', b.dataset.win === (state.winner || 'auto')));
+    $('#chkMs').checked = !!state.showMs;
+    $('#rngScale').value = state.gapScale; $('#rngScaleV').textContent = state.gapScale + ' dtk';
+  }
+  $('#btnAnim').addEventListener('click', () => { state.anim = (state.anim || 0) + 1; save(); });
+  $('#btnSwap').addEventListener('click', () => {
+    for (const k of ['', 'Sub', 'Country']) [state['p1' + k], state['p2' + k]] = [state['p2' + k], state['p1' + k]];
+    state.splits.forEach(r => [r.a, r.b] = [r.b, r.a]);
+    if (state.winner === 'p1' || state.winner === 'p2') state.winner = state.winner === 'p1' ? 'p2' : 'p1';
+    // pose ikut pemainnya, arah hadap tetap per sisi
+    const a = skinCfg('p1'), b = skinCfg('p2');
+    state.skin = { p1: { ...b, yaw: a.yaw }, p2: { ...a, yaw: b.yaw } };
+    save(); renderAll();
+  });
+
+  // ---- pose skin ----
+  const RNG = [['yaw', 'Arah hadap', -90, 90, 1, v => v + '°'], ['speed', 'Kecepatan', 0, 2.5, .1, v => (+v).toFixed(1) + '×'], ['zoom', 'Zoom', .5, 1.3, .05, v => (+v).toFixed(2)]];
+  $('#poseCols').innerHTML = ['p1', 'p2'].map(p => `<div class="pcol" data-pc="${p}">
+      <h3 class="${p}c" data-label="${p}">${p.toUpperCase()}</h3>
+      <div class="poses">${POSES.map(([k, n]) => `<button data-pose="${k}">${n}</button>`).join('')}</div>
+      ${RNG.map(([k, n, mn, mx, st]) => `<div class="rng"><span>${n}</span><input type="range" data-rk="${k}" min="${mn}" max="${mx}" step="${st}"><b data-rv="${k}"></b></div>`).join('')}
+      <label class="chk"><input type="checkbox" data-sway> Goyang pelan (badan bergerak kiri-kanan)</label>
+      <div class="actions"><button data-rand>🎲 Pose acak</button><button data-reset>Reset arah & zoom</button></div>
+    </div>`).join('');
+  function setSkin(p, patch){ state.skin = Object.assign({}, state.skin, { [p]: Object.assign(skinCfg(p), patch) }); save(); renderPoses(); }
+  $$('[data-pc]').forEach(col => {
+    const p = col.dataset.pc;
+    col.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      // memilih pose manual mematikan pose otomatis
+      if (b.dataset.pose) { state.autoPose = false; setSkin(p, { pose: b.dataset.pose }); }
+      if (b.dataset.rand != null) { state.autoPose = false; const opts = POSES.filter(x => x[0] !== skinCfg(p).pose); setSkin(p, { pose: opts[Math.floor(Math.random() * opts.length)][0] }); }
+      if (b.dataset.reset != null) setSkin(p, { yaw: DEFAULT.skin[p].yaw, zoom: DEFAULT.skin[p].zoom, speed: 1 });
+    });
+    col.addEventListener('input', e => {
+      const t = e.target;
+      if (t.dataset.rk) setSkin(p, { [t.dataset.rk]: +t.value });
+      if (t.dataset.sway != null) setSkin(p, { sway: t.checked });
+    });
+  });
+  $('#chkAutoPose').addEventListener('change', e => { state.autoPose = e.target.checked; save(); renderPoses(); });
+  function renderPoses(){
+    $('#chkAutoPose').checked = !!state.autoPose;
+    $$('[data-pc]').forEach(col => {
+      const c = skinCfg(col.dataset.pc), cur = window.poseOf ? window.poseOf(col.dataset.pc) : c.pose;
+      col.querySelectorAll('[data-pose]').forEach(b => b.classList.toggle('on', b.dataset.pose === cur));
+      col.querySelector('.poses').classList.toggle('locked', cur !== c.pose);
+      for (const [k, , , , , f] of RNG) {
+        const inp = col.querySelector(`[data-rk="${k}"]`);
+        if (document.activeElement !== inp) inp.value = c[k];
+        col.querySelector(`[data-rv="${k}"]`).textContent = f(c[k]);
+      }
+      col.querySelector('[data-sway]').checked = !!c.sway;
+    });
+  }
+
+  // ---- tabel split ----
+  function gapCell(r){
+    const c = cmp(r);
+    if (c.gap == null) return '—';
+    if (!c.gap) return 'sama';
+    return `<span class="${c.gap > 0 ? 'p1c' : 'p2c'}">${c.gap > 0 ? 'P1' : 'P2'} +${fmtGap(c.gap)}</span>`;
+  }
+  function renderSplits(){
+    $('#splitBody').innerHTML = state.splits.map((r, i) => `<tr class="${r.on ? '' : 'off'}">
+      <td><input type="checkbox" data-r="${i}" data-k="on" ${r.on ? 'checked' : ''}></td>
+      <td><input type="text" data-r="${i}" data-k="label" value="${esc(r.label)}"></td>
+      <td><input type="text" data-r="${i}" data-k="a" value="${esc(r.a)}" placeholder="-"></td>
+      <td><input type="text" data-r="${i}" data-k="b" value="${esc(r.b)}" placeholder="-"></td>
+      <td class="gap" data-gap="${i}">${gapCell(r)}</td></tr>`).join('');
+  }
+  $('#splitBody').addEventListener('input', e => {
+    const t = e.target, i = t.dataset.r; if (i == null) return;
+    state.splits[i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.type === 'checkbox') t.closest('tr').classList.toggle('off', !t.checked);
+    $(`[data-gap="${i}"]`).innerHTML = gapCell(state.splits[i]);
+    save();
+  });
+  $('#btnClear').addEventListener('click', () => {
+    if (!confirm('Kosongkan semua waktu split P1 & P2?')) return;
+    state.splits.forEach(r => r.a = r.b = ''); save(); renderSplits();
+  });
+
+  /* ---- isi dari data match ----
+     data = { players:[{uuid,nickname,country}], adv:{uuid:{type:ms}}, forfeit:{uuid:true}, seedOw, seedNether, id } */
+  const normUuid = u => String(u || '').replace(/-/g, '').toLowerCase();
+  function advFromTimelines(timelines, completes){
+    const adv = {};
+    [...(timelines || [])].filter(t => t && t.type).sort((a, b) => (a.time || 0) - (b.time || 0)).forEach(t => {
+      const u = normUuid(t.uuid);
+      // Saat player mati/reset, JANGAN hapus progres: pertahankan progres terakhir sebelum mati.
+      // Milestone yang sudah tercapai tidak ditimpa; milestone baru setelah reset tetap menambah progres.
+      if (/^projectelo\.timeline\.reset$/i.test(t.type)) return;
+      adv[u] = adv[u] || {};
+      if (adv[u][t.type] == null) adv[u][t.type] = t.time;
+    });
+    (completes || []).forEach(c => { const u = normUuid(c.uuid || c.player); if (!(c.time > 0)) return;
+      adv[u] = adv[u] || {}; adv[u][COMPLETE] = c.time; });
+    return adv;
+  }
+  function applyMatch(d){
+    const list = d.players || [];
+    if (list.length < 1) throw new Error('match tidak punya data pemain');
+    // cocokkan dengan nama P1/P2 sekarang; kalau tidak ketemu pakai urutan
+    const find = n => list.find(x => x.nickname.toLowerCase() === String(n || '').trim().toLowerCase());
+    let a = find(state.p1), b = find(state.p2);
+    if (!a) a = list.find(x => x !== b); if (!b) b = list.find(x => x !== a);
+    const typeOf = Object.fromEntries(SPLITS.map(([k, , t]) => [k, t]));
+    const val = (pl, k) => {
+      if (!pl) return '';
+      const ms = d.adv[pl.uuid]?.[typeOf[k]];
+      if (ms != null) return fmtMs(ms, true);
+      if (k === 'finish' && d.forfeit?.[pl.uuid]) return 'FORFEIT';
+      if (k === 'finish') return 'DNF';
+      return '';
+    };
+    state.splits.forEach(r => { if (typeOf[r.k]) { r.a = val(a, r.k); r.b = val(b, r.k); } });
+    if (a) { state.p1 = a.nickname; if (a.country) state.p1Country = a.country; }
+    if (b) { state.p2 = b.nickname; if (b.country) state.p2Country = b.country; }
+    if (d.seedOw != null) state.seedOw = d.seedOw || '';
+    if (d.seedNether != null) state.seedNether = d.seedNether || '';
+    if (d.id) state.matchId = String(d.id);
+    state.winner = 'auto';
+    state.anim = (state.anim || 0) + 1;
+    save(); renderAll();
+    return (a?.nickname || '?') + ' vs ' + (b?.nickname || '?');
+  }
+
+  async function api(path){
+    let r;
+    try { r = await fetch('https://api.mcsrranked.com' + path, { cache: 'no-store' }); }
+    catch { throw new Error('tidak bisa menghubungi api.mcsrranked.com (cek internet)'); }
+    const j = await r.json().catch(() => null);
+    if (!j || j.status !== 'success') throw new Error(typeof j?.data === 'string' ? j.data : ('HTTP ' + r.status));
+    return j.data;
+  }
+  async function fromApiMatch(id){
+    const m = await api('/matches/' + encodeURIComponent(id));
+    const players = (m.players || []).map(p => ({ uuid: normUuid(p.uuid), nickname: p.nickname, country: p.country }));
+    const forfeit = {};
+    if (m.forfeited && m.result?.uuid) players.forEach(p => { if (p.uuid !== normUuid(m.result.uuid)) forfeit[p.uuid] = true; });
+    return applyMatch({ id: m.id, players, adv: advFromTimelines(m.timelines, m.completions), forfeit,
+      seedOw: m.seed?.overworld || m.seedType || '', seedNether: m.seed?.nether || m.bastionType || '' });
+  }
+  async function run(btn, fn){
+    const st = $('#fetchStatus');
+    $$('#btnVersus,#btnMatchId,#btnJson,#btnTourney').forEach(b => b.disabled = true);
+    st.textContent = 'Mengambil data…';
+    try { const who = await fn(); st.innerHTML = `✓ ${esc(who)} · ${new Date().toLocaleTimeString()}`; }
+    catch (e) { st.innerHTML = `<span style="color:#ff7070">Gagal — ${esc(e.message || e)}</span>`; }
+    $$('#btnVersus,#btnMatchId,#btnJson,#btnTourney').forEach(b => b.disabled = false);
+  }
+  $('#btnVersus').addEventListener('click', () => run(null, async () => {
+    const a = String(state.p1 || '').trim(), b = String(state.p2 || '').trim();
+    if (!a || !b) throw new Error('isi username P1 dan P2 dulu');
+    const list = await api(`/users/${encodeURIComponent(a)}/versus/${encodeURIComponent(b)}/matches?count=1`);
+    if (!list?.length) throw new Error(`tidak ada match ${a} vs ${b} di MCSR Ranked`);
+    return await fromApiMatch(list[0].id) + ' (match #' + list[0].id + ')';
+  }));
+  $('#btnMatchId').addEventListener('click', () => run(null, async () => {
+    const id = String(state.matchId || '').trim().replace(/\D/g, '');
+    if (!id) throw new Error('isi ID match');
+    return await fromApiMatch(id) + ' (match #' + id + ')';
+  }));
+  const hasServer = /^https?:$/.test(location.protocol) && location.hostname !== 'absolute';
+  $('#btnJson').addEventListener('click', () => run(null, async () => {
+    const path = String(state.jsonPath || '').trim().replace(/\\/g, '/');
+    if (!path) throw new Error('isi path spectate_match.json');
+    let url;
+    if (hasServer) url = '/localfile?p=' + encodeURIComponent(path) + '&t=' + Date.now();
+    else if (location.hostname === 'absolute') url = 'http://absolute/' + path.replace(/^\/+/, '') + '?t=' + Date.now();
+    else throw new Error('baca spectate_match.json butuh OBS local file (http://absolute) — atau pakai tombol Match ID / tournament.html');
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('file tidak ditemukan (' + r.status + ')');
+    const j = await r.json();
+    if (!j || !Array.isArray(j.players)) throw new Error('format JSON tidak dikenal');
+    const players = j.players.filter(p => p && p.nickname).map(p => ({ uuid: normUuid(p.uuid), nickname: p.nickname }));
+    const forfeit = {};
+    (j.timelines || []).forEach(t => { if (t && /forfeit/i.test(t.type)) forfeit[normUuid(t.uuid)] = true; });
+    return applyMatch({ players, adv: advFromTimelines(j.timelines, j.completes), forfeit });
+  }));
+  $('#btnTourney').addEventListener('click', () => run(null, async () => {
+    let l; try { l = JSON.parse(localStorage.getItem('mcTourneyState:live')); } catch {}
+    if (!l?.players?.length) throw new Error('belum ada data live dari tournament.html di browser ini');
+    return applyMatch({ players: l.players, adv: l.adv || {}, forfeit: {} });
+  }));
+
+  // ---- OBS WebSocket (v5) ----
+  const statusEl = $('#cpStatus');
+  const sha256b64 = async str => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))));
+  const setStatus = (text, cls) => { statusEl.textContent = text; statusEl.className = 'status ' + (cls || ''); };
+  $('#btnWs').addEventListener('click', () => {
+    if (ws) { ws.close(); return; }
+    const port = $('#wsPort').value.trim() || '4455', pass = $('#wsPass').value;
+    localStorage.setItem(KEY + ':wsPort', port);
+    setStatus('menghubungkan OBS…');
+    ws = new WebSocket('ws://127.0.0.1:' + port);
+    ws.onmessage = async ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.op === 0) {
+        const d = { rpcVersion: 1 };
+        if (msg.d.authentication) {
+          if (!crypto.subtle) { setStatus('auth tidak didukung di sini — matikan password OBS', 'err'); ws.close(); return; }
+          const { challenge, salt } = msg.d.authentication;
+          d.authentication = await sha256b64(await sha256b64(pass + salt) + challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d }));
+      } else if (msg.op === 2) {
+        wsReady = true; setStatus('OBS terhubung ✓', 'ok'); $('#btnWs').textContent = 'Putuskan'; save();
+      } else if (msg.op === 7 && msg.d.requestStatus && !msg.d.requestStatus.result) {
+        setStatus('OBS menolak: ' + (msg.d.requestStatus.comment || msg.d.requestStatus.code), 'err');
+      }
+    };
+    ws.onclose = e => { wsReady = false; ws = null; $('#btnWs').textContent = 'Hubungkan';
+      setStatus(e.code === 4009 ? 'password OBS salah' : 'lokal', e.code === 4009 ? 'err' : ''); };
+    ws.onerror = () => setStatus('OBS WebSocket tidak bisa dihubungi', 'err');
+  });
+  $('#wsPort').value = localStorage.getItem(KEY + ':wsPort') || '4455';
+
+  function renderAll(){ renderFields(); renderLabels(); renderSegs(); renderSplits(); renderPoses(); }
+  renderPanel = renderAll;
+  renderAll();
+}
+fitMode();
+</script>
+</body>
+</html>
