@@ -545,7 +545,8 @@
     const raw = JSON.stringify(obj);
     RAW[key] = raw;
     try { localStorage.setItem(key, raw); } catch (e) { setGlobal('Gagal menyimpan state', true); }
-    S[kind] = obj;
+    // nama properti di S: pickban disimpan sebagai S.pb
+    if (kind === 'pickban') S.pb = obj; else S[kind] = obj;
     broadcast(kind, obj);
     return obj;
   }
