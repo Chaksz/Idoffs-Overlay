@@ -75,10 +75,12 @@
   .match-btn b{font-size:11.5px}
   .match-btn small{display:block;color:var(--muted);font-weight:600;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .match-btn.on small{color:#ffe1df}
-  .active-info{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .info-box{padding:7px 9px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);min-width:0}
-  .info-box span{display:block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
-  .info-box b{font-size:12.5px;word-break:break-word}
+  .active-info{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .info-box{padding:4px 7px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);min-width:0}
+  .info-box span{display:block;font-size:8px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:1px;line-height:1.2}
+  .info-box b{display:block;font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .match-detail .row{margin-top:7px}
+  .match-detail h2{margin-bottom:6px}
   .seed-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);font-size:11px;white-space:nowrap}
   .seed-badge b{color:#fff}
 
@@ -183,15 +185,18 @@
   <section class="tab" id="tab-match">
     <div class="grid">
       <div class="card wide">
-        <h2>Match Aktif → tournament.html</h2>
+        <h2>Pilih Match</h2>
         <div class="match-btns" id="matchButtons"></div>
+      </div>
+      <div class="card wide match-detail">
+        <h2>Match Aktif → tournament.html</h2>
         <div class="active-info">
           <div class="info-box"><span class="p1c">Player 1</span><b id="m2P1">-</b></div>
           <div class="info-box"><span class="p2c">Player 2</span><b id="m2P2">-</b></div>
           <div class="info-box"><span>Match Info</span><b id="m2Info">-</b></div>
           <div class="info-box"><span>Seed Type</span><b id="m2Seed">-</b></div>
         </div>
-        <div class="row" style="margin-top:9px">
+        <div class="row">
           <div>
             <label class="p1c">Skor Player 1</label>
             <div class="score-box">
@@ -797,10 +802,9 @@
         <small>${esc(s.p1)} vs ${esc(s.p2)} · ${esc(s.time || '—')}</small>
       </button>`;
     }).join('');
-    $('#m2P1').textContent = activeSnap.p1;
-    $('#m2P2').textContent = activeSnap.p2;
-    $('#m2Info').textContent = `${activeSnap.stage.toUpperCase()} · BO${activeSnap.bo}`;
-    $('#m2Seed').textContent = t.seed || 'Random Seed';
+    [['#m2P1', activeSnap.p1], ['#m2P2', activeSnap.p2], ['#m2Info', `${activeSnap.stage.toUpperCase()} · BO${activeSnap.bo}`], ['#m2Seed', t.seed || 'Random Seed']].forEach(([sel, txt]) => {
+      const el = $(sel); el.textContent = txt; el.title = txt;
+    });
     const s1 = $('#m2ScoreP1'), s2 = $('#m2ScoreP2');
     if (document.activeElement !== s1) s1.value = activeSnap.score.p1;
     if (document.activeElement !== s2) s2.value = activeSnap.score.p2;
