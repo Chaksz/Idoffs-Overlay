@@ -12,98 +12,128 @@
   }
   *{box-sizing:border-box}
   html,body{min-height:100%;margin:0}
-  body{background:radial-gradient(1200px 500px at 50% -10%,rgba(217,32,39,.22),transparent 65%),var(--bg);color:var(--text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px 14px 40px}
+  body{background:radial-gradient(1200px 500px at 50% -10%,rgba(217,32,39,.22),transparent 65%),var(--bg);color:var(--text);font:13px/1.4 Arial,Helvetica,sans-serif;padding:8px 10px 28px}
   .wrap{max-width:1180px;margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
-  h1{margin:0;font-size:20px;letter-spacing:.01em}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  h1{margin:0;font-size:16px;letter-spacing:.01em;line-height:1.15}
   h1 span{color:var(--accent)}
-  .pill{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--edge);color:var(--muted)}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--edge);padding-bottom:8px}
-  .tabs button{padding:9px 14px;border:1px solid var(--edge);border-radius:8px;background:var(--card);color:var(--muted);font:700 13px Arial,sans-serif;cursor:pointer}
+  .pill{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:var(--card2);border:1px solid var(--edge);color:var(--muted);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+  .tabs{position:sticky;top:0;z-index:30;display:flex;gap:4px;flex-wrap:nowrap;margin:0 -10px 10px;padding:6px 10px;background:#101414;border-bottom:1px solid var(--edge)}
+  .tabs button{flex:1;min-width:0;padding:7px 3px;border:1px solid var(--edge);border-radius:7px;background:var(--card);color:var(--muted);font:700 11px Arial,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tabs button:hover{border-color:var(--accent);color:#fff}
   .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .tab{display:none}
   .tab.on{display:block}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
-  .card{min-width:0;padding:15px;border:1px solid var(--edge);border-radius:10px;background:var(--card)}
+  .grid{display:grid;grid-template-columns:1fr;gap:10px;align-items:start}
+  .card{min-width:0;padding:11px 12px;border:1px solid var(--edge);border-radius:9px;background:var(--card)}
   .card.wide{grid-column:1/-1}
-  h2{margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#e4e9e9}
-  h3{margin:0 0 8px;font-size:13px;color:#e4e9e9}
-  label{display:block;margin:8px 0 4px;color:#b8c0c0;font-size:12px;font-weight:600}
-  input[type=text],input[type=number]{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 13.5px Arial,sans-serif}
+  h2{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#e4e9e9}
+  h3{margin:0 0 6px;font-size:12px;color:#e4e9e9}
+  label{display:block;margin:6px 0 3px;color:#b8c0c0;font-size:11px;font-weight:600}
+  input[type=text],input[type=number]{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 12.5px Arial,sans-serif}
   input:focus{outline:2px solid var(--accent);border-color:transparent}
   input:disabled{opacity:.6}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .row3{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:10px}
-  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .row3{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:8px}
+  .seg{display:flex;gap:5px;flex-wrap:wrap}
   .seg button{flex:1}
-  button{padding:8px 11px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:700 13px Arial,sans-serif;cursor:pointer}
+  button{padding:7px 9px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
   button:hover:not(:disabled){border-color:var(--accent)}
   button:disabled{opacity:.35;cursor:not-allowed}
   button.on{background:var(--accent);border-color:var(--accent)}
   button.primary{background:var(--accent);border-color:var(--accent)}
   button.ghost{background:transparent}
-  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .note{margin:8px 0 0;color:#9da8a9;font-size:12px;line-height:1.55}
-  .note code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:11px Consolas,monospace}
+  .actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .note{margin:6px 0 0;color:#9da8a9;font-size:11px;line-height:1.45}
+  .note code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:10.5px Consolas,monospace}
   .p1c{color:var(--p1)}.p2c{color:var(--p2)}.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
-  .status{min-height:20px;margin-top:10px;font-size:12px;color:var(--ok)}
+  .status{min-height:16px;margin-top:7px;font-size:11px;color:var(--ok);line-height:1.4}
   .status.err{color:var(--err)}
   .status.muted{color:var(--muted)}
 
-  /* Tab 1: jadwal */
-  .sched-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
-  .mcard{padding:12px;border:1px solid var(--edge);border-radius:9px;background:var(--card2)}
-  .mcard.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px rgba(217,32,39,.35)}
-  .mcard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-  .mnum{font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#e4e9e9}
-  .mbadge{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;display:none}
-  .mcard.active .mbadge{display:inline-block}
-  .score-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .score-box{display:flex;align-items:center;gap:5px}
-  .score-box button{width:30px;padding:6px 0;font-size:15px;flex:none}
-  .score-box input{text-align:center;padding:6px 4px}
-  .timer-display{font-size:44px;font-weight:800;text-align:center;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#fff;margin:2px 0 10px}
+  /* Tab 1: jadwal (picker 2x2 + accordion editor) */
+  .sched-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sched-pick{text-align:left;padding:8px 9px;line-height:1.3;min-width:0;position:relative}
+  .sched-pick b{display:block;font-size:11.5px}
+  .sched-pick small{display:block;color:var(--muted);font-size:10px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sched-pick .sp-meta{display:block;font-size:9.5px;color:#8fb0b2;font-weight:600;margin-top:2px}
+  .sched-pick.on{border-color:var(--accent);background:rgba(217,32,39,.18)}
+  .sched-pick .sp-active{position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);display:none}
+  .sched-pick.is-active .sp-active{display:block}
+  .sched-editor{margin-top:8px;padding:10px;border:1px solid var(--edge);border-radius:8px;background:var(--card2)}
+  .sched-editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+  .sched-editor-head b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#e4e9e9}
+  .score-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .score-box{display:flex;align-items:center;gap:4px}
+  .score-box button{width:28px;padding:6px 0;font-size:14px;flex:none}
+  .score-box input{text-align:center;padding:6px 3px}
+  .timer-display{font-size:38px;font-weight:800;text-align:center;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#fff;margin:0 0 8px}
 
   /* Tab 2 */
-  .match-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:12px}
-  .match-btn{text-align:left;padding:10px 12px;line-height:1.35}
-  .match-btn small{display:block;color:var(--muted);font-weight:600;font-size:11px;margin-top:2px}
+  .match-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .match-btn{text-align:left;padding:8px 9px;line-height:1.3;min-width:0;font-size:11.5px}
+  .match-btn b{font-size:11.5px}
+  .match-btn small{display:block;color:var(--muted);font-weight:600;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .match-btn.on small{color:#ffe1df}
-  .active-info{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .info-box{padding:9px 11px;border:1px solid var(--edge);border-radius:7px;background:var(--card2)}
-  .info-box span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
-  .info-box b{font-size:15px;word-break:break-word}
-  .seed-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--edge);border-radius:7px;background:var(--card2);font-size:13px}
+  .active-info{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .info-box{padding:7px 9px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);min-width:0}
+  .info-box span{display:block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .info-box b{font-size:12.5px;word-break:break-word}
+  .seed-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);font-size:11px;white-space:nowrap}
   .seed-badge b{color:#fff}
 
   /* Tab 3 */
-  .step-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
-  .step-chip{padding:7px 6px;border:1px solid var(--edge);border-radius:7px;background:var(--card2);text-align:center;font-size:11px;line-height:1.3}
-  .step-chip small{display:block;color:var(--muted);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
-  .step-chip b{display:block;font-size:12px;margin-top:2px}
+  .step-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}
+  .step-chip{padding:4px 2px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);text-align:center;line-height:1.2;min-width:0}
+  .step-chip small{display:block;color:var(--muted);font-size:8px;letter-spacing:.04em;text-transform:uppercase}
+  .step-chip b{display:block;font-size:9.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .step-chip span{display:block;font-size:8.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .step-chip.done{border-color:#2f5a3a;background:rgba(94,224,122,.08)}
-  .step-chip.now{border-color:var(--accent);background:rgba(217,32,39,.2);box-shadow:0 0 12px rgba(217,32,39,.25)}
-  .now-step{padding:11px 13px;border-radius:8px;background:var(--card2);border-left:5px solid var(--sc,#666);font-size:15px;font-weight:700}
+  .step-chip.now{border-color:var(--accent);background:rgba(217,32,39,.2);box-shadow:0 0 10px rgba(217,32,39,.25)}
+  .now-step{padding:9px 10px;border-radius:7px;background:var(--card2);border-left:4px solid var(--sc,#666);font-size:13px;font-weight:700;line-height:1.35}
   .now-step.who-p1{--sc:var(--p1)}.now-step.who-p2{--sc:var(--p2)}.now-step.who-x{--sc:var(--warn)}
-  .pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
-  .pick-btn{position:relative;height:104px;padding:0;overflow:hidden;background:#16080a center/cover no-repeat;border:2px solid var(--edge);display:flex;align-items:flex-end;text-align:left}
-  .pick-btn span{width:100%;padding:18px 8px 7px;background:linear-gradient(transparent,rgba(0,0,0,.9));font-weight:800;font-size:12.5px}
-  .pick-btn small{position:absolute;top:6px;right:6px;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800;background:rgba(0,0,0,.78)}
+  .pb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+  .pick-btn{position:relative;height:92px;padding:0;overflow:hidden;background:#16080a center/cover no-repeat;border:2px solid var(--edge);display:flex;align-items:flex-end;text-align:left}
+  .pick-btn span{width:100%;padding:16px 7px 6px;background:linear-gradient(transparent,rgba(0,0,0,.9));font-weight:800;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pick-btn small{position:absolute;top:5px;right:5px;padding:2px 5px;border-radius:4px;font-size:9px;font-weight:800;background:rgba(0,0,0,.78)}
   .pick-btn.used{filter:grayscale(.85) brightness(.55)}
   .pick-btn:not(:disabled):hover{border-color:#fff}
 
   /* Tab 4 */
-  .stats-names{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-  .stats-names b{font-size:15px}
-  .scope-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
-  .scope-row .seg{flex:1;min-width:200px}
+  #tab-stats .grid{grid-template-columns:1fr}
+  #btnStatsFetch,#btnLastFetch{width:100%}
+  .stats-names{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:12px}
+  .stats-names b{font-size:13px}
+  .scope-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0 4px}
+  .scope-row .seg{flex:1;min-width:170px}
 
   /* Tab 5 */
-  .instr{margin:0;padding-left:18px;color:#d6dcdc;font-size:13px;line-height:1.7}
-  .instr li{margin-bottom:5px}
-  .instr code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:11px Consolas,monospace}
-  @media(max-width:620px){.row,.row3,.score-row,.active-info{grid-template-columns:1fr}.step-chips{grid-template-columns:repeat(2,1fr)}}
+  .instr{margin:0;padding-left:16px;color:#d6dcdc;font-size:12px;line-height:1.6}
+  .instr li{margin-bottom:4px}
+  .instr code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:10.5px Consolas,monospace}
+
+  @media(max-width:380px){
+    .tabs button{font-size:10px;padding:6px 2px}
+    .row,.row3{grid-template-columns:1fr}
+  }
+  @media(min-width:860px){
+    body{padding:14px 16px 36px}
+    h1{font-size:19px}
+    .pill{font-size:10.5px;padding:3px 9px;max-width:none}
+    .tabs{margin:0 0 12px;padding:6px 0;position:sticky;top:0;background:transparent}
+    .tabs button{font-size:13px;padding:8px 10px}
+    .grid{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+    .card{padding:15px}
+    #tab-stats .grid{grid-template-columns:1fr 1fr}
+    .match-btns{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .sched-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .sched-editor{padding:12px}
+    .pb-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+    .pick-btn{height:104px}
+    .step-chip b{font-size:11px}
+    .step-chip span{font-size:10px}
+    #tab-stats .card.wide{grid-column:1/-1}
+  }
 </style>
 </head>
 <body>
@@ -114,23 +144,23 @@
   </header>
 
   <nav class="tabs" id="tabs" role="tablist">
-    <button type="button" data-tab="schedule">1 · Jadwal Match</button>
-    <button type="button" data-tab="match">2 · Match Setting</button>
-    <button type="button" data-tab="pickban">3 · Pick &amp; Ban</button>
-    <button type="button" data-tab="stats">4 · Stats</button>
-    <button type="button" data-tab="help">5 · Instruksi</button>
+    <button type="button" data-tab="schedule">Jadwal</button>
+    <button type="button" data-tab="match">Match</button>
+    <button type="button" data-tab="pickban">Pick/Ban</button>
+    <button type="button" data-tab="stats">Stats</button>
+    <button type="button" data-tab="help">Info</button>
   </nav>
 
   <!-- ============ TAB 1: JADWAL MATCH ============ -->
   <section class="tab" id="tab-schedule">
     <div class="grid">
       <div class="card wide">
-        <h2>Jadwal Match · 4 Match (starting_brb.html)</h2>
-        <div class="sched-grid" id="scheduleList"></div>
-        <p class="note">Format hanya <b>BO3 / BO5</b>. Skor di sini sama dengan skor di Tab Match Setting. Match yang aktif (highlight) diatur dari Tab 2.</p>
+        <h2>Jadwal Match · 4 Match</h2>
+        <div class="sched-picker" id="schedulePicker"></div>
+        <div class="sched-editor" id="scheduleEditor"></div>
       </div>
-      <div class="card">
-        <h2>Countdown Timer (starting_brb.html)</h2>
+      <div class="card wide">
+        <h2>Countdown Timer</h2>
         <div class="timer-display" id="brbTimerDisplay">10:00</div>
         <div class="row">
           <div><label for="brbMin">Menit</label><input type="number" id="brbMin" min="0" max="180" value="10"></div>
@@ -144,7 +174,7 @@
           <button type="button" data-brb-preset="10">10m</button>
           <button type="button" data-brb-preset="15">15m</button>
         </div>
-        <label class="chk" style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12.5px;color:#d2d8d8"><input type="checkbox" id="brbTimerVisible" checked> Tampilkan countdown timer</label>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.5px;color:#d2d8d8"><input type="checkbox" id="brbTimerVisible" checked> Tampilkan countdown timer</label>
       </div>
     </div>
   </section>
@@ -153,15 +183,15 @@
   <section class="tab" id="tab-match">
     <div class="grid">
       <div class="card wide">
-        <h2>Pilih Match Aktif (mengatur tournament.html)</h2>
+        <h2>Match Aktif → tournament.html</h2>
         <div class="match-btns" id="matchButtons"></div>
         <div class="active-info">
-          <div class="info-box"><span class="p1c">Player 1 (dari Tab Jadwal)</span><b id="m2P1">-</b></div>
-          <div class="info-box"><span class="p2c">Player 2 (dari Tab Jadwal)</span><b id="m2P2">-</b></div>
-          <div class="info-box"><span>Match Info (otomatis)</span><b id="m2Info">-</b></div>
-          <div class="info-box"><span>Seed Type (otomatis dari Pick &amp; Ban)</span><b id="m2Seed">-</b></div>
+          <div class="info-box"><span class="p1c">Player 1</span><b id="m2P1">-</b></div>
+          <div class="info-box"><span class="p2c">Player 2</span><b id="m2P2">-</b></div>
+          <div class="info-box"><span>Match Info</span><b id="m2Info">-</b></div>
+          <div class="info-box"><span>Seed Type</span><b id="m2Seed">-</b></div>
         </div>
-        <div class="row" style="margin-top:12px">
+        <div class="row" style="margin-top:9px">
           <div>
             <label class="p1c">Skor Player 1</label>
             <div class="score-box">
@@ -179,7 +209,7 @@
             </div>
           </div>
         </div>
-        <p class="note">Nama pemain terkunci dari Tab Jadwal (tidak bisa diedit di sini). Mengubah skor di sini langsung memperbarui kartu jadwal di <code>starting_brb.html</code> dan <code>tournament.html</code>; mengubah skor lewat panel <code>starting_brb.html</code> juga otomatis terbaca ke sini. Saat pindah match, highlight di <code>starting_brb.html</code> ikut pindah.</p>
+        <p class="note">Nama terkunci dari Tab Jadwal · skor sinkron dua arah.</p>
       </div>
     </div>
   </section>
@@ -188,10 +218,10 @@
   <section class="tab" id="tab-pickban">
     <div class="grid">
       <div class="card wide">
-        <h2>Pick &amp; Ban · Diamond Bracket (BO3 · 5 Seed)</h2>
+        <h2>Pick &amp; Ban · Diamond Bracket</h2>
         <div class="scope-row">
-          <span class="note" style="margin:0">Player A adalah:</span>
-          <div class="seg" id="pbFirstSeg" style="max-width:420px">
+          <span class="note" style="margin:0">Player A:</span>
+          <div class="seg" id="pbFirstSeg" style="flex:1">
             <button type="button" data-pb-first="p1" id="pbFirstP1">A = Player 1</button>
             <button type="button" data-pb-first="p2" id="pbFirstP2">A = Player 2</button>
           </div>
@@ -202,11 +232,10 @@
         <div class="pb-grid" id="pbGrid"></div>
         <div class="actions">
           <button type="button" id="pbUndo">↶ Undo</button>
-          <button type="button" id="pbReset">Reset Draft</button>
+          <button type="button" id="pbReset">Reset</button>
           <span style="flex:1"></span>
-          <span class="seed-badge">Seed aktif: <b id="pbActiveSeed">-</b></span>
+          <span class="seed-badge">Seed: <b id="pbActiveSeed">-</b></span>
         </div>
-        <p class="note">Urutan: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa 1 seed otomatis jadi Decider (Game 3). Seed type di <code>tournament.html</code> otomatis mengikuti seed game aktif (berdasarkan total skor di Tab 2). Pemenang game/skor diatur di Tab 2.</p>
       </div>
     </div>
   </section>
@@ -218,16 +247,15 @@
         <h2>Player Stats · playoff-stats.html</h2>
         <div class="stats-names"><span class="p1c">P1: <b id="statsP1">-</b></span><span class="p2c">P2: <b id="statsP2">-</b></span></div>
         <div class="scope-row">
-          <span style="font-size:12px;color:var(--muted)">Scope:</span>
+          <span style="font-size:11px;color:var(--muted)">Scope:</span>
           <div class="seg" id="statsScopeSeg">
-            <button type="button" data-stats-scope="season">Season ini</button>
+            <button type="button" data-stats-scope="season">Season</button>
             <button type="button" data-stats-scope="total">All-time</button>
           </div>
         </div>
         <div class="actions">
           <button type="button" class="primary" id="btnStatsFetch">Ambil / Refresh P1 &amp; P2</button>
         </div>
-        <p class="note">Nama pemain otomatis dari match aktif (Tab 2). Data diambil dari API MCSR Ranked lalu ditulis ke state <code>playoff-stats.html</code>.</p>
         <p class="status muted" id="statsStatus">Belum diambil.</p>
       </div>
       <div class="card">
@@ -236,7 +264,6 @@
         <div class="actions">
           <button type="button" class="primary" id="btnLastFetch">Ambil Last Match (P1 vs P2)</button>
         </div>
-        <p class="note">Mengambil match ranked terakhir P1 vs P2 dari API MCSR Ranked lalu mengisi split di <code>last-seed.html</code>.</p>
         <p class="status muted" id="lastStatus">Belum diambil.</p>
       </div>
     </div>
@@ -245,14 +272,14 @@
   <!-- ============ TAB 5: INSTRUKSI ============ -->
   <section class="tab" id="tab-help">
     <div class="card">
-      <h2>Instruksi Singkat</h2>
+      <h2>Instruksi</h2>
       <ol class="instr">
-        <li><b>Buka AIO:</b> OBS → Docks → Custom Browser Docks → URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>. Semua Browser Source overlay juga dibuka lewat <b>Local File</b> (<code>file:///</code>) agar sinkron.</li>
-        <li><b>Tab 1 · Jadwal Match:</b> isi 4 match (round, waktu, P1, P2, BO3/BO5) dan atur countdown timer.</li>
-        <li><b>Tab 2 · Match Setting:</b> klik Match 1–4 untuk memilih match aktif; nama pemain &amp; match info otomatis diterapkan ke <code>tournament.html</code>. Atur skor di sini atau di Tab 1.</li>
-        <li><b>Tab 3 · Pick &amp; Ban:</b> pilih A = P1/P2, klik seed sesuai langkah (A PICK → B PICK → A BAN → B BAN → Decider otomatis). Seed type tournament ikut game aktif; Undo/Reset tersedia.</li>
-        <li><b>Tab 4 · Stats:</b> klik <b>Ambil / Refresh P1 &amp; P2</b> untuk <code>playoff-stats.html</code>, dan <b>Ambil Last Match</b> untuk <code>last-seed.html</code>.</li>
-        <li><b>Catatan:</b> perubahan dari panel asli overlay (mis. skor di <code>starting_brb.html</code>) otomatis terbaca balik di AIO. Kalau tidak berubah, refresh cache source di OBS.</li>
+        <li><b>Buka AIO:</b> OBS → Docks → Custom Browser Docks → URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>. Semua Browser Source overlay buka lewat <b>Local File</b> (<code>file:///</code>) supaya sinkron.</li>
+        <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
+        <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
+        <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
+        <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
+        <li><b>Catatan sinkron:</b> semua state dibagikan via localStorage + BroadcastChannel. Kalau overlay OBS belum berubah, klik kanan source → <b>Refresh cache of current page</b>.</li>
       </ol>
     </div>
   </section>
@@ -410,7 +437,7 @@
     },
     autoPose: true, anim: 0, rev: 0
   };
-  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, drafts: {}, seedBackup: {} };
+  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {} };
 
   /* =================== READERS =================== */
   function readBrb() {
@@ -492,6 +519,7 @@
     const raw = parseJSON(readRaw(KEYS.aio));
     const s = Object.assign(clone(AIO_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.activeMatch = Math.max(0, Math.min(3, +s.activeMatch || 0));
+    s.editMatch = Math.max(0, Math.min(3, +s.editMatch || 0));
     s.activeTab = ['schedule', 'match', 'pickban', 'stats', 'help'].includes(s.activeTab) ? s.activeTab : 'schedule';
     if (!s.drafts || typeof s.drafts !== 'object') s.drafts = {};
     if (!s.seedBackup || typeof s.seedBackup !== 'object') s.seedBackup = {};
@@ -572,56 +600,66 @@
     };
   }
 
-  function buildScheduleCards() {
-    $('#scheduleList').innerHTML = [0, 1, 2, 3].map(i => `
-      <div class="mcard" data-sched-card="${i}">
-        <div class="mcard-head"><span class="mnum">Match ${i + 1}</span><span class="mbadge">Aktif</span></div>
-        <div class="row">
-          <div><label>Round / Stage</label><input type="text" data-sched-field="stage" data-i="${i}" autocomplete="off" placeholder="SEMIFINALS"></div>
-          <div><label>Waktu</label><input type="text" data-sched-field="time" data-i="${i}" autocomplete="off" placeholder="19:00 WIB"></div>
-        </div>
-        <div class="row">
-          <div><label class="p1c">Player 1</label><input type="text" data-sched-field="p1" data-i="${i}" autocomplete="off" spellcheck="false" placeholder="Player 1"></div>
-          <div><label class="p2c">Player 2</label><input type="text" data-sched-field="p2" data-i="${i}" autocomplete="off" spellcheck="false" placeholder="Player 2"></div>
-        </div>
-        <div class="row">
-          <div><label>Format</label>
-            <div class="seg" data-sched-bo="${i}">
-              <button type="button" data-bo="BO3">BO3</button><button type="button" data-bo="BO5">BO5</button>
-            </div>
-          </div>
-          <div><label>Skor P1 / P2</label>
-            <div class="score-row">
-              <div class="score-box">
-                <button type="button" data-sched-score="p1" data-i="${i}" data-d="-1">−</button>
-                <input type="number" min="0" step="1" data-sched-score-input="p1" data-i="${i}" placeholder="-">
-                <button type="button" data-sched-score="p1" data-i="${i}" data-d="1">+</button>
-              </div>
-              <div class="score-box">
-                <button type="button" data-sched-score="p2" data-i="${i}" data-d="-1">−</button>
-                <input type="number" min="0" step="1" data-sched-score-input="p2" data-i="${i}" placeholder="-">
-                <button type="button" data-sched-score="p2" data-i="${i}" data-d="1">+</button>
-              </div>
-            </div>
+  function buildScheduleUI() {
+    $('#scheduleEditor').innerHTML = `
+      <div class="sched-editor-head"><b id="seTitle">Match 1</b><span class="note" style="margin:0">editing jadwal</span></div>
+      <div class="row">
+        <div><label>Round / Stage</label><input type="text" data-sched-field="stage" autocomplete="off" placeholder="SEMIFINALS"></div>
+        <div><label>Waktu</label><input type="text" data-sched-field="time" autocomplete="off" placeholder="19:00 WIB"></div>
+      </div>
+      <div class="row">
+        <div><label class="p1c">Player 1</label><input type="text" data-sched-field="p1" autocomplete="off" spellcheck="false" placeholder="Player 1"></div>
+        <div><label class="p2c">Player 2</label><input type="text" data-sched-field="p2" autocomplete="off" spellcheck="false" placeholder="Player 2"></div>
+      </div>
+      <div class="row">
+        <div><label>Format</label>
+          <div class="seg" id="seBoSeg">
+            <button type="button" data-bo="BO3">BO3</button><button type="button" data-bo="BO5">BO5</button>
           </div>
         </div>
-      </div>`).join('');
+        <div><label>Skor P1 / P2</label>
+          <div class="score-row">
+            <div class="score-box">
+              <button type="button" data-sched-score="p1" data-d="-1">−</button>
+              <input type="number" min="0" step="1" data-sched-score-input="p1" placeholder="-">
+              <button type="button" data-sched-score="p1" data-d="1">+</button>
+            </div>
+            <div class="score-box">
+              <button type="button" data-sched-score="p2" data-d="-1">−</button>
+              <input type="number" min="0" step="1" data-sched-score-input="p2" placeholder="-">
+              <button type="button" data-sched-score="p2" data-d="1">+</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
   }
 
   function renderSchedule() {
-    [0, 1, 2, 3].forEach(i => {
-      const card = $(`[data-sched-card="${i}"]`); if (!card) return;
-      const m = S.brb.matches[i];
-      card.classList.toggle('active', i === aio.activeMatch);
-      $$(`[data-sched-field][data-i="${i}"]`).forEach(inp => {
-        if (document.activeElement !== inp) inp.value = m[inp.dataset.schedField] ?? '';
-      });
-      const bo = /BO5/i.test(String(m.format || '')) ? 'BO5' : (/BO3/i.test(String(m.format || '')) ? 'BO3' : '');
-      $$(`[data-sched-bo="${i}"] [data-bo]`).forEach(b => b.classList.toggle('on', b.dataset.bo === bo));
-      ['p1', 'p2'].forEach(p => {
-        const inp = $(`[data-sched-score-input="${p}"][data-i="${i}"]`);
-        if (inp && document.activeElement !== inp) inp.value = m[p + 'Score'] ?? '';
-      });
+    const picker = $('#schedulePicker');
+    if (picker) {
+      picker.innerHTML = [0, 1, 2, 3].map(i => {
+        const m = S.brb.matches[i];
+        const bo = boOf(m);
+        const sc = (String(m.p1Score ?? '') === '' && String(m.p2Score ?? '') === '') ? '' : ` · ${scoreNum(m.p1Score)}-${scoreNum(m.p2Score)}`;
+        return `<button type="button" class="sched-pick${i === aio.editMatch ? ' on' : ''}${i === aio.activeMatch ? ' is-active' : ''}" data-sched-pick="${i}">
+          <span class="sp-active" title="Match aktif"></span>
+          <b>Match ${i + 1}${i === aio.activeMatch ? ' · AKTIF' : ''}</b>
+          <span class="sp-meta">${esc(String(m.stage || '') || '—')} · BO${bo}${esc(sc)}</span>
+          <small>${esc(String(m.p1 || '') || '?')} vs ${esc(String(m.p2 || '') || '?')}</small>
+        </button>`;
+      }).join('');
+    }
+    const m = S.brb.matches[aio.editMatch];
+    if (!m) return;
+    $('#seTitle').textContent = 'Match ' + (aio.editMatch + 1);
+    $$('[data-sched-field]').forEach(inp => {
+      if (document.activeElement !== inp) inp.value = m[inp.dataset.schedField] ?? '';
+    });
+    const bo = /^BO3$/i.test(String(m.format || '')) ? 'BO3' : 'BO5';
+    $$('#seBoSeg [data-bo]').forEach(b => b.classList.toggle('on', b.dataset.bo === bo));
+    ['p1', 'p2'].forEach(p => {
+      const inp = $(`[data-sched-score-input="${p}"]`);
+      if (inp && document.activeElement !== inp) inp.value = m[p + 'Score'] ?? '';
     });
   }
 
@@ -660,22 +698,28 @@
     setScheduleScore(i, p, cur + d);
   }
 
-  $('#scheduleList').addEventListener('input', e => {
+  $('#schedulePicker').addEventListener('click', e => {
+    const b = e.target.closest('[data-sched-pick]'); if (!b) return;
+    aio.editMatch = +b.dataset.schedPick;
+    saveAio();
+    renderSchedule();
+  });
+  $('#scheduleEditor').addEventListener('input', e => {
     const t = e.target;
-    const i = +t.dataset.i;
+    const i = aio.editMatch;
     if (t.dataset.schedField != null) updateScheduleField(i, t.dataset.schedField, t.value);
     else if (t.dataset.schedScoreInput != null) {
       if (t.value === '') setScheduleScore(i, t.dataset.schedScoreInput, '');
       else setScheduleScore(i, t.dataset.schedScoreInput, t.value);
     }
   });
-  $('#scheduleList').addEventListener('click', e => {
-    const bo = e.target.closest('[data-sched-bo] [data-bo]');
-    if (bo) { const i = +bo.closest('[data-sched-bo]').dataset.schedBo; updateScheduleField(i, 'format', bo.dataset.bo); return; }
+  $('#scheduleEditor').addEventListener('click', e => {
+    const bo = e.target.closest('#seBoSeg [data-bo]');
+    if (bo) { updateScheduleField(aio.editMatch, 'format', bo.dataset.bo); return; }
     const sc = e.target.closest('[data-sched-score]');
-    if (sc) { bumpScheduleScore(+sc.dataset.i, sc.dataset.schedScore, +sc.dataset.d); }
+    if (sc) { bumpScheduleScore(aio.editMatch, sc.dataset.schedScore, +sc.dataset.d); }
   });
-  $('#scheduleList').addEventListener('focusout', e => {
+  $('#scheduleEditor').addEventListener('focusout', e => {
     if (e.target.dataset.schedScoreInput != null) renderSchedule();
   });
 
@@ -856,7 +900,8 @@
     $('#pbStepChips').innerHTML = steps.map((x, i) => {
       const done = i < (pb.actions || []).length;
       const isNow = i === (pb.actions || []).length && st;
-      return `<div class="step-chip${done ? ' done' : ''}${isNow ? ' now' : ''}"><small>Langkah ${i + 1}</small><b>${esc(x.who ? (x.by ? tbPname(x.by) : '') : '')}</b>${esc(typeLabel[x.type])}</div>`;
+      const who = x.by ? tbPname(x.by) : 'Auto';
+      return `<div class="step-chip${done ? ' done' : ''}${isNow ? ' now' : ''}"><small>L${i + 1}</small><b>${esc(typeLabel[x.type])}</b><span>${esc(who)}</span></div>`;
     }).join('');
     // now step
     const nowEl = $('#pbNow');
@@ -1278,7 +1323,7 @@
     renderTab4();
     renderTimerPanel();
   }
-  buildScheduleCards();
+  buildScheduleUI();
   // Pastikan draft match aktif memakai format Diamond Bracket (5 seed)
   {
     const pb = readPickBan();
