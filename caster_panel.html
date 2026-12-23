@@ -322,8 +322,8 @@
   };
   const casterKey='idoffsCasterPanel';
   const defaultSponsor=()=>({text:'',image:'',scale:100});
-  const casterState=()=>({fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
-    sponsors:[{text:'Minecraft Speedrunning',image:'',scale:100},defaultSponsor()]});
+  const casterState=()=>({version:2,fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
+    sponsors:[{text:'',image:'Logo/vertical.w.png',scale:100},defaultSponsor()]});
   const tournamentKey='mcTourneyState',tournamentLiveKey=tournamentKey+':live';
   let casterData=casterState();
   let casterStatus='';
@@ -348,6 +348,15 @@
       casterData.fields=Object.assign({...casterDefaults},parsed.fields||{});
       casterData.sponsors=[0,1].map(i=>Object.assign(defaultSponsor(),parsed.sponsors&&parsed.sponsors[i]||{}));
       casterData.sponsorCount=Number(parsed.sponsorCount)===2?2:1;
+      if((+parsed.version||0)<2){
+        if(casterData.sponsors[0]&&!casterData.sponsors[0].image&&/^minecraft speedrunning$/i.test(String(casterData.sponsors[0].text||'').trim())){
+          casterData.sponsors[0].image='Logo/vertical.w.png';
+          casterData.sponsors[0].text='';
+        }
+        casterData.version=2;
+        const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
+        try{localStorage.setItem(casterKey,migrated);}catch{}
+      }
     }catch(error){setStatus('Gagal memuat pengaturan: '+(error.message||String(error)),true)}
   }
   function saveCasterData(){

@@ -432,7 +432,7 @@ const DEFAULT = {
   footer1: 'UP NEXT · BEST OF 5', footer2: 'DATA: MCSR RANKED',
   p1: 'Player 1', p2: 'Player 2', p1Sub: 'SEED #1', p2Sub: 'SEED #4', p1Country: 'id', p2Country: 'id',
   showElo: true, scope: 'season', autoFetch: true,
-  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
   rows: [
     ROW('elo', 'Elo Rating', 1), ROW('rank', 'Global Rank', -1), ROW('pb', 'Personal Best', -1),
     ROW('avg', 'Avg Completion', -1), ROW('winrate', 'Win Rate', 1), ROW('matches', 'Matches Played', 1),
@@ -454,7 +454,7 @@ const POSES = [
 const skinCfg = p => Object.assign({ pose: 'idle', yaw: 0, speed: 1, zoom: 0.85, sway: true }, state.skin?.[p]);
 const clone = o => JSON.parse(JSON.stringify(o));
 function readStored(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign(clone(DEFAULT), s); } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') { if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png'; return Object.assign(clone(DEFAULT), s); } } catch {}
   return clone(DEFAULT);
 }
 let state = readStored();

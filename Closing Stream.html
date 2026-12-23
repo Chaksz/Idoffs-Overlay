@@ -172,11 +172,10 @@
   .sponsor-lbl{font:10px var(--pixel);letter-spacing:.08em;color:rgba(255,255,255,.74);white-space:nowrap}
   .sponsor-name{max-width:470px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
   .sponsor-logo{max-width:360px;max-height:56px;object-fit:contain}
-  .footer-left-wrap{display:flex;align-items:center;gap:16px;min-width:0}
-  .footer-left-wrap .footer-left{flex:none}
-  .small-sponsor{flex:none;width:170px;height:38px;display:flex;align-items:center;min-width:0;overflow:hidden}
-  .small-sponsor img{display:block;max-width:170px;max-height:34px;object-fit:contain}
-  .small-sponsor-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right-wrap{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+  .small-sponsor{flex:none;width:140px;height:56px;display:flex;align-items:center;justify-content:flex-end;min-width:0;overflow:hidden}
+  .small-sponsor img{display:block;max-width:140px;max-height:54px;object-fit:contain}
+  .small-sponsor-name{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45);text-align:right}
 
   /* ================= MODE TAMPILAN ================= */
   .preview-label{display:none}
@@ -317,22 +316,16 @@
       </section>
 
       <footer class="footer">
-        <div class="footer-left-wrap">
-          <div class="footer-side footer-left">
-            <span data-text="footerLeftLabel">IDOFFS</span>
-            <strong data-text="footerLeftValue">PLAYOFFS</strong>
-          </div>
-          <div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div>
+        <div class="footer-side footer-left">
+          <span data-text="footerLeftLabel">IDOFFS</span>
+          <strong data-text="footerLeftValue">PLAYOFFS</strong>
         </div>
         <div class="footer-sponsor">
           <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
           <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
           <strong class="sponsor-name" id="sponsorName" hidden>Infinitas.id</strong>
         </div>
-        <div class="footer-side footer-right">
-          <span data-text="footerRightLabel">DISCORD</span>
-          <strong data-text="footerRightValue">discord.gg/kQ3zNdpZHw</strong>
-        </div>
+        <div class="footer-right-wrap"><div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div></div>
       </footer>
     </div>
   </main>
@@ -452,7 +445,7 @@
         <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
         <input id="sponsorLogoInput" type="file" accept="image/*">
         <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
-        <div class="subhead">Sponsor kecil · kiri footer</div>
+        <div class="subhead">Sponsor kecil · kanan footer</div>
         <label for="fSmallSponsorName">Nama sponsor kecil</label>
         <input id="fSmallSponsorName" type="text" data-field="smallSponsorName" autocomplete="off">
         <label for="smallSponsorLogoInput">Logo sponsor kecil (maks 512 KB)</label>
@@ -476,7 +469,7 @@
   /* ================= STATE ================= */
   const KEY = 'idoffsThankYou';
   const CHANNEL = 'idoffsThankYouChannel';
-  const VERSION = 2;
+  const VERSION = 3;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -517,7 +510,7 @@
     sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
     smallSponsorName: '',
-    smallSponsorLogo: '',
+    smallSponsorLogo: 'Logo/Hotsauce.png',
     footerRightLabel: 'DISCORD',
     footerRightValue: 'discord.gg/kQ3zNdpZHw',
     accent: '#d92027',
@@ -534,6 +527,8 @@
       if (s[k] !== undefined) base[k] = s[k];
     }
     if ((+s.version || 0) < VERSION && (!s.scheduleEyebrow || s.scheduleEyebrow === 'JADWAL BESOK')) base.scheduleEyebrow = DEFAULT.scheduleEyebrow;
+    if ((+s.version || 0) < VERSION && !base.smallSponsorLogo) base.smallSponsorLogo = DEFAULT.smallSponsorLogo;
+    if ((+s.version || 0) < VERSION && !base.sponsorLogo) base.sponsorLogo = DEFAULT_SPONSOR_LOGO;
     base.version = VERSION;
     base.mode = s.mode === 'goodbye' ? 'goodbye' : 'schedule';
     if (typeof base.testToday !== 'string' || !/^(\d{4}-\d{2}-\d{2})?$/.test(base.testToday)) base.testToday = '';

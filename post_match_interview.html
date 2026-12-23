@@ -76,11 +76,10 @@
   .sponsor-logo{display:block;max-width:320px;max-height:70px;object-fit:contain}
   .sponsor-logo[hidden],.sponsor-name[hidden]{display:none}
   .footer-note{text-align:right;font-size:10px;letter-spacing:.06em;color:#e0c3c1}
-  .footer-left-wrap{display:flex;align-items:center;gap:16px;min-width:0}
-  .footer-left-wrap .footer-label{flex:none}
-  .small-sponsor{flex:none;width:170px;height:40px;display:flex;align-items:center;min-width:0;overflow:hidden}
-  .small-sponsor img{display:block;max-width:170px;max-height:36px;object-fit:contain}
-  .small-sponsor-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right-wrap{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+  .small-sponsor{flex:none;width:150px;height:68px;display:flex;align-items:center;justify-content:flex-end;min-width:0;overflow:hidden}
+  .small-sponsor img{display:block;max-width:150px;max-height:64px;object-fit:contain}
+  .small-sponsor-name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 14px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45);text-align:right}
   /* OBS Interact (1920x1500): overlay tetap 1920x1080 di atas, kontrol mengisi sisa tinggi (420px, scroll internal)
      di luar canvas OBS 1920x1080. Halaman utama tidak ikut scroll agar siaran tidak bergeser. */
   html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
@@ -167,15 +166,12 @@
         </article>
       </section>
       <footer class="footer">
-        <div class="footer-left-wrap">
-          <span class="footer-label" data-display="sponsorLabel">SUPPORTED BY</span>
-          <div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div>
-        </div>
+        <span class="footer-label" data-display="sponsorLabel">SUPPORTED BY</span>
         <div class="footer-sponsor">
           <img class="sponsor-logo" id="sponsorLogo" alt="" hidden>
           <strong class="sponsor-name" id="sponsorName">Sponsor</strong>
         </div>
-        <span class="footer-note">IDOFFS · PLAYOFFS</span>
+        <div class="footer-right-wrap"><div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div></div>
       </footer>
     </div>
   </main>
@@ -243,7 +239,7 @@
         <label for="sponsorInput">Logo sponsor</label><input type="file" id="sponsorInput" accept="image/*">
         <img class="logo-preview" id="sponsorPreview" alt="Preview logo sponsor" hidden>
         <div class="actions"><button type="button" id="sponsorClear">Gunakan teks sponsor</button></div>
-        <div class="subhead">Sponsor kecil · kiri footer</div>
+        <div class="subhead">Sponsor kecil · kanan footer</div>
         <label>Nama sponsor kecil</label><input type="text" data-control="smallSponsorName">
         <label for="smallSponsorInput">Logo sponsor kecil</label><input type="file" id="smallSponsorInput" accept="image/*">
         <img class="logo-preview" id="smallSponsorPreview" alt="Preview logo sponsor kecil" hidden>
@@ -273,7 +269,7 @@
     intervieweeName:'DooGile',intervieweeRole:'MATCH WINNER · INTERVIEWEE',
     intervieweeSkin:'',playerAvatar:true,playerScenery:'taiga',playerSceneryImage:'',
     hostOneName:'Couriway',hostOneRole:'INTERVIEWER',hostTwoName:'Rosebeams',hostTwoRole:'CO-HOST',
-    sponsorLabel:'SUPPORTED BY',sponsorName:'Sponsor',smallSponsorName:'',smallSponsorLogo:''
+    sponsorLabel:'SUPPORTED BY',sponsorName:'',sponsorLogo:'Logo/vertical.w.png',smallSponsorName:'',smallSponsorLogo:'Logo/Hotsauce.png',version:2
   };
   const SCENERIES={
     taiga:{label:'Taiga Sunset',src:'scenery/taiga.jpg',pos:'center 46%'},
@@ -285,7 +281,7 @@
   const $=selector=>document.querySelector(selector);
   const $$=selector=>[...document.querySelectorAll(selector)];
   const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let settings={...defaults,accent:'#d92027',logo:'',sponsorLogo:''};
+  let settings={...defaults,accent:'#d92027',logo:''};
   let lastSavedRaw='';
   const params=new URLSearchParams(location.search);
   function detectMode(){
@@ -483,8 +479,15 @@
       if(saved){
         const parsed=JSON.parse(saved);
         if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('format pengaturan tidak valid');
-        settings=Object.assign({...defaults,accent:'#d92027',logo:'',sponsorLogo:''},parsed);
+        settings=Object.assign({...defaults,accent:'#d92027',logo:''},parsed);
         if(settings.accent==='#58d34b')settings.accent='#d92027';
+        if((+parsed.version||0)<2){
+          if(!settings.sponsorLogo)settings.sponsorLogo='Logo/vertical.w.png';
+          if(!settings.smallSponsorLogo)settings.smallSponsorLogo='Logo/Hotsauce.png';
+          settings.version=2;
+          const migrated=JSON.stringify(settings);lastSavedRaw=migrated;
+          try{localStorage.setItem(storageKey,migrated);}catch{}
+        }
       }
     }catch(error){setStatus('Gagal membaca pengaturan: '+(error.message||String(error)),true)}
   }
@@ -560,7 +563,7 @@
   });
   $('#resetControls').addEventListener('click',()=>{
     if(!confirm('Pulihkan semua pengaturan interview ke default?'))return;
-    settings={...defaults,accent:'#d92027',logo:'',sponsorLogo:''};
+    settings={...defaults,accent:'#d92027',logo:''};
     $('#logoInput').value='';$('#sponsorInput').value='';$('#playerSceneryInput').value='';$('#smallSponsorInput').value='';
     save();render();
   });

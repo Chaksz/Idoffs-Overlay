@@ -444,7 +444,7 @@ const DEFAULT = {
   p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
   seedOw: '', seedNether: '', matchId: '', jsonPath: '',
   winner: 'auto', showMs: false, gapScale: 60,
-  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
   splits: SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
   skin: {
     p1: { pose: 'cheer',   yaw: 28,  speed: 1, zoom: 0.85, sway: true },
@@ -464,7 +464,7 @@ const POSES = [
 const skinCfg = p => Object.assign({ pose: 'idle', yaw: 0, speed: 1, zoom: 0.85, sway: true }, state.skin?.[p]);
 const clone = o => JSON.parse(JSON.stringify(o));
 function readStored(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign(clone(DEFAULT), s); } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') { if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png'; return Object.assign(clone(DEFAULT), s); } } catch {}
   return clone(DEFAULT);
 }
 let state = readStored();

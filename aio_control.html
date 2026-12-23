@@ -401,8 +401,9 @@
       eventKicker: 'MCSR Ranked · Season 12 Playoffs', eventName: 'Midseason Showdown', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
       scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'Event Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
     },
-    accent: '#d92027', brandImage: '', backgroundImage: '',
+    version: 2, accent: '#d92027', brandImage: '', backgroundImage: '',
     showSchedule: true, matchCount: 4,
+    smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     matches: [
       { stage: 'SEMIFINALS', format: 'BO5', time: '19:00 WIB', p1: 'BLAZEMIND', p2: 'LOWKEY', p1Score: '', p2Score: '', highlight: true },
       { stage: 'SEMIFINALS', format: 'BO5', time: '20:20 WIB', p1: 'INFUME', p2: 'FEINBERG', p1Score: '', p2Score: '', highlight: false },
@@ -410,7 +411,7 @@
       { stage: 'GRAND FINALS', format: 'BO5', time: '23:00 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false }
     ],
     sponsorCount: 1,
-    sponsors: [{ text: 'Minecraft Speedrunning', image: '', scale: 100 }, { text: '', image: '', scale: 100 }],
+    sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }],
     timer: { visible: true, durationSec: 600, remainingSec: 600, running: false, endTime: 0 }
   };
 
@@ -421,7 +422,7 @@
     eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
     score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
     seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor',
-    logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: '',
+    logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: 'Logo/vertical.w.png',
     items: { p1: [0, 0, 0, 0, 0], p2: [0, 0, 0, 0, 0] },
     splits: SPLIT_NAMES.map(name => ({ name, a: '', b: '' })),
     timer: { running: false, start: 0, elapsed: 0 },
@@ -447,7 +448,7 @@
     cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {},
     turnSec: 30, turn: { running: false, end: 0 },
     logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
-    sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: '', rev: 0
+    sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png', rev: 0
   };
 
   const STATS_ROW = (k, label, dir, on = true) => ({ k, label, dir, on, a: '', b: '' });
@@ -457,7 +458,7 @@
     footer1: 'UP NEXT · BEST OF 5', footer2: 'DATA: MCSR RANKED',
     p1: 'Player 1', p2: 'Player 2', p1Sub: 'SEED #1', p2Sub: 'SEED #4', p1Country: 'id', p2Country: 'id',
     showElo: true, scope: 'season', autoFetch: true,
-    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
     rows: [
       STATS_ROW('elo', 'Elo Rating', 1), STATS_ROW('rank', 'Global Rank', -1), STATS_ROW('pb', 'Personal Best', -1),
       STATS_ROW('avg', 'Avg Completion', -1), STATS_ROW('winrate', 'Win Rate', 1), STATS_ROW('matches', 'Matches Played', 1),
@@ -484,7 +485,7 @@
     eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE', footer2: '',
     p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
     seedOw: '', seedNether: '', matchId: '', jsonPath: '', winner: 'auto', showMs: false, gapScale: 60,
-    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/Infinitas ID.png',
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
     splits: LAST_SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
     skin: {
       p1: { pose: 'cheer', yaw: 28, speed: 1, zoom: 0.85, sway: true },
@@ -501,16 +502,18 @@
       caster2Name: 'Rosebeams', caster2Role: 'CASTER 02', caster2Pronouns: 'SHE / HER',
       dateLabel: '512 LCQ Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
     },
-    mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
-    sponsors: [{ text: 'Minecraft Speedrunning', image: '', scale: 100 }, { text: '', image: '', scale: 100 }]
+    version: 2, mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
+    sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }]
   };
   const INTERVIEW_DEFAULT = {
+    version: 2,
     eventLabel: 'IDOFFS · PLAYOFFS', eventDetail: 'POST GAME COVERAGE', matchState: 'MATCH COMPLETE', title: 'Post Match Interview',
     intervieweeName: 'DooGile', intervieweeRole: 'MATCH WINNER · INTERVIEWEE',
     intervieweeSkin: '', playerAvatar: true, playerScenery: 'taiga', playerSceneryImage: '',
     hostOneName: 'Couriway', hostOneRole: 'INTERVIEWER', hostTwoName: 'Rosebeams', hostTwoRole: 'CO-HOST',
-    sponsorLabel: 'SUPPORTED BY', sponsorName: 'Sponsor',
-    accent: '#d92027', logo: '', sponsorLogo: ''
+    sponsorLabel: 'SUPPORTED BY', sponsorName: '', sponsorLogo: 'Logo/vertical.w.png',
+    smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
+    accent: '#d92027', logo: ''
   };
   const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {} };
 
@@ -534,6 +537,14 @@
     });
     base.timer = Object.assign(clone(BRB_DEFAULT.timer), raw?.timer || {});
     base.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
+    if (raw && (+raw.version || 0) < 2) {
+      if (!base.smallSponsorLogo) base.smallSponsorLogo = 'Logo/Hotsauce.png';
+      if (base.sponsors[0] && !base.sponsors[0].image && /^minecraft speedrunning$/i.test(String(base.sponsors[0].text || '').trim())) {
+        base.sponsors[0].image = 'Logo/vertical.w.png';
+        base.sponsors[0].text = '';
+      }
+      base.version = 2;
+    }
     base.matchCount = 4;
     return base;
   }
@@ -581,6 +592,7 @@
     const s = Object.assign(clone(STATS_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.rows = Array.isArray(raw?.rows) && raw.rows.length ? raw.rows : clone(STATS_DEFAULT.rows);
     s.skin = Object.assign(clone(STATS_DEFAULT.skin), raw?.skin || {});
+    if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
     return s;
   }
   function readLast() {
@@ -588,6 +600,7 @@
     const s = Object.assign(clone(LAST_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.splits = Array.isArray(raw?.splits) && raw.splits.length ? raw.splits : clone(LAST_DEFAULT.splits);
     s.skin = Object.assign(clone(LAST_DEFAULT.skin), raw?.skin || {});
+    if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
     return s;
   }
   function readCaster() {
@@ -595,11 +608,24 @@
     const s = Object.assign(clone(CASTER_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.fields = Object.assign(clone(CASTER_DEFAULT.fields), raw?.fields || {});
     s.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
+    if (raw && (+raw.version || 0) < 2) {
+      if (s.sponsors[0] && !s.sponsors[0].image && /^minecraft speedrunning$/i.test(String(s.sponsors[0].text || '').trim())) {
+        s.sponsors[0].image = 'Logo/vertical.w.png';
+        s.sponsors[0].text = '';
+      }
+      s.version = 2;
+    }
     return s;
   }
   function readInterview() {
     const raw = parseJSON(readRaw(KEYS.interview));
-    return Object.assign(clone(INTERVIEW_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    const s = Object.assign(clone(INTERVIEW_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    if (raw && (+raw.version || 0) < 2) {
+      if (!s.sponsorLogo) s.sponsorLogo = 'Logo/vertical.w.png';
+      if (!s.smallSponsorLogo) s.smallSponsorLogo = 'Logo/Hotsauce.png';
+      s.version = 2;
+    }
+    return s;
   }
   function readAio() {
     const raw = parseJSON(readRaw(KEYS.aio));
