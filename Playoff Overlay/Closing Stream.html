@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Thank You Overlay</title>
+<script>
+  // Deteksi mode SEBELUM render supaya tidak ada kedipan kontrol di OBS.
+  // overlay  : 1920x1080 persis / ?overlay / Browser Source OBS  -> hanya overlay
+  // stacked  : 1920x1920 (Browser Source OBS) -> overlay di atas 1920x1080, panel kontrol di sisa 840px
+  // control  : ukuran lain (browser biasa / Custom Browser Dock) -> preview + panel kontrol
+  (function(){
+    var q=new URLSearchParams(location.search),w=innerWidth,h=innerHeight,m;
+    if(q.has('overlay'))m='overlay';
+    else if(q.has('control'))m='control';
+    else if(q.has('stack')||q.has('stacked'))m='stacked';
+    else if(w===1920&&h>=1920)m='stacked';
+    else if(w===1920&&h===1080)m='overlay';
+    else if(window.obsstudio)m='overlay';
+    else m='control';
+    var c=document.documentElement.classList;
+    c.toggle('overlay-only',m==='overlay');c.toggle('stacked',m==='stacked');c.toggle('control',m==='control');
+  })();
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --ink:#f7f5f2;
+    --muted:#b8adab;
+    --red:#d92027;
+    --red-dark:#781317;
+    --gold:#ffb347;
+    --line:rgba(255,255,255,.14);
+    --panel:rgba(10,12,13,.88);
+    --pixel:Minecraft,monospace;
+    --display:MinecraftTen,Impact,sans-serif;
+    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{width:100%;height:100%;margin:0}
+  body{overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+  img{display:block}
+
+  /* ================= OVERLAY 1920x1080 ================= */
+  .pv{width:100%;height:100%;overflow:hidden;background:transparent}
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    padding:34px 56px 30px;background:var(--stage-background);
+    transform-origin:top left;
+  }
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:108px minmax(0,1fr) 84px;gap:18px}
+
+  /* Header */
+  .event-bar{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;
+    padding:0 24px;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--red);
+  }
+  .event-kicker{display:flex;align-items:center;gap:10px;font:12px var(--pixel);letter-spacing:.09em;color:#d9d4d0;text-transform:uppercase}
+  .kicker-dot{width:9px;height:9px;flex:none;display:inline-block;background:var(--red);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .heading{margin-top:5px;min-width:0}
+  .heading h1{display:flex;align-items:baseline;gap:14px;font:400 42px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  .heading .title-sep{color:rgba(255,255,255,.45)}
+  .heading .accent-word{color:var(--red)}
+  .header-right{display:flex;align-items:center;gap:22px;min-width:0}
+  .header-note{max-width:390px;font:11px/1.45 var(--pixel);letter-spacing:.07em;color:var(--muted);text-align:right;text-transform:uppercase}
+  .brand-logo{flex:none;width:200px;height:auto;max-height:58px;object-fit:contain}
+
+  /* ================= MAIN MODE ================= */
+  .schedule-layout,.goodbye-layout{display:none;min-height:0}
+  .stage.mode-schedule .schedule-layout{display:grid}
+  .stage.mode-goodbye .goodbye-layout{display:flex}
+
+  /* ---- Mode: Jadwal Besok ---- */
+  .schedule-layout{grid-template-rows:248px minmax(0,1fr);gap:18px}
+  .hero-panel{
+    position:relative;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 530px;align-items:center;gap:36px;
+    padding:0 44px;
+    background:radial-gradient(circle at 0% 100%,rgba(217,32,39,.28),transparent 58%),linear-gradient(135deg,rgba(12,6,8,.94),rgba(20,6,9,.82));
+    border:1px solid var(--line);border-left:7px solid var(--red);box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .hero-copy{min-width:0}
+  .hero-eyebrow{display:flex;align-items:center;gap:11px;font:15px/1.3 var(--pixel);letter-spacing:.12em;color:var(--gold);text-transform:uppercase;text-shadow:1px 1px 0 rgba(0,0,0,.6)}
+  .hero-eyebrow:before{content:"";width:10px;height:10px;flex:none;background:var(--red);animation:pulse 1.6s infinite}
+  .hero-title{margin-top:14px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;font:400 96px/.92 var(--display);letter-spacing:.02em;text-transform:uppercase;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.6)}
+  .hero-title .tline{display:block;white-space:nowrap}
+  .hero-title .tline.len-m{font-size:76px}
+  .hero-title .tline.len-s{font-size:56px}
+  .hero-title .accent{color:var(--red)}
+  .hero-msg{margin:0;padding-left:20px;border-left:3px solid var(--red);font:16px/1.75 var(--pixel);letter-spacing:.015em;color:#eadbd8}
+
+  .next-card{
+    min-width:0;min-height:0;display:flex;flex-direction:column;padding:24px 30px 26px;
+    background:radial-gradient(circle at 100% 0%,rgba(255,179,71,.13),transparent 55%),linear-gradient(160deg,rgba(11,12,14,.95),rgba(17,6,9,.92));
+    border:1px solid var(--line);border-top:4px solid var(--red);box-shadow:0 12px 30px rgba(0,0,0,.4);
+  }
+  .next-head{flex:none;display:flex;flex-direction:column;gap:8px}
+  .next-tag{display:flex;align-items:center;gap:9px;font:13px var(--pixel);letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+  .next-tag:before{content:"";width:9px;height:9px;flex:none;background:var(--gold)}
+  .next-tag:after{content:"";flex:1;height:1px;margin-left:8px;background:linear-gradient(90deg,rgba(255,179,71,.55),transparent)}
+  .next-date{font:400 40px/1.08 var(--display);letter-spacing:.04em;color:#fff;text-transform:uppercase;text-shadow:2px 2px 0 rgba(0,0,0,.6)}
+  .next-grid{flex:1;min-height:0;display:grid;grid-template-columns:1.04fr 1.22fr 1fr;gap:16px;margin-top:18px}
+  .next-col{
+    min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;
+    padding:18px 22px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-top:3px solid rgba(255,255,255,.18);
+  }
+  .col-label{font:12px/1.4 var(--pixel);letter-spacing:.13em;color:var(--muted);text-transform:uppercase}
+  .bracket-col{
+    --bc:var(--red);--bc-rgb:217,32,39;--bc-label:#f0c4c1;
+    background:linear-gradient(150deg,rgba(var(--bc-rgb),.34),rgba(var(--bc-rgb),.05));
+    border-top-color:var(--bc);box-shadow:inset 0 0 0 1px rgba(var(--bc-rgb),.16);
+  }
+  /* Iron Bracket: abu-abu silver, tetap ter-highlight */
+  .bracket-col.iron{--bc:#c5ced6;--bc-rgb:197,206,214;--bc-label:#eef2f6}
+  /* Diamond Bracket: diamond cyan ala Minecraft */
+  .bracket-col.diamond{--bc:#4aedd9;--bc-rgb:74,237,217;--bc-label:#c9fcf5}
+  .bracket-col .col-label{color:var(--bc-label)}
+  .next-bracket{font:400 54px/1.02 var(--display);letter-spacing:.03em;text-transform:uppercase;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.65),0 0 22px rgba(var(--bc-rgb),.32)}
+  .bracket-col.diamond .next-bracket{color:#e8fffb}
+  .rounds-col{border-top-color:rgba(255,255,255,.34)}
+  .next-rounds{display:flex;flex-direction:column;gap:9px;min-height:0}
+  .round-line{font:400 54px/1.02 var(--display);letter-spacing:.025em;text-transform:uppercase;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.65)}
+  .next-rounds.multi .round-line{display:flex;align-items:center;gap:12px;padding:8px 12px;background:rgba(0,0,0,.3);border-left:3px solid var(--red);font-size:31px;line-height:1.05}
+  .time-col{background:linear-gradient(150deg,rgba(255,179,71,.24),rgba(255,179,71,.04));border-top-color:var(--gold)}
+  .time-col .col-label{color:#e6c8a4}
+  .time-value{font:400 74px/.95 var(--display);letter-spacing:.02em;color:var(--gold);text-transform:uppercase;text-shadow:3px 3px 0 rgba(0,0,0,.6);white-space:nowrap}
+  .time-sub{font:10px/1.5 var(--pixel);letter-spacing:.08em;color:#d8c2aa;text-transform:uppercase}
+  .no-sched{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:16px 12px}
+  .no-sched:before{content:"";width:60px;height:5px;background:var(--red)}
+  .no-sched-title{font:400 52px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.65)}
+  .no-sched-msg{max-width:720px;font:16px/1.75 var(--pixel);letter-spacing:.015em;color:#cbbab8}
+  .next-card.no-schedule{border-top-color:rgba(255,255,255,.3)}
+  .next-card.no-schedule .next-grid{display:none}
+  .next-card.no-schedule .no-sched{display:flex}
+
+  /* ---- Mode: Sampai Jumpa ---- */
+  .goodbye-layout{min-height:0}
+  .goodbye-card{
+    position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:40px 72px;text-align:center;
+    background:radial-gradient(circle at 50% 0%,rgba(217,32,39,.24),transparent 58%),linear-gradient(150deg,rgba(12,6,8,.94),rgba(18,6,9,.84));
+    border:1px solid var(--line);border-left:7px solid var(--red);box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .goodbye-eyebrow{display:flex;align-items:center;gap:12px;font:16px var(--pixel);letter-spacing:.13em;color:var(--gold);text-transform:uppercase;text-shadow:1px 1px 0 rgba(0,0,0,.6)}
+  .goodbye-eyebrow:before,.goodbye-eyebrow:after{content:"";width:44px;height:2px;background:rgba(255,179,71,.55)}
+  .goodbye-title{margin-top:26px;display:flex;flex-direction:column;gap:4px;font:400 92px/.95 var(--display);letter-spacing:.025em;text-transform:uppercase;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.6)}
+  .goodbye-title .gline{display:block}
+  .goodbye-title .gline.len-m{font-size:70px}
+  .goodbye-title .gline.len-s{font-size:52px}
+  .goodbye-title .accent{color:var(--red)}
+  .goodbye-msg{margin-top:30px;max-width:1340px;font:17px/1.8 var(--pixel);letter-spacing:.015em;color:#e6dbd8}
+  .goodbye-tagline{
+    display:inline-flex;align-items:center;gap:12px;margin-top:34px;padding:12px 24px;
+    background:rgba(217,32,39,.2);border:1px solid rgba(217,32,39,.55);
+    font:23px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.5);
+  }
+  .goodbye-tagline:before,.goodbye-tagline:after{content:"";width:8px;height:8px;background:var(--red);flex:none}
+
+  /* Footer */
+  .footer{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;
+    background:linear-gradient(90deg,var(--red-dark),var(--red) 50%,var(--red-dark));
+    border:1px solid rgba(255,255,255,.1);font-family:var(--pixel);text-transform:uppercase;
+  }
+  .footer-side span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
+  .footer-side strong{display:block;font-size:15px;font-weight:400;letter-spacing:.03em;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right{text-align:right}
+  .footer-right strong{text-transform:none}
+  .footer-sponsor{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;max-width:820px}
+  .sponsor-lbl{font:10px var(--pixel);letter-spacing:.08em;color:rgba(255,255,255,.74);white-space:nowrap}
+  .sponsor-name{max-width:470px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
+  .sponsor-logo{max-width:360px;max-height:56px;object-fit:contain}
+
+  /* ================= MODE TAMPILAN ================= */
+  .preview-label{display:none}
+  html.overlay-only #cp,html.overlay-only .preview-label{display:none}
+
+  /* 1920x1920: overlay tetap 1920x1080 di atas, kontrol mengisi sisa 840px (di luar canvas OBS 1920x1080) */
+  html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
+  html.stacked #pv{width:1920px;height:1080px}
+  html.stacked #cp{display:block;width:100%;height:calc(100vh - 1080px);overflow-y:auto;padding:20px 30px 22px;background:#140607;border-top:3px solid var(--red);font-size:15px}
+
+  /* Mode browser / OBS Custom Browser Dock: preview diskalakan + panel kontrol */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control body{display:block}
+  html.control .preview-label{display:block;width:min(calc(100vw - 32px),1280px);margin:14px auto 0;font:800 11px Arial,sans-serif;letter-spacing:.06em;color:#d7a7a3;text-transform:uppercase}
+  html.control #pv{position:relative;width:min(calc(100vw - 32px),1280px);height:auto;aspect-ratio:16/9;margin:10px auto 0;overflow:hidden;border:1px solid #4a1a1f;border-radius:10px;background:repeating-conic-gradient(#1c0a0c 0 25%,#0e0405 0 50%) 0 0/24px 24px}
+  html.control #pv .stage{position:absolute;left:0;top:0}
+  html.control #cp{display:block;min-height:calc(100vh - 60px);padding:22px 16px 36px;background:#140607}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{
+    --card:#21090c;--card-2:#2d0d11;--cline:#4a1a1f;--accent:#e0312f;--accent-2:#ffb347;--ok:#4cc46a;
+    display:none;color:#f4f4f4;font:14px/1.45 Arial,Helvetica,sans-serif;
+  }
+  .cp-inner{max-width:1280px;margin:0 auto}
+  html.stacked .cp-inner{max-width:none}
+  #cp h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:20px}
+  .cp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:12px}
+  .cp-intro{margin:4px 0 0;max-width:1180px;font-size:12.5px;line-height:1.55;color:#bda9a7}
+  html.stacked #cp h1{font-size:20px}
+  html.stacked .cp-intro{font-size:13px;margin-top:3px}
+  .status{padding:3px 10px;border-radius:99px;background:var(--card-2);color:#ffb347;font:600 11px Arial,sans-serif;letter-spacing:0;text-transform:none}
+  .status.ok{color:var(--ok)} .status.err{color:#ff8585}
+  .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  html.stacked .control-grid{grid-template-columns:1fr 1.05fr 1.05fr .9fr;gap:14px}
+  #cp .card{min-width:0;padding:14px 16px;border:1px solid var(--cline);border-radius:10px;background:var(--card)}
+  html.stacked #cp .card{padding:16px 16px}
+  #cp .card h2{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#d9b8b5}
+  html.stacked #cp .card h2{font-size:13px;margin-bottom:12px}
+  #cp label{display:block;margin:8px 0 4px;font-size:11.5px;font-weight:600;color:#c2a5a2}
+  html.stacked #cp label{margin:8px 0 4px;font-size:12px}
+  #cp input[type=text],#cp select{width:100%;min-width:0;padding:7px 10px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:600 13px Arial,sans-serif}
+  html.stacked #cp input[type=text],html.stacked #cp select{padding:8px 10px;font-size:13.5px}
+  #cp select{cursor:pointer}
+  #cp input[type=text]:focus,#cp select:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp input[type=file]{width:100%;color:#b9a7a5;font:11px Arial,sans-serif}
+  #cp input[type=color]{width:52px;height:32px;padding:2px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{padding:7px 11px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp .note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#a58f8d}
+  #cp code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.32);color:#ffcf9e;font:11px Consolas,monospace}
+  .mode-seg{display:flex;gap:8px;margin-bottom:10px}
+  .mode-seg button{flex:1;padding:9px 11px}
+  .mode-seg button.on{border-color:var(--accent);background:var(--accent)}
+  .mode-seg button:disabled{opacity:.4;cursor:not-allowed;border-color:var(--cline)}
+  .mode-seg button:disabled:hover{border-color:var(--cline)}
+  .sched-info{margin-bottom:10px;padding:10px 12px;border-left:3px solid var(--accent);border-radius:4px;background:var(--card-2);font-size:12px;line-height:1.6;color:#d7c6c4}
+  .sched-info b{color:#fff}
+  .sched-info .ok{color:#7fe08f}
+  .sched-info .no{color:#ffb08f}
+  .img-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .img-preview{flex:none;width:76px;height:42px;object-fit:contain;background:rgba(0,0,0,.3);border:1px solid var(--cline);border-radius:4px}
+  .cp-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .cp-actions .hint{font-size:11.5px;color:#8f7a78}
+  html.stacked .cp-actions{margin-top:10px}
+  @media(max-width:700px){#cp .row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="pv" id="pv">
+  <main class="stage mode-schedule" id="stage">
+    <div class="frame">
+      <header class="event-bar">
+        <div class="header-copy">
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="heading">
+            <h1><span data-text="title">THANK YOU</span><span class="title-sep">|</span><span class="accent-word" data-text="titleAccent">FOR WATCHING</span></h1>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="header-note" data-text="headerNote">IDOFFS PLAYOFFS</div>
+          <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+        </div>
+      </header>
+
+      <!-- MODE: JADWAL BESOK -->
+      <section class="schedule-layout" aria-label="Jadwal besok">
+        <div class="hero-panel">
+          <div class="hero-copy">
+            <div class="hero-eyebrow"><span data-text="scheduleEyebrow">THANK YOU FOR WATCHING</span></div>
+            <h2 class="hero-title">
+              <span class="tline" data-text="scheduleLine1">SEE YOU</span>
+              <span class="tline accent" data-text="scheduleLine2">TOMORROW</span>
+            </h2>
+          </div>
+          <p class="hero-msg" data-text="scheduleMessage">Sampai jumpa besok di pertandingan playoff IDOFFS! Jangan lupa saksikan pertandingan seru berikutnya.</p>
+        </div>
+
+        <aside class="next-card" id="nextCard" aria-label="Jadwal pertandingan besok">
+          <div class="next-head">
+            <div class="next-tag" data-text="scheduleTag">JADWAL BESOK</div>
+            <div class="next-date" id="nextDate">SABTU, 19 DESEMBER 2026</div>
+          </div>
+          <div class="next-grid" id="nextGrid">
+            <div class="next-col bracket-col">
+              <div class="col-label">Bracket</div>
+              <div class="next-bracket" id="nextBracket">IRON BRACKET</div>
+            </div>
+            <div class="next-col rounds-col">
+              <div class="col-label">Rounds</div>
+              <div class="next-rounds multi" id="nextRounds"><div class="round-line">Quarterfinal 1</div><div class="round-line">Quarterfinal 2</div><div class="round-line">Quarterfinal 3</div><div class="round-line">Quarterfinal 4</div></div>
+            </div>
+            <div class="next-col time-col">
+              <div class="col-label" data-text="timeLabel">START</div>
+              <div class="time-value" id="nextTime">16:00 WIB</div>
+              <div class="time-sub">WAKTU INDONESIA BARAT</div>
+            </div>
+          </div>
+          <div class="no-sched" id="noSched">
+            <div class="no-sched-title" data-text="noScheduleTitle">NO MATCH TOMORROW</div>
+            <div class="no-sched-msg" data-text="noScheduleMessage">Tidak ada pertandingan playoff besok. Sampai jumpa di kesempatan lain!</div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- MODE: SAMPAI JUMPA DI KESEMPATAN LAIN -->
+      <section class="goodbye-layout" aria-label="Sampai jumpa di kesempatan lain">
+        <div class="goodbye-card">
+          <div class="goodbye-eyebrow"><span data-text="goodbyeEyebrow">TERIMA KASIH TELAH MENYAKSIKAN</span></div>
+          <h2 class="goodbye-title">
+            <span class="gline" data-text="goodbyeLine1">SAMPAI JUMPA</span>
+            <span class="gline accent" data-text="goodbyeLine2">DI KESEMPATAN LAIN</span>
+          </h2>
+          <p class="goodbye-msg" data-text="goodbyeMessage">Terima kasih telah menyaksikan IDOFFS Playoffs. Sampai bertemu lagi di event berikutnya!</p>
+          <div class="goodbye-tagline" data-text="goodbyeTagline">SEE YOU AT THE NEXT EVENT</div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-side footer-left">
+          <span data-text="footerLeftLabel">IDOFFS</span>
+          <strong data-text="footerLeftValue">PLAYOFFS</strong>
+        </div>
+        <div class="footer-sponsor">
+          <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
+          <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
+          <strong class="sponsor-name" id="sponsorName" hidden>Infinitas.id</strong>
+        </div>
+        <div class="footer-side footer-right">
+          <span data-text="footerRightLabel">DISCORD</span>
+          <strong data-text="footerRightValue">discord.gg/kQ3zNdpZHw</strong>
+        </div>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<div class="preview-label">Preview overlay (live) — di OBS 1920×1080 hanya overlay yang tampil</div>
+
+<section id="cp" aria-label="Kontrol panel Thank You">
+  <div class="cp-inner">
+    <div class="cp-head">
+      <div>
+        <h1>Thank You · Control Panel <span class="status ok" id="cpStatus" role="status" aria-live="polite">Tersimpan otomatis</span></h1>
+        <p class="cp-intro">Dua mode: <b>Jadwal Besok</b> (otomatis mengikuti tanggal hari ini) dan <b>Sampai Jumpa di Kesempatan Lain</b>. Jadwal: 19–20 Des = Iron Bracket, 27–28 Des = Diamond Bracket. Hari pertama: Quarterfinal 1–4. Hari kedua: Semifinal 1, Semifinal 2, 3rd Place Match, Grand Final — mulai 16:00 WIB. Contoh: tgl 18–19 Des menampilkan jadwal besok; mulai tgl 20 Des menampilkan jadwal berikutnya (Diamond Bracket Quarterfinal, 27 Des); mulai tgl 27 Des mode otomatis beralih ke <b>Sampai Jumpa di Kesempatan Lain</b>. OBS 1920×1080 = overlay saja · OBS 1920×1920 = overlay 1920×1080 di atas + panel ini di sisa 840px · browser/dock = preview + panel.</p>
+      </div>
+    </div>
+
+    <div class="control-grid">
+      <!-- 1. Mode & schedule -->
+      <section class="card">
+        <h2>Mode &amp; Jadwal Otomatis</h2>
+        <div class="mode-seg" id="modeSeg" role="tablist" aria-label="Mode overlay">
+          <button type="button" data-mode="schedule" role="tab">Jadwal Besok</button>
+          <button type="button" data-mode="goodbye" role="tab">Sampai Jumpa</button>
+        </div>
+        <div class="sched-info" id="schedInfo"></div>
+        <label for="testToday">Simulasi tanggal hari ini (untuk cek tampilan)</label>
+        <select id="testToday">
+          <option value="">Otomatis (tanggal sistem)</option>
+          <option value="2026-12-18">18 Des 2026 → besok Iron Bracket · Quarterfinal 1–4 (19 Des)</option>
+          <option value="2026-12-19">19 Des 2026 → besok Iron Bracket · Semifinal 1, Semifinal 2, 3rd Place, Grand Final (20 Des)</option>
+          <option value="2026-12-20">20 Des 2026 → berikutnya Diamond Bracket · Quarterfinal 1–4 (27 Des)</option>
+          <option value="2026-12-26">26 Des 2026 → berikutnya Diamond Bracket · Quarterfinal 1–4 (27 Des)</option>
+          <option value="2026-12-27">27 Des 2026 → otomatis Sampai Jumpa di Kesempatan Lain</option>
+        </select>
+        <label for="fScheduleTime">Jam mulai (WIB)</label>
+        <input id="fScheduleTime" type="text" data-field="scheduleTime" autocomplete="off">
+        <p class="note">Jadwal dihitung otomatis dari tanggal sistem: 18 Des → besok Iron QF (19 Des); 19 Des → besok Iron final day (20 Des); 20–26 Des → berikutnya Diamond QF (27 Des); mulai 27 Des → otomatis mode Sampai Jumpa. Sebelum 18 Des atau jika tidak ada jadwal, kartu menampilkan pesan tidak ada pertandingan.</p>
+      </section>
+
+      <!-- 2. Active mode texts -->
+      <section class="card">
+        <h2>Teks Mode Aktif</h2>
+        <div class="mode-content" data-mode-content="schedule">
+          <label for="fScheduleEyebrow">Eyebrow hero (kiri atas)</label>
+          <input id="fScheduleEyebrow" type="text" data-field="scheduleEyebrow" autocomplete="off">
+          <div class="row">
+            <div><label for="fScheduleLine1">Baris 1 headline</label><input id="fScheduleLine1" type="text" data-field="scheduleLine1" autocomplete="off"></div>
+            <div><label for="fScheduleLine2">Baris 2 headline (aksen · besok)</label><input id="fScheduleLine2" type="text" data-field="scheduleLine2" autocomplete="off"></div>
+          </div>
+          <div class="row">
+            <div><label for="fScheduleNextLine2">Baris 2 headline (minggu depan)</label><input id="fScheduleNextLine2" type="text" data-field="scheduleNextLine2" autocomplete="off"></div>
+            <div><label for="fScheduleNextTag">Tag kartu jadwal (minggu depan)</label><input id="fScheduleNextTag" type="text" data-field="scheduleNextTag" autocomplete="off"></div>
+          </div>
+          <label for="fScheduleMessage">Pesan hero (besok)</label>
+          <input id="fScheduleMessage" type="text" data-field="scheduleMessage" autocomplete="off">
+          <label for="fScheduleNextMessage">Pesan hero (minggu depan)</label>
+          <input id="fScheduleNextMessage" type="text" data-field="scheduleNextMessage" autocomplete="off">
+          <div class="row">
+            <div><label for="fScheduleTag">Tag kartu jadwal (besok)</label><input id="fScheduleTag" type="text" data-field="scheduleTag" autocomplete="off"></div>
+            <div><label for="fTimeLabel">Label jam mulai</label><input id="fTimeLabel" type="text" data-field="timeLabel" autocomplete="off"></div>
+          </div>
+          <label for="fNoScheduleTitle">Judul saat tidak ada jadwal</label>
+          <input id="fNoScheduleTitle" type="text" data-field="noScheduleTitle" autocomplete="off">
+          <label for="fNoScheduleMessage">Pesan saat tidak ada jadwal</label>
+          <input id="fNoScheduleMessage" type="text" data-field="noScheduleMessage" autocomplete="off">
+        </div>
+        <div class="mode-content" data-mode-content="goodbye" hidden>
+          <label for="fGoodbyeEyebrow">Eyebrow</label>
+          <input id="fGoodbyeEyebrow" type="text" data-field="goodbyeEyebrow" autocomplete="off">
+          <div class="row">
+            <div><label for="fGoodbyeLine1">Baris 1 headline</label><input id="fGoodbyeLine1" type="text" data-field="goodbyeLine1" autocomplete="off"></div>
+            <div><label for="fGoodbyeLine2">Baris 2 headline (aksen)</label><input id="fGoodbyeLine2" type="text" data-field="goodbyeLine2" autocomplete="off"></div>
+          </div>
+          <label for="fGoodbyeMessage">Pesan</label>
+          <input id="fGoodbyeMessage" type="text" data-field="goodbyeMessage" autocomplete="off">
+          <label for="fGoodbyeTagline">Tagline bawah</label>
+          <input id="fGoodbyeTagline" type="text" data-field="goodbyeTagline" autocomplete="off">
+        </div>
+      </section>
+
+      <!-- 3. Common texts & footer -->
+      <section class="card">
+        <h2>Teks Umum &amp; Footer</h2>
+        <label for="fEventKicker">Label event (kicker)</label>
+        <input id="fEventKicker" type="text" data-field="eventKicker" autocomplete="off">
+        <div class="row">
+          <div><label for="fTitle">Judul utama</label><input id="fTitle" type="text" data-field="title" autocomplete="off"></div>
+          <div><label for="fTitleAccent">Kata aksen judul</label><input id="fTitleAccent" type="text" data-field="titleAccent" autocomplete="off"></div>
+        </div>
+        <label for="fHeaderNote">Catatan kanan header</label>
+        <input id="fHeaderNote" type="text" data-field="headerNote" autocomplete="off">
+        <div class="row">
+          <div><label for="fFooterLeftLabel">Label kiri footer</label><input id="fFooterLeftLabel" type="text" data-field="footerLeftLabel" autocomplete="off"></div>
+          <div><label for="fFooterLeftValue">Isi kiri footer</label><input id="fFooterLeftValue" type="text" data-field="footerLeftValue" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fSponsorLabel">Label sponsor</label><input id="fSponsorLabel" type="text" data-field="sponsorLabel" autocomplete="off"></div>
+          <div><label for="fSponsorName">Nama sponsor (tanpa logo)</label><input id="fSponsorName" type="text" data-field="sponsorName" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fFooterRightLabel">Label kanan footer</label><input id="fFooterRightLabel" type="text" data-field="footerRightLabel" autocomplete="off"></div>
+          <div><label for="fFooterRightValue">Isi kanan footer</label><input id="fFooterRightValue" type="text" data-field="footerRightValue" autocomplete="off"></div>
+        </div>
+      </section>
+
+      <!-- 4. Appearance -->
+      <section class="card">
+        <h2>Tampilan, Logo &amp; Sponsor</h2>
+        <div class="row">
+          <div><label for="accentInput">Warna aksen</label><input id="accentInput" type="color" data-field="accent" value="#d92027"></div>
+          <div><label for="logoInput">Logo brand (maks 512 KB)</label><input id="logoInput" type="file" accept="image/*"></div>
+        </div>
+        <div class="img-field"><img class="img-preview" id="logoPreview" alt="Preview logo" hidden><button type="button" id="logoClear">Pakai logo default</button></div>
+        <label for="backgroundInput">Gambar latar (maks 512 KB)</label>
+        <input id="backgroundInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="backgroundPreview" alt="Preview latar" hidden><button type="button" id="backgroundClear">Pakai latar default</button></div>
+        <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
+        <input id="sponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>../Leaderboard Qualifiers/Background.png</code>.</p>
+      </section>
+    </div>
+
+    <div class="cp-actions">
+      <button type="button" id="resetAll">Pulihkan semua default</button>
+      <span class="hint">Tersimpan di localStorage browser ini dan disinkronkan ke sumber OBS lain (Browser Source / Custom Browser Dock) yang membuka file yang sama.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= STATE ================= */
+  const KEY = 'idoffsThankYou';
+  const CHANNEL = 'idoffsThankYouChannel';
+  const VERSION = 2;
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
+  const DEFAULT = {
+    version: VERSION,
+    mode: 'schedule',
+    testToday: '',
+    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    title: 'THANK YOU',
+    titleAccent: 'FOR WATCHING',
+    headerNote: 'IDOFFS PLAYOFFS',
+    // Mode jadwal besok
+    scheduleEyebrow: 'THANK YOU FOR WATCHING',
+    scheduleLine1: 'SEE YOU',
+    scheduleLine2: 'TOMORROW',
+    scheduleMessage: 'Sampai jumpa besok di pertandingan playoff IDOFFS! Jangan lupa saksikan pertandingan seru berikutnya.',
+    scheduleNextMessage: 'Sampai jumpa minggu depan di pertandingan playoff IDOFFS! Jangan lupa saksikan pertandingan seru berikutnya.',
+    scheduleTag: 'JADWAL BESOK',
+    scheduleNextLine2: 'NEXT WEEK',
+    scheduleNextTag: 'JADWAL MINGGU DEPAN',
+    timeLabel: 'START',
+    scheduleTime: '16:00 WIB',
+    noScheduleTitle: 'NO MATCH TOMORROW',
+    noScheduleMessage: 'Tidak ada pertandingan playoff besok. Sampai jumpa di kesempatan lain!',
+    // Mode sampai jumpa
+    goodbyeEyebrow: 'TERIMA KASIH TELAH MENYAKSIKAN',
+    goodbyeLine1: 'SAMPAI JUMPA',
+    goodbyeLine2: 'DI KESEMPATAN LAIN',
+    goodbyeMessage: 'Terima kasih telah menyaksikan IDOFFS Playoffs. Sampai bertemu lagi di event berikutnya!',
+    goodbyeTagline: 'SEE YOU AT THE NEXT EVENT',
+    // Footer & sponsor
+    footerLeftLabel: 'IDOFFS',
+    footerLeftValue: 'PLAYOFFS',
+    sponsorLabel: 'SUPPORTED BY',
+    sponsorName: 'Infinitas.id',
+    sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    footerRightLabel: 'DISCORD',
+    footerRightValue: 'discord.gg/kQ3zNdpZHw',
+    accent: '#d92027',
+    logo: '',
+    background: '',
+    rev: 0
+  };
+
+  function normalize(s) {
+    const base = clone(DEFAULT);
+    if (!s || typeof s !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      if (k === 'rev' || k === 'version' || k === 'mode') continue;
+      if (s[k] !== undefined) base[k] = s[k];
+    }
+    if ((+s.version || 0) < VERSION && (!s.scheduleEyebrow || s.scheduleEyebrow === 'JADWAL BESOK')) base.scheduleEyebrow = DEFAULT.scheduleEyebrow;
+    base.version = VERSION;
+    base.mode = s.mode === 'goodbye' ? 'goodbye' : 'schedule';
+    if (typeof base.testToday !== 'string' || !/^(\d{4}-\d{2}-\d{2})?$/.test(base.testToday)) base.testToday = '';
+    base.rev = +s.rev || 0;
+    return base;
+  }
+  function readStored() {
+    try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); }
+  }
+  let state = readStored();
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(CHANNEL); } catch {}
+
+  /* ================= JADWAL OTOMATIS ================= */
+  // Tanggal playoff (tahun 2026):
+  // 19 Des = Iron Bracket hari 1 (Quarterfinal 1–4), 20 Des = Iron Bracket hari 2
+  // 27 Des = Diamond Bracket hari 1 (Quarterfinal 1–4), 28 Des = Diamond Bracket hari 2
+  const QF_ROUNDS = ['Quarterfinal 1', 'Quarterfinal 2', 'Quarterfinal 3', 'Quarterfinal 4'];
+  const FINALS_ROUNDS = ['Semifinal 1', 'Semifinal 2', '3rd Place Match', 'Grand Final'];
+  const SCHEDULE = {
+    '2026-12-19': { tone: 'iron', bracket: 'IRON BRACKET', rounds: QF_ROUNDS },
+    '2026-12-20': { tone: 'iron', bracket: 'IRON BRACKET', rounds: FINALS_ROUNDS },
+    '2026-12-27': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: QF_ROUNDS },
+    '2026-12-28': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: FINALS_ROUNDS }
+  };
+  const DAY_NAMES = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
+  const MONTH_NAMES = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+  const pad2 = n => String(n).padStart(2, '0');
+  const dateKey = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const labelDate = d => `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  const titleDate = d => {
+    const day = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getDay()];
+    const mon = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][d.getMonth()];
+    return `${day}, ${d.getDate()} ${mon} ${d.getFullYear()}`;
+  };
+
+  const SCHEDULE_START_KEY = '2026-12-18';   // H-1 sebelum pertandingan pertama
+  const AUTO_GOODBYE_FROM_KEY = '2026-12-27'; // mulai tanggal ini mode otomatis Sampai Jumpa
+
+  function baseToday() {
+    if (state.testToday && /^\d{4}-\d{2}-\d{2}$/.test(state.testToday)) {
+      const [y, m, d] = state.testToday.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+  function parseDateKey(k) {
+    const [y, m, d] = k.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  // Aturan jadwal otomatis:
+  // - Mulai 27 Des 2026 -> mode otomatis "Sampai Jumpa di Kesempatan Lain".
+  // - Sebelum 18 Des -> belum ada jadwal (kartu menampilkan pesan tidak ada pertandingan).
+  // - 18 Des -> besok 19 Des (Iron QF); 19 Des -> besok 20 Des (Iron final day);
+  //   20–26 Des -> jadwal berikutnya 27 Des (Diamond QF).
+  function scheduleInfo() {
+    const today = baseToday();
+    const todayKey = dateKey(today);
+    const tomorrow = addDays(today, 1);
+    const autoGoodbye = todayKey >= AUTO_GOODBYE_FROM_KEY;
+    let ev = null, evKey = null;
+    if (!autoGoodbye && todayKey >= SCHEDULE_START_KEY) {
+      evKey = Object.keys(SCHEDULE).sort().find(k => k > todayKey) || null;
+      if (evKey) ev = SCHEDULE[evKey];
+    }
+    const eventDate = evKey ? parseDateKey(evKey) : tomorrow;
+    return {
+      today, todayKey, tomorrow, autoGoodbye, ev, evKey, eventDate,
+      eventLabel: labelDate(eventDate),
+      time: String(state.scheduleTime || '').trim() || '16:00 WIB'
+    };
+  }
+  function effectiveMode() {
+    return scheduleInfo().autoGoodbye ? 'goodbye' : state.mode;
+  }
+  function scheduleSignature() {
+    const i = scheduleInfo();
+    return JSON.stringify([i.todayKey, i.autoGoodbye, i.evKey, i.eventLabel]);
+  }
+
+  /* ================= MODE ================= */
+  const params = new URLSearchParams(location.search);
+  function detectMode() {
+    if (params.has('overlay')) return 'overlay';
+    if (params.has('control')) return 'control';
+    if (params.has('stack') || params.has('stacked')) return 'stacked';
+    const w = innerWidth, h = innerHeight;
+    if (w === 1920 && h >= 1920) return 'stacked';
+    if (w === 1920 && h === 1080) return 'overlay';
+    if (window.obsstudio) return 'overlay';
+    return 'control';
+  }
+  let currentMode = 'control';
+  function fit() {
+    const stage = $('#stage'), pv = $('#pv');
+    if (currentMode === 'control') {
+      pv.style.height = '';
+      stage.style.transform = '';
+      const s = pv.clientWidth / 1920;
+      stage.style.transform = `scale(${s})`;
+      pv.style.height = Math.round(1080 * s) + 'px';
+    } else if (currentMode === 'overlay') {
+      pv.style.height = '';
+      const w = innerWidth, h = innerHeight, s = Math.min(w / 1920, h / 1080);
+      stage.style.transform = (s === 1) ? '' : `translate(${(w - 1920 * s) / 2}px,${(h - 1080 * s) / 2}px) scale(${s})`;
+    } else {
+      pv.style.height = '';
+      stage.style.transform = '';
+    }
+  }
+  function applyMode() {
+    currentMode = detectMode();
+    const cl = document.documentElement.classList;
+    cl.toggle('overlay-only', currentMode === 'overlay');
+    cl.toggle('stacked', currentMode === 'stacked');
+    cl.toggle('control', currentMode === 'control');
+    fit();
+  }
+  addEventListener('resize', applyMode);
+
+  /* ================= OVERLAY ================= */
+  function titleClass(text, thresholds) {
+    const n = String(text || '').length;
+    if (n <= thresholds[0]) return '';
+    if (n <= thresholds[1]) return 'len-m';
+    return 'len-s';
+  }
+  function applyAccent(hex) {
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#d92027';
+    const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = '#' + [r, g, b].map(v => Math.round(v * .48).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--red', c);
+    document.documentElement.style.setProperty('--red-dark', dark);
+  }
+  function applyOverlay() {
+    const s = state;
+    applyAccent(s.accent);
+    $$('[data-text]').forEach(el => { el.textContent = s[el.dataset.text] ?? ''; });
+
+    // mode tampilan (otomatis Sampai Jumpa mulai 27 Des 2026)
+    const info = scheduleInfo();
+    const effMode = info.autoGoodbye ? 'goodbye' : (s.mode === 'goodbye' ? 'goodbye' : 'schedule');
+    const goodbye = effMode === 'goodbye';
+    const stage = $('#stage');
+    stage.classList.toggle('mode-schedule', !goodbye);
+    stage.classList.toggle('mode-goodbye', goodbye);
+
+    // jika jadwal yang tampil bukan untuk besok (ganti minggu) -> pakai teks "next week"
+    const isNextWeek = !!(info.ev && info.evKey !== dateKey(info.tomorrow));
+    const line1Text = s.scheduleLine1 ?? '';
+    const line2Text = (isNextWeek ? s.scheduleNextLine2 : s.scheduleLine2) ?? '';
+    const tagText = (isNextWeek ? s.scheduleNextTag : s.scheduleTag) ?? '';
+
+    // ukuran headline mengikuti panjang teks (agar tidak keluar frame saat diedit)
+    const s1 = document.querySelector('[data-text="scheduleLine1"]');
+    const s2 = document.querySelector('[data-text="scheduleLine2"]');
+    s1.textContent = line1Text;
+    s2.textContent = line2Text;
+    s1.className = 'tline ' + titleClass(line1Text, [11, 15]);
+    s2.className = 'tline accent ' + titleClass(line2Text, [11, 15]);
+    const tagEl = document.querySelector('[data-text="scheduleTag"]');
+    tagEl.textContent = tagText;
+    const msgEl = document.querySelector('[data-text="scheduleMessage"]');
+    msgEl.textContent = (isNextWeek ? s.scheduleNextMessage : s.scheduleMessage) ?? '';
+    const g1 = document.querySelector('[data-text="goodbyeLine1"]');
+    const g2 = document.querySelector('[data-text="goodbyeLine2"]');
+    g1.className = 'gline ' + titleClass(s.goodbyeLine1, [22, 30]);
+    g2.className = 'gline accent ' + titleClass(s.goodbyeLine2, [22, 30]);
+
+    // jadwal otomatis (tanggal yang ditampilkan = tanggal jadwal berikutnya)
+    $('#nextDate').textContent = info.eventLabel;
+    const card = $('#nextCard');
+    const bcol = document.querySelector('.bracket-col');
+    bcol.classList.toggle('iron', !!(info.ev && info.ev.tone === 'iron'));
+    bcol.classList.toggle('diamond', !!(info.ev && info.ev.tone === 'diamond'));
+    if (info.ev) {
+      card.classList.remove('no-schedule');
+      $('#nextBracket').textContent = info.ev.bracket;
+      const rounds = info.ev.rounds || [];
+      const roundsEl = $('#nextRounds');
+      roundsEl.className = 'next-rounds ' + (rounds.length > 1 ? 'multi' : 'single');
+      roundsEl.innerHTML = rounds.map(r => `<div class="round-line">${esc(r)}</div>`).join('');
+      $('#nextTime').textContent = info.time;
+    } else {
+      card.classList.add('no-schedule');
+    }
+
+    // brand, sponsor, background
+    const logo = $('#brandLogo');
+    const logoSrc = s.logo || 'Logo/IDoffs Logo.png';
+    if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
+
+    const sp = $('#sponsorLogo');
+    const hasSp = !!s.sponsorLogo;
+    sp.hidden = !hasSp;
+    if (hasSp) { if (sp.getAttribute('src') !== s.sponsorLogo) sp.src = s.sponsorLogo; }
+    else sp.removeAttribute('src');
+    const spName = $('#sponsorName');
+    spName.hidden = hasSp;
+    spName.textContent = s.sponsorName || '';
+
+    const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
+    const bg = s.background
+      ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
+      : `${baseGrad},url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506`;
+    stage.style.setProperty('--stage-background', bg);
+  }
+
+  /* ================= CONTROL PANEL ================= */
+  function setStatus(msg, cls) {
+    const el = $('#cpStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function schedInfoHtml() {
+    const info = scheduleInfo();
+    const sim = !!state.testToday;
+    let html = `<div>${sim ? '<b>Simulasi</b> · ' : ''}Hari ini: <b>${esc(titleDate(info.today))}</b></div>`;
+    if (info.autoGoodbye) {
+      html += `<div class="no">Mulai tanggal 27 Des 2026: mode otomatis beralih ke <b>Sampai Jumpa di Kesempatan Lain</b>.</div>`;
+      return html;
+    }
+    if (info.ev) {
+      html += `<div>Jadwal berikutnya: <b>${esc(info.eventLabel)}</b></div>`;
+      html += `<div class="ok"><b>${esc(info.ev.bracket)}</b> · ${esc(info.ev.rounds.join(' · '))} · ${esc(info.time)}</div>`;
+    } else {
+      html += `<div class="no">Belum ada jadwal pertandingan (kartu jadwal menampilkan pesan tidak ada pertandingan).</div>`;
+    }
+    return html;
+  }
+  function renderPanel(force) {
+    const info = scheduleInfo();
+    const effMode = info.autoGoodbye ? 'goodbye' : state.mode;
+    $$('#cp [data-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? '';
+    });
+    $$('#modeSeg [data-mode]').forEach(btn => {
+      const on = btn.dataset.mode === effMode;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      const dis = info.autoGoodbye && btn.dataset.mode === 'schedule';
+      btn.disabled = dis;
+      btn.title = dis ? 'Otomatis Sampai Jumpa di Kesempatan Lain mulai 27 Des 2026' : '';
+    });
+    $$('#cp [data-mode-content]').forEach(el => { el.hidden = el.dataset.modeContent !== effMode; });
+    const sel = $('#testToday');
+    if (force || document.activeElement !== sel) sel.value = state.testToday || '';
+    const infoEl = $('#schedInfo');
+    if (infoEl) infoEl.innerHTML = schedInfoHtml();
+    const accent = $('#accentInput');
+    if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
+    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+      const p = document.getElementById(k + 'Preview');
+      if (!p) return;
+      const src = state[k];
+      p.hidden = !src;
+      if (src) { if (p.getAttribute('src') !== src) p.src = src; }
+      else p.removeAttribute('src');
+    });
+  }
+  function applyRemote(next) {
+    if (!next || typeof next !== 'object') return;
+    next = normalize(next);
+    if (next.rev === state.rev) return;
+    if (JSON.stringify({ ...next, rev: 0 }) === JSON.stringify({ ...state, rev: 0 })) { state.rev = next.rev; return; }
+    state = next;
+    applyOverlay();
+    renderPanel();
+  }
+  function save() {
+    state.rev = Date.now() + Math.random();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setStatus('Tersimpan · sinkron ke overlay', 'ok');
+    } catch (e) {
+      setStatus('Gagal menyimpan: ' + (e.message || e), 'err');
+    }
+    if (bc) { try { bc.postMessage({ state }); } catch {} }
+    applyOverlay();
+    renderPanel();
+  }
+  if (bc) bc.onmessage = e => { if (e.data && e.data.state) applyRemote(e.data.state); };
+  addEventListener('storage', e => {
+    if (e.key === KEY) { try { applyRemote(JSON.parse(e.newValue)); } catch {} }
+  });
+  let lastRaw = '';
+  setInterval(() => {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch {}
+    if (raw && raw !== lastRaw) {
+      lastRaw = raw;
+      try { applyRemote(JSON.parse(raw)); } catch {}
+    }
+  }, 400);
+
+  function bindImages(key, inputId, clearId, label, clearStatus) {
+    const input = document.getElementById(inputId);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { input.value = ''; setStatus('Pilih file gambar yang valid.', 'err'); return; }
+      if (file.size > 512 * 1024) { input.value = ''; setStatus('Ukuran ' + label + ' maksimal 512 KB.', 'err'); return; }
+      const reader = new FileReader();
+      reader.onerror = () => { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); };
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); return; }
+        state[key] = reader.result;
+        save();
+        setStatus(label + ' diperbarui.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById(clearId).addEventListener('click', () => {
+      state[key] = '';
+      input.value = '';
+      save();
+      setStatus(clearStatus || (label + ' dikembalikan ke default.'), 'ok');
+    });
+  }
+  function bindPanel() {
+    $('#modeSeg').addEventListener('click', e => {
+      const btn = e.target.closest('[data-mode]');
+      if (!btn || btn.disabled) return;
+      const next = btn.dataset.mode === 'goodbye' ? 'goodbye' : 'schedule';
+      if (state.mode === next) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      state.mode = next;
+      save();
+      renderPanel(true);
+      setStatus(next === 'goodbye' ? 'Mode Sampai Jumpa di Kesempatan Lain aktif' : 'Mode Jadwal Besok aktif', 'ok');
+    });
+    $('#testToday').addEventListener('change', e => {
+      state.testToday = e.target.value || '';
+      save();
+      renderPanel(true);
+      setStatus(state.testToday ? 'Simulasi tanggal aktif.' : 'Kembali memakai tanggal sistem.', 'ok');
+    });
+    $('#cp').addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-field]')) {
+        state[t.dataset.field] = t.value;
+        save();
+      }
+    });
+    $('#resetAll').addEventListener('click', () => {
+      if (!confirm('Pulihkan semua pengaturan Thank You ke default?')) return;
+      const rev = state.rev;
+      state = clone(DEFAULT);
+      state.rev = rev;
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      save();
+      renderPanel(true);
+      setStatus('Semua pengaturan dikembalikan ke default.', 'ok');
+    });
+    bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
+    bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · memakai teks sponsor');
+    $('#sponsorLogoDefault').addEventListener('click', () => {
+      state.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+      $('#sponsorLogoInput').value = '';
+      save();
+      setStatus('Logo sponsor dikembalikan ke default (Logo/vertical.w.png).', 'ok');
+    });
+  }
+
+  /* ================= INIT ================= */
+  bindPanel();
+  applyMode();
+  applyOverlay();
+  renderPanel(true);
+  try {
+    const raw = localStorage.getItem(KEY);
+    let saveNew = !raw;
+    if (raw) { try { const parsed = JSON.parse(raw); saveNew = !parsed || (+parsed.version || 0) < VERSION; } catch { saveNew = true; } }
+    if (saveNew) { state.rev = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); }
+    lastRaw = localStorage.getItem(KEY) || '';
+  } catch {}
+
+  // cek pergantian tanggal (mis. lewat tengah malam) agar mode Jadwal Besok / otomatis Sampai Jumpa ikut update
+  let lastAutoSig = scheduleSignature();
+  setInterval(() => {
+    if (state.testToday) return;
+    const sig = scheduleSignature();
+    if (sig !== lastAutoSig) {
+      lastAutoSig = sig;
+      applyOverlay();
+      renderPanel();
+    }
+  }, 30000);
+})();
+</script>
+</body>
+</html>

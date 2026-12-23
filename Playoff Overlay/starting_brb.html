@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Starting &amp; BRB Overlay</title>
+<script>
+  const overlayQuery=new URLSearchParams(location.search);
+  function resolveRenderMode(){
+    if(overlayQuery.has('control'))return 'control';
+    if(overlayQuery.has('overlay'))return 'overlay';
+    if(window.obsstudio){
+      /* OBS Browser Source: source 1920x1500 -> overlay 1920x1080 di atas, panel kontrol di bawahnya (hanya terlihat lewat Interact) */
+      return innerHeight>1080?'obspanel':'overlay';
+    }
+    if(innerWidth===1920&&innerHeight===1080)return 'overlay';
+    return 'control';
+  }
+  const renderMode=resolveRenderMode();
+  const isOverlayMode=()=>renderMode==='overlay';
+  document.documentElement.classList.toggle('control',renderMode==='control');
+  document.documentElement.classList.toggle('obspanel',renderMode==='obspanel');
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --ink:#f7f5f2;
+    --muted:#aaa4a1;
+    --red:#d92027;
+    --red-dark:#781317;
+    --accent:#d92027;
+    --accent-dark:#781317;
+    --line:rgba(255,255,255,.16);
+    --panel:rgba(10,12,13,.88);
+    --pixel:Minecraft,monospace;
+    --display:MinecraftTen,Impact,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{width:100%;height:100%;margin:0}
+  body{display:grid;place-items:center;overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,sans-serif}
+
+  .stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;padding:32px 56px 28px;background:transparent}
+  .stage:before{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:var(--stage-background);clip-path:url(#stageBackgroundClip)}
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:82px 594px 216px 80px;gap:16px}
+
+  /* Header Bar */
+  .event-bar{display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 24px;border:1px solid var(--line);border-left:7px solid var(--red);background:var(--panel)}
+  .event-kicker{font:13px var(--pixel);letter-spacing:.08em;color:#d9d4d0;text-transform:uppercase}
+  .event-name{margin-top:4px;font:36px/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
+  .broadcast-logo{display:block;width:180px;height:46px;object-fit:contain}
+
+  /* Middle Content: 16:9 Transparent Video Left + Status/Timer Panel Right */
+  .content{min-height:0;display:grid;grid-template-columns:1056px minmax(0,1fr);gap:20px;align-items:stretch}
+  .video-slot{position:relative;width:1056px;height:594px;background:transparent;border:2px solid var(--red);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+  .video-slot .corner{position:absolute;width:18px;height:18px;border:3px solid #fff;pointer-events:none}
+  .video-slot .corner.tl{top:-2px;left:-2px;border-right:0;border-bottom:0}
+  .video-slot .corner.tr{top:-2px;right:-2px;border-left:0;border-bottom:0}
+  .video-slot .corner.bl{bottom:-2px;left:-2px;border-right:0;border-top:0}
+  .video-slot .corner.br{bottom:-2px;right:-2px;border-left:0;border-top:0}
+
+  .status-panel{display:flex;flex-direction:column;justify-content:space-between;padding:26px 28px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--red)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-logo{width:108px;height:auto;max-height:64px;object-fit:contain}
+  .brand-logo[hidden]{display:none}
+  .brand-label{font:15px/1.35 var(--pixel);letter-spacing:.04em;text-transform:uppercase}
+  .brand-label span{display:block;color:var(--red)}
+  .brand-label [data-setting="brandTitle"]{color:var(--ink)}
+
+  .mode-block{padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .mode-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(255,255,255,.06);border-left:4px solid var(--red);font:12px var(--pixel);letter-spacing:.1em;text-transform:uppercase;color:#e7e1dc}
+  .mode-dot{width:8px;height:8px;background:var(--red);display:inline-block;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .mode-headline{margin:16px 0 0;font:78px/.92 var(--display);letter-spacing:.025em;text-transform:uppercase;color:var(--ink);word-break:break-word}
+  .mode-headline .accent-word{color:var(--red)}
+
+  .timer-box{margin-top:24px;padding:18px 20px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-left:5px solid var(--red)}
+  .timer-box[hidden]{display:none}
+  .timer-label{font:12px var(--pixel);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .timer-value{margin-top:6px;font:92px/.9 var(--display);letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.65)}
+
+  .status-note{font:13px/1.6 var(--pixel);letter-spacing:.03em;color:#d2ceca}
+  .status-note strong{display:block;margin-bottom:4px;color:var(--red);font-weight:400;text-transform:uppercase}
+
+  /* Bottom Match Schedule */
+  .schedule-section{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:14px 20px 16px;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--red)}
+  .schedule-section[hidden]{display:none}
+  .schedule-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .schedule-title{font:26px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+  .schedule-title span{color:var(--red)}
+  .schedule-sub{font:11px var(--pixel);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .schedule-grid{min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .match-card{display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px;background:rgba(255,255,255,.045);border:1px solid var(--line);border-top:3px solid var(--red);min-width:0}
+  .match-card.highlight{border-top-color:#fff;background:rgba(255,255,255,.085)}
+  .match-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line);font:10px/1.2 var(--pixel);letter-spacing:.06em;text-transform:uppercase}
+  .match-stage{color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .match-format{color:#e6e1dc;flex-shrink:0}
+  .match-time{color:var(--muted);flex-shrink:0}
+  .match-vs-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding-top:10px}
+  .match-player{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+  .player-head{width:46px;height:46px;image-rendering:pixelated;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.15);object-fit:cover;flex-shrink:0}
+  .player-mystery{width:46px;height:46px;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid var(--red);font:24px/1 var(--display);color:var(--red)}
+  .player-name{width:100%;font:18px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .match-vs{font:24px/1 var(--display);color:var(--red);letter-spacing:.04em;padding:0 2px}
+  .match-score{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 2px;font:34px/1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.6);white-space:nowrap}
+  .match-score .score-sep{font-size:24px;color:var(--red)}
+
+  /* Footer Bar */
+  .footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;background:linear-gradient(90deg,rgba(120,19,23,.94),rgba(217,32,39,.85),rgba(120,19,23,.94));font-family:var(--pixel);text-transform:uppercase}
+  .footer-date span,.footer-link span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:#e0c3c1}
+  .footer-date strong,.footer-link strong{font-size:14px;font-weight:400;letter-spacing:.03em}
+  .footer-link{text-align:right}
+
+  .sponsor-slots{width:100%;height:100%;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;gap:10px}
+  .sponsor-slot{flex:1;min-width:0;min-height:0;max-width:440px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px}
+  .sponsor-slot[hidden],.sponsor-slot img[hidden],.sponsor-name[hidden]{display:none}
+  .sponsor-slot img{max-height:100%;max-width:100%;flex:0 0 auto;object-fit:contain;transform:scale(var(--sponsor-scale,1));transform-origin:center}
+  .sponsor-name{font:18px/1.15 var(--display);letter-spacing:.03em;text-align:center}
+
+  /* Control Panel Mode */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#101414}
+  html.control body{display:block}
+  html.control .pv{position:relative;width:min(calc(100vw - 32px),1280px);aspect-ratio:16/9;margin:16px auto 0;overflow:hidden;border:1px solid #41494a;background:repeating-conic-gradient(#1b2222 0 25%,#101414 0 50%) 0 0/24px 24px}
+  html.control .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:top left;padding:32px 56px 28px}
+  html.control #cp{display:block}
+
+  /* OBS Interact Mode: Browser Source 1920x1500, canvas 1920x1080 -> hanya overlay yang tampil.
+     Panel kontrol berada di area y=1080..1500 dan scroll di dalam panel (halaman tidak ikut scroll). */
+  html.obspanel,html.obspanel body{width:100%;height:100%;overflow:hidden;background:transparent}
+  html.obspanel body{display:block}
+  html.obspanel .pv{position:absolute;left:0;top:0;width:1920px;height:1080px;margin:0;overflow:hidden;border:0;background:transparent}
+  html.obspanel .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform:none;padding:32px 56px 28px}
+  html.obspanel #cp{display:block;position:absolute;left:0;top:1080px;width:100%;height:calc(100% - 1080px);overflow-y:auto;overflow-x:hidden;background:#101414;border-top:2px solid var(--red);padding:14px 16px 28px}
+  html.obspanel #cp .cp-inner{max-width:1888px}
+  html.obspanel #cp .cp-intro{margin:4px 0 10px}
+  html.obspanel #cp h1{font-size:18px}
+
+  #cp{display:none;--card:#171d1e;--card2:#202829;--edge:#384243;--accent:#d92027;color:#f4f4f4;padding:22px 16px 36px;font:14px/1.45 Arial,sans-serif}
+  #cp .cp-inner{max-width:1280px;margin:0 auto}
+  #cp h1{font-size:21px;margin:0}
+  #cp .cp-intro{margin:5px 0 16px;color:#aab3b4}
+  #cp .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  #cp .card{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:8px;background:var(--card)}
+  #cp .card.wide{grid-column:1/-1}
+  #cp h2{margin:0 0 12px;color:#e4e9e9;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+  #cp label{display:block;margin:9px 0 4px;color:#b8c0c0;font-size:12px}
+  #cp input[type=text],#cp input[type=number],#cp input[type=url]{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:inherit}
+  #cp input[type=file]{width:100%;color:#b8c0c0;font:12px Arial,sans-serif}
+  #cp input[type=color]{width:50px;height:34px;padding:2px;border:1px solid var(--edge);border-radius:5px;background:var(--card2)}
+  #cp input[type=range]{width:100%;accent-color:var(--accent)}
+  #cp button{padding:8px 11px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:600 13px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp button.on{border-color:var(--accent);background:var(--accent)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #cp .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #cp .note{margin:8px 0 0;color:#9da8a9;font-size:12px}
+  #cp .mode-seg{display:flex;gap:8px;margin-bottom:12px}
+  #cp .mode-seg button{flex:1}
+  #cp .sponsor-count{display:flex;gap:8px;flex-wrap:wrap}
+  #cp .sponsor-editors,#cp .match-editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+  #cp .sponsor-editor,#cp .match-editor{min-width:0;padding:12px;border:1px solid var(--edge);border-radius:6px;background:var(--card2)}
+  #cp .sponsor-editor[hidden],#cp .match-editor[hidden]{display:none}
+  #cp .match-editor-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:12px;font-weight:700;color:#e4e9e9;text-transform:uppercase;letter-spacing:.05em}
+  #cp .check-inline{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:#d2d8d8;cursor:pointer}
+  #cp .preview-image{display:flex;align-items:center;gap:10px;margin-top:10px}
+  #cp .preview-image img{width:64px;height:48px;object-fit:contain;background:rgba(0,0,0,.25)}
+  #cp .preview-image img[hidden]{display:none}
+  #cp .status{min-height:20px;margin-top:12px;color:#c5d0d0;font-size:12px}
+  #cp .status.error{color:#ff8585}
+  @media(max-width:700px){#cp .sponsor-editors,#cp .match-editors,#cp .row,#cp .row3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="pv">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <clipPath id="stageBackgroundClip" clipPathUnits="objectBoundingBox">
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M0 0H1V1H0Z"></path>
+    </clipPath>
+  </defs>
+</svg>
+<main class="stage">
+  <div class="frame">
+    <header class="event-bar">
+      <div>
+        <div class="event-kicker" data-setting="eventKicker">MCSR Ranked · Season 12 Playoffs</div>
+        <h1 class="event-name" data-setting="eventName">Midseason Showdown</h1>
+      </div>
+      <img class="broadcast-logo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+    </header>
+
+    <section class="content" aria-label="Video dan Status">
+      <div class="video-slot" aria-label="Slot video 16:9 transparan">
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+      </div>
+
+      <aside class="status-panel">
+        <div class="brand">
+          <img class="brand-logo" id="brandLogo" src="Logo/vertical.w.png" alt="Logo IDOFFS">
+          <div class="brand-label">
+            <span data-setting="brandTitle">IDOFFS</span>
+            <span data-setting="brandSubtitle">PLAYOFFS</span>
+          </div>
+        </div>
+
+        <div class="mode-block">
+          <div class="mode-badge"><span class="mode-dot"></span><span id="modeBadgeText">EVENT STARTING</span></div>
+          <h2 class="mode-headline" id="modeHeadline">STARTING<br><span class="accent-word">SOON</span></h2>
+          <div class="timer-box" id="timerBox">
+            <div class="timer-label" id="timerLabel">STREAM STARTS IN</div>
+            <div class="timer-value" id="timerDisplay">10:00</div>
+          </div>
+        </div>
+
+        <div class="status-note">
+          <strong id="noteTitle">UP NEXT</strong>
+          <span id="noteBody">Siapkan diri untuk pertandingan hari ini</span>
+        </div>
+      </aside>
+    </section>
+
+    <section class="schedule-section" id="scheduleSection" aria-label="Match Schedule">
+      <div class="schedule-header">
+        <div class="schedule-title">MATCH <span>SCHEDULE</span></div>
+        <div class="schedule-sub" data-setting="scheduleSubtitle">TODAY'S LINEUP · WIB</div>
+      </div>
+      <div class="schedule-grid" id="scheduleGrid"></div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-date"><span data-setting="dateLabel">Event Date</span><strong data-setting="dateValue">Jan 9th 2027</strong></div>
+      <div class="sponsor-slots" id="sponsorSlots"></div>
+      <div class="footer-link"><span data-setting="standingsLabel">Current standings</span><strong data-setting="standingsUrl">MCSRRANKED.COM</strong></div>
+    </footer>
+  </div>
+</main>
+</div>
+
+<section id="cp" aria-label="Kontrol panel Starting & BRB">
+  <div class="cp-inner">
+    <h1>Panel Kontrol Starting &amp; Be Right Back</h1>
+    <p class="cp-intro">Atur mode (Starting Soon / Be Right Back), countdown timer, match schedule di bagian bawah, branding, dan sponsor. Frame kiri 16:9 transparan otomatis untuk video OBS.</p>
+
+    <div class="control-grid">
+      <section class="card">
+        <h2>Mode &amp; Timer</h2>
+        <div class="mode-seg">
+          <button type="button" data-overlay-mode="starting">Starting Soon</button>
+          <button type="button" data-overlay-mode="brb">Be Right Back</button>
+        </div>
+
+        <div class="row">
+          <div><label>Menit</label><input type="number" id="timerMinInput" min="0" max="180" value="10"></div>
+          <div><label>Detik</label><input type="number" id="timerSecInput" min="0" max="59" value="0"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="timerStartBtn">Start</button>
+          <button type="button" id="timerPauseBtn">Pause</button>
+          <button type="button" id="timerResetBtn">Set / Reset</button>
+          <button type="button" data-preset-min="5">5m</button>
+          <button type="button" data-preset-min="10">10m</button>
+          <button type="button" data-preset-min="15">15m</button>
+        </div>
+        <div class="actions">
+          <label class="check-inline"><input type="checkbox" id="timerVisibleInput" checked> Tampilkan countdown timer</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Teks Mode Aktif</h2>
+        <label>Badge mode</label><input type="text" id="modeBadgeInput">
+        <div class="row">
+          <div><label>Baris 1 judul besar</label><input type="text" id="modeLine1Input"></div>
+          <div><label>Baris 2 judul (aksen)</label><input type="text" id="modeLine2Input"></div>
+        </div>
+        <label>Label timer</label><input type="text" id="timerLabelInput">
+        <label>Judul catatan</label><input type="text" id="noteTitleInput">
+        <label>Isi catatan</label><input type="text" id="noteBodyInput">
+      </section>
+
+      <section class="card">
+        <h2>Event &amp; Branding</h2>
+        <label>Label event (Kicker)</label><input type="text" data-control-key="eventKicker">
+        <label>Judul event</label><input type="text" data-control-key="eventName">
+        <div class="row">
+          <div><label>Nama brand</label><input type="text" data-control-key="brandTitle"></div>
+          <div><label>Subjudul brand</label><input type="text" data-control-key="brandSubtitle"></div>
+        </div>
+        <label>Logo brand</label><input type="file" id="brandImageInput" accept="image/*">
+        <div class="actions"><button type="button" id="brandImageClear">Gunakan logo default</button></div>
+        <div class="row">
+          <div><label>Warna aksen</label><input type="color" id="accentInput" value="#d92027"></div>
+          <div><label>Gambar latar</label><input type="file" id="backgroundInput" accept="image/*"></div>
+        </div>
+        <div class="actions"><button type="button" id="backgroundClear">Gunakan latar default</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Footer</h2>
+        <label>Label tanggal</label><input type="text" data-control-key="dateLabel">
+        <label>Tanggal / keterangan</label><input type="text" data-control-key="dateValue">
+        <label>Label standings / info</label><input type="text" data-control-key="standingsLabel">
+        <label>Teks URL standings</label><input type="text" data-control-key="standingsUrl">
+        <label>Subjudul Match Schedule</label><input type="text" data-control-key="scheduleSubtitle">
+      </section>
+
+      <section class="card wide">
+        <h2>Match Schedule (Bawah)</h2>
+        <div class="row">
+          <div>
+            <label>Jumlah match ditampilkan</label>
+            <div class="sponsor-count">
+              <button type="button" data-match-count="1">1</button>
+              <button type="button" data-match-count="2">2</button>
+              <button type="button" data-match-count="3">3</button>
+              <button type="button" data-match-count="4">4</button>
+            </div>
+          </div>
+          <div class="actions" style="align-self:end">
+            <label class="check-inline"><input type="checkbox" id="scheduleVisibleInput" checked> Tampilkan panel Match Schedule</label>
+          </div>
+        </div>
+        <div class="match-editors" id="matchEditors"></div>
+        <p class="note">Masukkan username Minecraft untuk memuat avatar head otomatis, atau tulis <code>???</code> / <code>TBD</code> untuk ikon tanda tanya. Skor diisi manual per pemain; kosongkan keduanya untuk menampilkan <b>VS</b> saja.</p>
+      </section>
+
+      <section class="card wide">
+        <h2>Slot Sponsorship</h2>
+        <div class="sponsor-count">
+          <button type="button" data-sponsor-count="1">1 sponsor</button>
+          <button type="button" data-sponsor-count="2">2 sponsor</button>
+        </div>
+        <div class="sponsor-editors">
+          <div class="sponsor-editor">
+            <label>Nama sponsor 1</label><input type="text" data-sponsor-text="0" placeholder="Minecraft Speedrunning">
+            <label>Logo sponsor 1</label><input type="file" data-sponsor-image="0" accept="image/*">
+            <label>Skala logo: <output data-sponsor-scale-label="0">100%</output></label><input type="range" data-sponsor-scale="0" min="50" max="200" step="5" value="100">
+            <div class="preview-image"><img data-sponsor-preview="0" alt="Preview sponsor 1" hidden><button type="button" data-sponsor-clear="0">Hapus logo</button></div>
+          </div>
+          <div class="sponsor-editor" id="sponsorEditor1">
+            <label>Nama sponsor 2</label><input type="text" data-sponsor-text="1" placeholder="Nama sponsor">
+            <label>Logo sponsor 2</label><input type="file" data-sponsor-image="1" accept="image/*">
+            <label>Skala logo: <output data-sponsor-scale-label="1">100%</output></label><input type="range" data-sponsor-scale="1" min="50" max="200" step="5" value="100">
+            <div class="preview-image"><img data-sponsor-preview="1" alt="Preview sponsor 2" hidden><button type="button" data-sponsor-clear="1">Hapus logo</button></div>
+          </div>
+        </div>
+        <p class="note">Gambar maksimal 512 KB per file. Untuk OBS: buat Browser Source 1920×1500 (source tidak di-scale, posisi 0,0), lalu klik kanan source → <code>Interact</code> untuk mengontrol panel di bagian bawah. Area atas 1920×1080 hanya menampilkan overlay. Tambahkan <code>?overlay</code> bila ingin mode overlay murni tanpa panel, atau <code>?control</code> untuk halaman kontrol penuh di browser.</p>
+      </section>
+    </div>
+
+    <div class="actions"><button type="button" id="resetAll">Pulihkan semua default</button></div>
+    <p class="status" id="controlStatus" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<script>
+  const STORAGE_KEY='idoffsStartingBrbOverlay';
+  const CHANNEL_NAME='idoffsStartingBrbChannel';
+
+  const defaultFields={
+    eventKicker:'MCSR Ranked · Season 12 Playoffs',
+    eventName:'Midseason Showdown',
+    brandTitle:'IDOFFS',
+    brandSubtitle:'PLAYOFFS',
+    scheduleSubtitle:"TODAY'S LINEUP · WIB",
+    dateLabel:'Event Date',
+    dateValue:'Jan 9th 2027',
+    standingsLabel:'Current standings',
+    standingsUrl:'MCSRRANKED.COM'
+  };
+
+  const defaultModes={
+    starting:{
+      badge:'EVENT STARTING',
+      line1:'STARTING',
+      line2:'SOON',
+      timerLabel:'STREAM STARTS IN',
+      noteTitle:'UP NEXT',
+      noteBody:'Siapkan diri untuk pertandingan hari ini'
+    },
+    brb:{
+      badge:'INTERMISSION',
+      line1:'BE RIGHT',
+      line2:'BACK',
+      timerLabel:'RETURNING IN',
+      noteTitle:'PLEASE STAND BY',
+      noteBody:'Broadcast akan segera dilanjutkan'
+    }
+  };
+
+  const defaultMatches=()=>[
+    {stage:'SEMIFINALS',format:'BO5',time:'19:00 WIB',p1:'BLAZEMIND',p2:'LOWKEY',p1Score:'',p2Score:'',highlight:true},
+    {stage:'SEMIFINALS',format:'BO5',time:'20:20 WIB',p1:'INFUME',p2:'FEINBERG',p1Score:'',p2Score:'',highlight:false},
+    {stage:'3RD PLACE',format:'BO5',time:'21:40 WIB',p1:'???',p2:'???',p1Score:'',p2Score:'',highlight:false},
+    {stage:'GRAND FINALS',format:'BO7',time:'23:00 WIB',p1:'???',p2:'???',p1Score:'',p2Score:'',highlight:false}
+  ];
+
+  const defaultSponsor=()=>({text:'',image:'',scale:100});
+
+  const createDefaultState=()=>({
+    mode:'starting',
+    modes:JSON.parse(JSON.stringify(defaultModes)),
+    fields:{...defaultFields},
+    accent:'#d92027',
+    brandImage:'',
+    backgroundImage:'',
+    showSchedule:true,
+    matchCount:4,
+    matches:defaultMatches(),
+    sponsorCount:1,
+    sponsors:[{text:'Minecraft Speedrunning',image:'',scale:100},defaultSponsor()],
+    timer:{
+      visible:true,
+      durationSec:600,
+      remainingSec:600,
+      running:false,
+      endTime:0
+    }
+  });
+
+  let state=createDefaultState();
+  let statusMsg='',statusErr=false;
+  const $=s=>document.querySelector(s);
+  const $$=s=>[...document.querySelectorAll(s)];
+  const channel='BroadcastChannel' in window?new BroadcastChannel(CHANNEL_NAME):null;
+
+  function escapeHtml(v){
+    return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function setStatus(msg,isErr=false){
+    statusMsg=msg;statusErr=isErr;
+    const el=$('#controlStatus');
+    el.textContent=msg;
+    el.classList.toggle('error',isErr);
+  }
+
+  function loadState(){
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY);
+      if(!raw)return;
+      const p=JSON.parse(raw);
+      if(!p||typeof p!=='object')return;
+      const base=createDefaultState();
+      state=Object.assign(base,p);
+      state.mode=p.mode==='brb'?'brb':'starting';
+      state.fields=Object.assign({...defaultFields},p.fields||{});
+      state.modes={
+        starting:Object.assign({...defaultModes.starting},p.modes?.starting||{}),
+        brb:Object.assign({...defaultModes.brb},p.modes?.brb||{})
+      };
+      state.matchCount=Math.max(1,Math.min(4,Number(p.matchCount)||4));
+      state.matches=[0,1,2,3].map(i=>Object.assign(defaultMatches()[i],p.matches&&p.matches[i]||{}));
+      state.sponsorCount=Number(p.sponsorCount)===2?2:1;
+      state.sponsors=[0,1].map(i=>Object.assign(defaultSponsor(),p.sponsors&&p.sponsors[i]||{}));
+      state.timer=Object.assign(base.timer,p.timer||{});
+    }catch(e){
+      setStatus('Gagal memuat pengaturan: '+(e.message||String(e)),true);
+    }
+  }
+
+  function saveState(broadcast=true){
+    try{
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+      if(broadcast&&channel)channel.postMessage(state);
+      setStatus('Pengaturan tersimpan otomatis.');
+    }catch(e){
+      setStatus('Gagal menyimpan pengaturan: '+(e.message||String(e)),true);
+    }
+  }
+
+  function setAccent(hex){
+    const clean=/^#[0-9a-fA-F]{6}$/.test(hex)?hex:'#d92027';
+    const ch=parseInt(clean.slice(1),16),r=ch>>16,g=(ch>>8)&255,b=ch&255;
+    const dark=[r,g,b].map(v=>Math.round(v*.48).toString(16).padStart(2,'0')).join('');
+    document.documentElement.style.setProperty('--red',clean);
+    document.documentElement.style.setProperty('--red-dark','#'+dark);
+    document.documentElement.style.setProperty('--accent',clean);
+    document.documentElement.style.setProperty('--accent-dark','#'+dark);
+    $('.footer').style.background=`linear-gradient(90deg,#${dark},${clean},#${dark})`;
+  }
+
+  function getRemainingSeconds(){
+    if(state.timer.running&&state.timer.endTime){
+      const left=Math.max(0,Math.ceil((state.timer.endTime-Date.now())/1000));
+      return left;
+    }
+    return Math.max(0,Number(state.timer.remainingSec)||0);
+  }
+
+  function formatTimer(sec){
+    const s=Math.max(0,Math.floor(sec));
+    const m=Math.floor(s/60);
+    const rem=s%60;
+    return String(m).padStart(2,'0')+':'+String(rem).padStart(2,'0');
+  }
+
+  function renderTimer(){
+    const sec=getRemainingSeconds();
+    if(state.timer.running&&sec<=0){
+      state.timer.running=false;
+      state.timer.remainingSec=0;
+      state.timer.endTime=0;
+    }
+    $('#timerBox').hidden=!state.timer.visible;
+    $('#timerDisplay').textContent=formatTimer(sec);
+    $('#timerStartBtn').classList.toggle('on',!!state.timer.running);
+    $('#timerPauseBtn').classList.toggle('on',!state.timer.running);
+  }
+
+  function isMysteryName(name){
+    const t=String(name||'').trim().toUpperCase();
+    return !t||t==='???'||t==='TBD'||t==='?';
+  }
+
+  function renderPlayerSlot(name){
+    const label=String(name||'').trim()||'???';
+    if(isMysteryName(label)){
+      return `<div class="match-player"><div class="player-mystery">?</div><div class="player-name">${escapeHtml(label)}</div></div>`;
+    }
+    const src='https://mc-heads.net/avatar/'+encodeURIComponent(label)+'/64';
+    return `<div class="match-player"><img class="player-head" src="${src}" alt="${escapeHtml(label)}" onerror="this.onerror=null;this.src='https://mc-heads.net/avatar/MHF_Steve/64'"><div class="player-name">${escapeHtml(label)}</div></div>`;
+  }
+
+  function renderSchedule(){
+    const sec=$('#scheduleSection');
+    sec.hidden=!state.showSchedule;
+    const grid=$('#scheduleGrid');
+    grid.style.gridTemplateColumns=`repeat(${state.matchCount},minmax(0,1fr))`;
+    grid.innerHTML=state.matches.slice(0,state.matchCount).map(m=>{
+      const s1=String(m.p1Score??'').trim(),s2=String(m.p2Score??'').trim();
+      const hasScore=s1!==''||s2!=='';
+      const center=hasScore
+        ? `<div class="match-score"><span>${escapeHtml(s1||'0')}</span><span class="score-sep">-</span><span>${escapeHtml(s2||'0')}</span></div>`
+        : `<div class="match-vs">VS</div>`;
+      return `
+      <article class="match-card${m.highlight?' highlight':''}">
+        <div class="match-meta">
+          <span class="match-stage">${escapeHtml(m.stage||'MATCH')}</span>
+          <span class="match-format">${escapeHtml(m.format||'BO5')}</span>
+          <span class="match-time">${escapeHtml(m.time||'')}</span>
+        </div>
+        <div class="match-vs-row">
+          ${renderPlayerSlot(m.p1)}
+          ${center}
+          ${renderPlayerSlot(m.p2)}
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  function buildMatchEditors(){
+    const host=$('#matchEditors');
+    host.innerHTML=[0,1,2,3].map(i=>`
+      <div class="match-editor" data-match-editor="${i}">
+        <div class="match-editor-head">
+          <span>Match ${i+1}</span>
+          <label class="check-inline"><input type="checkbox" data-match-field="highlight" data-match-idx="${i}"> Highlight</label>
+        </div>
+        <div class="row3">
+          <div><label>Stage</label><input type="text" data-match-field="stage" data-match-idx="${i}"></div>
+          <div><label>Format</label><input type="text" data-match-field="format" data-match-idx="${i}"></div>
+          <div><label>Waktu</label><input type="text" data-match-field="time" data-match-idx="${i}"></div>
+        </div>
+        <div class="row">
+          <div><label>Player 1</label><input type="text" data-match-field="p1" data-match-idx="${i}"></div>
+          <div><label>Player 2</label><input type="text" data-match-field="p2" data-match-idx="${i}"></div>
+        </div>
+        <div class="row">
+          <div><label>Skor Player 1</label><input type="text" inputmode="numeric" data-match-field="p1Score" data-match-idx="${i}" placeholder="0"></div>
+          <div><label>Skor Player 2</label><input type="text" inputmode="numeric" data-match-field="p2Score" data-match-idx="${i}" placeholder="0"></div>
+        </div>
+      </div>
+    `).join('');
+
+    host.querySelectorAll('[data-match-field]').forEach(el=>{
+      const idx=+el.dataset.matchIdx,field=el.dataset.matchField;
+      const evt=el.type==='checkbox'?'change':'input';
+      el.addEventListener(evt,()=>{
+        state.matches[idx][field]=el.type==='checkbox'?el.checked:el.value;
+        saveState();
+        renderSchedule();
+      });
+    });
+  }
+
+  function updateSponsorSlots(){
+    const host=$('#sponsorSlots');
+    host.innerHTML=state.sponsors.map((sp,i)=>{
+      if(i>=state.sponsorCount)return '';
+      const img=sp.image?`<img src="${sp.image}" alt="">`:'';
+      const txt=sp.text?`<span class="sponsor-name">${escapeHtml(sp.text)}</span>`:'';
+      return `<div class="sponsor-slot" data-slot="${i}" style="--sponsor-scale:${Math.max(50,Math.min(200,+sp.scale||100))/100}">${img}${txt}</div>`;
+    }).join('');
+    host.querySelectorAll('.sponsor-slot').forEach(slot=>{
+      const img=slot.querySelector('img');
+      if(!img)return;
+      const scale=Math.max(50,Math.min(200,+state.sponsors[+slot.dataset.slot].scale||100));
+      const reserve=()=>{img.style.marginRight=(img.offsetWidth*(scale/100-1)/2)+'px'};
+      img.style.setProperty('--sponsor-scale',String(scale/100));
+      img.onload=reserve;
+      if(img.complete&&img.naturalWidth)reserve();
+    });
+  }
+
+  function renderAll(){
+    // Mode & texts
+    const m=state.modes[state.mode];
+    $$('[data-overlay-mode]').forEach(b=>b.classList.toggle('on',b.dataset.overlayMode===state.mode));
+    $('#modeBadgeText').textContent=m.badge||'';
+    $('#modeHeadline').innerHTML=`${escapeHtml(m.line1||'')}${m.line2?`<br><span class="accent-word">${escapeHtml(m.line2)}</span>`:''}`;
+    $('#timerLabel').textContent=m.timerLabel||'';
+    $('#noteTitle').textContent=m.noteTitle||'';
+    $('#noteBody').textContent=m.noteBody||'';
+
+    if(document.activeElement!==$('#modeBadgeInput'))$('#modeBadgeInput').value=m.badge||'';
+    if(document.activeElement!==$('#modeLine1Input'))$('#modeLine1Input').value=m.line1||'';
+    if(document.activeElement!==$('#modeLine2Input'))$('#modeLine2Input').value=m.line2||'';
+    if(document.activeElement!==$('#timerLabelInput'))$('#timerLabelInput').value=m.timerLabel||'';
+    if(document.activeElement!==$('#noteTitleInput'))$('#noteTitleInput').value=m.noteTitle||'';
+    if(document.activeElement!==$('#noteBodyInput'))$('#noteBodyInput').value=m.noteBody||'';
+
+    // Fields
+    $$('[data-setting]').forEach(n=>{
+      n.textContent=state.fields[n.dataset.setting]??'';
+    });
+    $$('[data-control-key]').forEach(inp=>{
+      if(document.activeElement!==inp)inp.value=state.fields[inp.dataset.controlKey]??'';
+    });
+
+    // Logo & background
+    const logo=$('#brandLogo');
+    logo.src=state.brandImage||'Logo/vertical.w.png';
+    logo.hidden=!state.brandImage&&state.fields.brandTitle===''&&state.fields.brandSubtitle==='';
+    $('.stage').style.setProperty('--stage-background',state.backgroundImage
+      ?`linear-gradient(120deg,rgba(6,14,15,.88),rgba(8,10,11,.72)),url("${state.backgroundImage}")`
+      :'linear-gradient(120deg,rgba(6,14,15,.88),rgba(8,10,11,.72)),url("../Leaderboard Qualifiers/Background.png")');
+
+    setAccent(state.accent);
+    $('#accentInput').value=state.accent;
+
+    // Timer UI
+    $('#timerVisibleInput').checked=!!state.timer.visible;
+    renderTimer();
+
+    // Schedule UI
+    $('#scheduleVisibleInput').checked=!!state.showSchedule;
+    $$('[data-match-count]').forEach(b=>b.classList.toggle('on',+b.dataset.matchCount===state.matchCount));
+    $$('[data-match-editor]').forEach(ed=>{
+      const idx=+ed.dataset.matchEditor;
+      ed.hidden=idx>=state.matchCount;
+      const data=state.matches[idx];
+      ed.querySelectorAll('[data-match-field]').forEach(inp=>{
+        const f=inp.dataset.matchField;
+        if(inp.type==='checkbox')inp.checked=!!data[f];
+        else if(document.activeElement!==inp)inp.value=data[f]||'';
+      });
+    });
+    renderSchedule();
+
+    // Sponsors UI
+    $$('[data-sponsor-count]').forEach(b=>b.classList.toggle('on',+b.dataset.sponsorCount===state.sponsorCount));
+    $('#sponsorEditor1').hidden=state.sponsorCount<2;
+    $$('[data-sponsor-text]').forEach(inp=>{
+      const i=+inp.dataset.sponsorText;
+      if(document.activeElement!==inp)inp.value=state.sponsors[i].text||'';
+    });
+    $$('[data-sponsor-scale]').forEach(inp=>{
+      const i=+inp.dataset.sponsorScale,sc=Math.max(50,Math.min(200,+state.sponsors[i].scale||100));
+      if(document.activeElement!==inp)inp.value=sc;
+      $$(`[data-sponsor-scale-label="${i}"]`).forEach(o=>o.value=sc+'%');
+    });
+    $$('[data-sponsor-preview]').forEach(img=>{
+      const src=state.sponsors[+img.dataset.sponsorPreview].image||'';
+      img.hidden=!src;
+      if((img.getAttribute('src')||'')!==src){if(src)img.src=src;else img.removeAttribute('src')}
+    });
+    updateSponsorSlots();
+
+    if(!statusMsg)setStatus('Pengaturan tersimpan otomatis saat diubah.');
+    else setStatus(statusMsg,statusErr);
+
+    fitPreview();
+    syncVideoCutout();
+  }
+
+  function fitPreview(){
+    const pv=$('.pv'),stage=$('.stage');
+    if(renderMode==='obspanel'){
+      stage.style.transform='';
+      pv.style.height='';
+      return;
+    }
+    if(isOverlayMode()){
+      const scale=Math.min(innerWidth/1920,innerHeight/1080);
+      stage.style.transform=scale<.999?`scale(${scale})`:'';
+      return;
+    }
+    const scale=pv.clientWidth/1920;
+    stage.style.transform=`scale(${scale})`;
+    pv.style.height=Math.round(1080*scale)+'px';
+  }
+
+  function syncVideoCutout(){
+    const stage=$('.stage'),sr=stage.getBoundingClientRect();
+    if(!sr.width||!sr.height)return;
+    const vr=$('.video-slot').getBoundingClientRect();
+    const x1=(vr.left-sr.left)/sr.width;
+    const y1=(vr.top-sr.top)/sr.height;
+    const x2=(vr.right-sr.left)/sr.width;
+    const y2=(vr.bottom-sr.top)/sr.height;
+    $('#stageBackgroundClip path').setAttribute('d',`M0 0H1V1H0Z M${x1} ${y1}H${x2}V${y2}H${x1}Z`);
+  }
+
+  function readImage(file,onOk,input){
+    if(!file)return;
+    if(!file.type.startsWith('image/')){if(input)input.value='';setStatus('Pilih file gambar yang valid.',true);return}
+    if(file.size>512*1024){if(input)input.value='';setStatus('Ukuran gambar maksimal 512 KB.',true);return}
+    const r=new FileReader();
+    r.onerror=()=>{if(input)input.value='';setStatus('Gagal membaca gambar.',true)};
+    r.onload=()=>{
+      if(typeof r.result!=='string')return;
+      onOk(r.result);saveState();renderAll();
+    };
+    r.readAsDataURL(file);
+  }
+
+  // Init
+  buildMatchEditors();
+  loadState();
+
+  // Mode toggle
+  $$('[data-overlay-mode]').forEach(btn=>btn.addEventListener('click',()=>{
+    state.mode=btn.dataset.overlayMode;
+    saveState();renderAll();
+  }));
+
+  // Mode text inputs
+  [['modeBadgeInput','badge'],['modeLine1Input','line1'],['modeLine2Input','line2'],
+   ['timerLabelInput','timerLabel'],['noteTitleInput','noteTitle'],['noteBodyInput','noteBody']].forEach(([id,key])=>{
+    $('#'+id).addEventListener('input',e=>{
+      state.modes[state.mode][key]=e.target.value;
+      saveState();renderAll();
+    });
+  });
+
+  // Timer controls
+  function setTimerFromInputs(startNow=false){
+    const m=Math.max(0,parseInt($('#timerMinInput').value,10)||0);
+    const s=Math.max(0,Math.min(59,parseInt($('#timerSecInput').value,10)||0));
+    const total=m*60+s;
+    state.timer.durationSec=total;
+    state.timer.remainingSec=total;
+    state.timer.running=startNow&&total>0;
+    state.timer.endTime=state.timer.running?Date.now()+total*1000:0;
+    saveState();renderTimer();
+  }
+  $('#timerStartBtn').addEventListener('click',()=>{
+    const rem=getRemainingSeconds()||state.timer.durationSec;
+    if(rem<=0)return;
+    state.timer.running=true;
+    state.timer.remainingSec=rem;
+    state.timer.endTime=Date.now()+rem*1000;
+    saveState();renderTimer();
+  });
+  $('#timerPauseBtn').addEventListener('click',()=>{
+    state.timer.remainingSec=getRemainingSeconds();
+    state.timer.running=false;
+    state.timer.endTime=0;
+    saveState();renderTimer();
+  });
+  $('#timerResetBtn').addEventListener('click',()=>setTimerFromInputs(false));
+  $$('[data-preset-min]').forEach(btn=>btn.addEventListener('click',()=>{
+    $('#timerMinInput').value=btn.dataset.presetMin;
+    $('#timerSecInput').value=0;
+    setTimerFromInputs(true);
+  }));
+  $('#timerVisibleInput').addEventListener('change',e=>{
+    state.timer.visible=e.target.checked;
+    saveState();renderTimer();
+  });
+
+  // General fields
+  $$('[data-control-key]').forEach(inp=>inp.addEventListener('input',()=>{
+    state.fields[inp.dataset.controlKey]=inp.value;
+    saveState();renderAll();
+  }));
+
+  // Schedule controls
+  $$('[data-match-count]').forEach(btn=>btn.addEventListener('click',()=>{
+    state.matchCount=+btn.dataset.matchCount;
+    saveState();renderAll();
+  }));
+  $('#scheduleVisibleInput').addEventListener('change',e=>{
+    state.showSchedule=e.target.checked;
+    saveState();renderAll();
+  });
+
+  // Sponsor controls
+  $$('[data-sponsor-text]').forEach(inp=>inp.addEventListener('input',()=>{
+    state.sponsors[+inp.dataset.sponsorText].text=inp.value;
+    saveState();renderAll();
+  }));
+  $$('[data-sponsor-count]').forEach(btn=>btn.addEventListener('click',()=>{
+    state.sponsorCount=+btn.dataset.sponsorCount;
+    saveState();renderAll();
+  }));
+  $$('[data-sponsor-scale]').forEach(inp=>inp.addEventListener('input',()=>{
+    state.sponsors[+inp.dataset.sponsorScale].scale=+inp.value;
+    saveState();renderAll();
+  }));
+  $$('[data-sponsor-image]').forEach(inp=>inp.addEventListener('change',()=>{
+    const idx=+inp.dataset.sponsorImage;
+    readImage(inp.files&&inp.files[0],img=>state.sponsors[idx].image=img,inp);
+  }));
+  $$('[data-sponsor-clear]').forEach(btn=>btn.addEventListener('click',()=>{
+    const idx=+btn.dataset.sponsorClear;
+    state.sponsors[idx].image='';
+    $(`[data-sponsor-image="${idx}"]`).value='';
+    saveState();renderAll();
+  }));
+
+  // Brand, bg, accent, reset
+  $('#brandImageInput').addEventListener('change',e=>readImage(e.target.files&&e.target.files[0],img=>state.brandImage=img,e.target));
+  $('#brandImageClear').addEventListener('click',()=>{state.brandImage='';$('#brandImageInput').value='';saveState();renderAll()});
+  $('#backgroundInput').addEventListener('change',e=>readImage(e.target.files&&e.target.files[0],img=>state.backgroundImage=img,e.target));
+  $('#backgroundClear').addEventListener('click',()=>{state.backgroundImage='';$('#backgroundInput').value='';saveState();renderAll()});
+  $('#accentInput').addEventListener('input',e=>{state.accent=e.target.value;saveState();renderAll()});
+  $('#resetAll').addEventListener('click',()=>{
+    if(!confirm('Pulihkan semua pengaturan overlay ke default?'))return;
+    state=createDefaultState();saveState();renderAll();
+  });
+
+  // Live sync across tabs/OBS on same origin
+  if(channel)channel.onmessage=()=>{loadState();renderAll()};
+  addEventListener('storage',e=>{if(e.key===STORAGE_KEY){loadState();renderAll()}});
+  addEventListener('resize',()=>{fitPreview();syncVideoCutout()});
+
+  setInterval(renderTimer,250);
+  renderAll();
+</script>
+</body>
+</html>

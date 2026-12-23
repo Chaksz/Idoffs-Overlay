@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Post Match Interview</title>
+<script>
+  // Deteksi mode SEBELUM render supaya tidak ada kedipan kontrol di OBS.
+  // overlay  : 1920x1080 persis / ?overlay / Browser Source OBS  -> hanya overlay
+  // stacked  : Browser Source OBS 1920x1500 (atau >1080) -> overlay di atas 1920x1080, panel kontrol di sisa tinggi (mis. 420px)
+  // control  : ukuran lain (browser biasa / Custom Browser Dock) -> preview + panel kontrol
+  (function(){
+    var q=new URLSearchParams(location.search),w=innerWidth,h=innerHeight,m;
+    if(q.has('overlay'))m='overlay';
+    else if(q.has('control'))m='control';
+    else if(q.has('stack')||q.has('stacked'))m='stacked';
+    else if(window.obsstudio&&h>1080)m='stacked';
+    else if(w===1920&&h===1080)m='overlay';
+    else if(window.obsstudio)m='overlay';
+    else m='control';
+    var c=document.documentElement.classList;
+    c.toggle('overlay-only',m==='overlay');c.toggle('stacked',m==='stacked');c.toggle('control',m==='control');
+  })();
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{--ink:#f7f5f2;--muted:#aaa4a1;--accent:#d92027;--panel:rgba(10,12,13,.88);--line:rgba(255,255,255,.16);--pixel:Minecraft,monospace;--display:MinecraftTen,Impact,sans-serif}
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{width:100%;height:100%;margin:0}
+  body{overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,sans-serif}
+  .preview{width:100%;height:100%;overflow:hidden;background:transparent}
+  .stage{position:relative;width:1920px;height:1080px;padding:38px 64px 32px;overflow:hidden;background:transparent;transform-origin:top left}
+  .stage:before{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:var(--stage-background);background-position:center;background-size:cover;background-repeat:no-repeat;clip-path:url(#interviewBackgroundClip)}
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:92px minmax(0,1fr) 92px;gap:18px}
+  .header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;padding:0 24px;border:1px solid var(--line);border-left:7px solid var(--accent);background:var(--panel)}
+  .header-copy{min-width:0}
+  .event{display:flex;gap:12px;min-width:0;font:13px var(--pixel);letter-spacing:.08em;text-transform:uppercase}
+  .event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event span:first-child{color:#d9d4d0}
+  .event span:last-child{color:var(--accent)}
+  .heading{display:flex;align-items:baseline;gap:12px;margin-top:5px}
+  .state{flex:none;font:10px var(--pixel);letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  h1{overflow:hidden;margin:0;font:38px/1 var(--display);letter-spacing:.03em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap}
+  .header-brand{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+  .brand-logo{display:block;width:180px;height:48px;object-fit:contain}
+  .brand-logo[hidden]{display:none}
+  .camera-layout{min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+  .camera-card{position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--accent);background:transparent}
+  /* Player cam: 3D skin avatar (skinview3d) + Minecraft scenery background */
+  .camera-card.player-cam{background:#0e0d13}
+  .player-scene{position:absolute;inset:0;z-index:0;overflow:hidden;background-color:#12101a;background-image:var(--player-scenery-img,none);background-position:var(--player-scenery-pos,center);background-size:cover;background-repeat:no-repeat}
+  .player-scene:before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(8,6,12,.34) 0%,rgba(8,6,12,0) 26%),linear-gradient(0deg,rgba(8,6,12,.94) 0%,rgba(8,6,12,.74) 14%,rgba(8,6,12,.32) 30%,rgba(8,6,12,0) 46%)}
+  .player-skin-canvas{position:absolute;left:0;top:0;display:block;width:100%;height:100%;z-index:1}
+  /* Layer shading: scenery yang sama di atas skin 3D, Gaussian blur 80px + blend overlay (scenery - player - scenery) */
+  .player-scene-shade{
+    position:absolute;inset:0;z-index:2;pointer-events:none;
+    background-image:var(--player-scenery-img,none);background-position:var(--player-scenery-pos,center);background-size:cover;background-repeat:no-repeat;
+    filter:blur(80px);mix-blend-mode:overlay;
+  }
+  .player-2d-fallback{position:absolute;left:50%;bottom:96px;z-index:1;width:auto;max-width:84%;max-height:78%;object-fit:contain;transform:translateX(-50%);image-rendering:pixelated;filter:drop-shadow(0 14px 24px rgba(0,0,0,.45))}
+  .player-cam .caption{z-index:4}
+  .player-cam .role,.player-cam .index{text-shadow:1px 1px 0 rgba(0,0,0,.85)}
+  .player-cam.cam-transparent{background:transparent}
+  .player-cam.cam-transparent .player-scene{display:none}
+  .caption{position:absolute;right:0;bottom:0;left:0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px;background:transparent}
+  .caption-copy{min-width:0}
+  .name{overflow:hidden;font:42px/1 var(--display);letter-spacing:.025em;text-overflow:ellipsis;text-shadow:2px 2px #000;text-transform:uppercase;white-space:nowrap}
+  .role{margin-top:7px;font:10px var(--pixel);letter-spacing:.08em;color:#d2ceca;text-transform:uppercase}
+  .index{flex:none;color:var(--accent);font:13px var(--pixel);letter-spacing:.08em}
+  .footer{min-width:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;background:linear-gradient(90deg,rgba(120,19,23,.94),rgba(217,32,39,.85),rgba(120,19,23,.94));font-family:var(--pixel);text-transform:uppercase}
+  .footer-label{font-size:10px;letter-spacing:.08em;color:#e0c3c1}
+  .footer-sponsor{min-width:0;display:flex;align-items:center;justify-content:center;gap:14px}
+  .sponsor-name{max-width:460px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+  .sponsor-logo{display:block;max-width:320px;max-height:70px;object-fit:contain}
+  .sponsor-logo[hidden],.sponsor-name[hidden]{display:none}
+  .footer-note{text-align:right;font-size:10px;letter-spacing:.06em;color:#e0c3c1}
+  /* OBS Interact (1920x1500): overlay tetap 1920x1080 di atas, kontrol mengisi sisa tinggi (420px, scroll internal)
+     di luar canvas OBS 1920x1080. Halaman utama tidak ikut scroll agar siaran tidak bergeser. */
+  html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
+  html.stacked .preview{width:1920px;height:1080px}
+  html.stacked #controls{display:block;width:100%;height:calc(100vh - 1080px);min-height:0;overflow-y:auto;overflow-x:hidden;background:#101414;border-top:3px solid var(--accent);padding:18px 24px 24px}
+  html.stacked .controls-inner{max-width:none}
+  html.stacked #controls h2{font-size:19px}
+  html.stacked .intro{margin:4px 0 12px;font-size:12.5px}
+  .stacked-hint{display:none}
+  html.stacked .stacked-hint{display:block;margin:0 0 12px;color:#ffb6b6;font-size:12px}
+
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#101414}
+  html.control body{display:block}
+  html.control .preview{position:relative;width:min(calc(100vw - 32px),1280px);height:auto;aspect-ratio:16/9;margin:16px auto 0;overflow:hidden;border:1px solid #41494a;background:repeating-conic-gradient(#1b2222 0 25%,#101414 0 50%) 0 0/24px 24px}
+  html.control .preview .stage{position:absolute;top:0;left:0;width:1920px;height:1080px;padding:38px 64px 32px;transform-origin:top left}
+  html.control .preview .frame{grid-template-rows:92px minmax(0,1fr) 92px;gap:18px}
+  html.control .preview .header{grid-template-columns:minmax(0,1fr) auto}
+  html.control .preview .camera-layout{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+  html.control .preview .name{font-size:42px}
+  html.control #controls{display:block}
+  #controls{display:none;padding:24px 16px 40px;color:#f4f4f4;font:14px/1.45 Arial,sans-serif}
+  .controls-inner{max-width:1050px;margin:0 auto}
+  #controls h2{margin:0;font-size:21px}
+  .intro{margin:6px 0 18px;color:#aab3b4}
+  .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .card{min-width:0;padding:16px;border:1px solid #384243;border-radius:8px;background:#171d1e}
+  .card h3{margin:0 0 12px;color:#e4e9e9;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+  .card label{display:block;margin:10px 0 4px;color:#b8c0c0;font-size:12px}
+  .card input[type=text]{width:100%;min-width:0;padding:8px 10px;border:1px solid #384243;border-radius:5px;background:#202829;color:#fff;font:inherit}
+  .card input[type=color]{width:54px;height:36px;padding:2px;border:1px solid #384243;border-radius:5px;background:#202829}
+  .card input[type=file]{width:100%;color:#b8c0c0;font:12px Arial,sans-serif}
+  .card select{width:100%;min-width:0;padding:8px 10px;border:1px solid #384243;border-radius:5px;background:#202829;color:#fff;font:inherit;cursor:pointer}
+  .card button{padding:8px 11px;border:1px solid #384243;border-radius:5px;background:#202829;color:#fff;font:600 13px Arial,sans-serif;cursor:pointer}
+  .card button:hover{border-color:var(--accent)}
+  .card .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card .check{display:flex;align-items:center;gap:8px;margin:10px 0 4px;color:#d7dcdc;font-size:12px;cursor:pointer}
+  .card .check input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+  .card .subhead{margin:16px 0 2px;padding-top:12px;border-top:1px solid #2a3536;color:#e4e9e9;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+  .scenery-preview{display:block;width:168px;height:104px;margin-top:10px;object-fit:cover;border:1px solid #384243;border-radius:5px;background:#0e1112}
+  .scenery-preview[hidden]{display:none}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .logo-preview{width:140px;height:58px;margin-top:10px;object-fit:contain;background:rgba(0,0,0,.22)}
+  .logo-preview[hidden]{display:none}
+  .note{margin:8px 0 0;color:#9da8a9;font-size:12px}
+  .save-status{min-height:20px;margin-top:12px;color:#c5d0d0;font-size:12px}
+  .save-status.error{color:#ff8585}
+  @media(max-width:700px){.control-grid{grid-template-columns:1fr}.card .row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="preview">
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <defs>
+      <clipPath id="interviewBackgroundClip" clipPathUnits="objectBoundingBox">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M0 0H1V1H0Z"></path>
+      </clipPath>
+    </defs>
+  </svg>
+  <main class="stage">
+    <div class="frame">
+      <header class="header">
+        <div class="header-copy">
+          <div class="event"><span data-display="eventLabel">IDOFFS · PLAYOFFS</span><span data-display="eventDetail">POST GAME COVERAGE</span></div>
+          <div class="heading"><div class="state" data-display="matchState">MATCH COMPLETE</div><h1 data-display="title">Post Match Interview</h1></div>
+        </div>
+        <div class="header-brand">
+          <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+        </div>
+      </header>
+      <section class="camera-layout" aria-label="Interview camera layout">
+        <article class="camera-card" aria-label="Interviewer camera one">
+          <div class="caption"><div class="caption-copy"><div class="name" data-display="hostOneName">Couriway</div><div class="role" data-display="hostOneRole">INTERVIEWER</div></div><span class="index">02</span></div>
+        </article>
+        <article class="camera-card" aria-label="Interviewer camera two">
+          <div class="caption"><div class="caption-copy"><div class="name" data-display="hostTwoName">Rosebeams</div><div class="role" data-display="hostTwoRole">CO-HOST</div></div><span class="index">03</span></div>
+        </article>
+        <article class="camera-card player-cam" aria-label="Interviewee camera">
+          <div class="player-scene" id="playerScene">
+            <canvas class="player-skin-canvas" id="playerSkinCanvas" aria-label="3D skin avatar pemain"></canvas>
+            <div class="player-scene-shade" id="playerSceneShade" aria-hidden="true"></div>
+            <img class="player-2d-fallback" id="player2dFallback" alt="Avatar 3D pemain" hidden>
+          </div>
+          <div class="caption"><div class="caption-copy"><div class="name" data-display="intervieweeName">DooGile</div><div class="role" data-display="intervieweeRole">MATCH WINNER · INTERVIEWEE</div></div><span class="index">01</span></div>
+        </article>
+      </section>
+      <footer class="footer">
+        <span class="footer-label" data-display="sponsorLabel">SUPPORTED BY</span>
+        <div class="footer-sponsor">
+          <img class="sponsor-logo" id="sponsorLogo" alt="" hidden>
+          <strong class="sponsor-name" id="sponsorName">Sponsor</strong>
+        </div>
+        <span class="footer-note">IDOFFS · PLAYOFFS</span>
+      </footer>
+    </div>
+  </main>
+</div>
+<section id="controls" aria-label="Post match interview controls">
+  <div class="controls-inner">
+    <h2>Post Match Interview · Control Panel</h2>
+    <p class="intro">Atur judul dan nama pembicara. Kamera player (interviewee) otomatis menampilkan <b>avatar skin 3D</b> dari username Minecraft dengan sudut rendah (low angle) medium shot dan background scenery Minecraft; kamera interviewer/co-host tetap area transparan untuk Browser Source OBS. Pengaturan tersimpan di browser ini.</p>
+    <p class="intro stacked-hint">Mode OBS Interact aktif — area atas 1920×1080 hanya overlay, panel ini ada di bagian bawah source (scroll di dalam panel ini). Di OBS: klik kanan Browser Source → <b>Interact</b>.</p>
+    <div class="control-grid">
+      <section class="card">
+        <h3>Header &amp; branding</h3>
+        <label>Label event</label><input type="text" data-control="eventLabel">
+        <label>Info event</label><input type="text" data-control="eventDetail">
+        <label>Status match</label><input type="text" data-control="matchState">
+        <label>Judul interview</label><input type="text" data-control="title">
+        <div class="row">
+          <div><label>Warna aksen</label><input type="color" id="accentInput"></div>
+          <div><label>Logo brand</label><input type="file" id="logoInput" accept="image/*"></div>
+        </div>
+        <img class="logo-preview" id="logoPreview" alt="Preview logo" hidden>
+        <div class="actions"><button type="button" id="logoClear">Gunakan logo IDOFFS</button></div>
+        <p class="note">Logo gambar maksimal 512 KB.</p>
+      </section>
+      <section class="card">
+        <h3>Interviewee · kamera utama (player cam)</h3>
+        <label>Nama</label><input type="text" data-control="intervieweeName">
+        <label>Role / keterangan</label><input type="text" data-control="intervieweeRole">
+        <div class="subhead">Avatar 3D &amp; Scenery</div>
+        <label class="check"><input type="checkbox" id="playerAvatarToggle" checked> Tampilkan 3D skin avatar (matikan = kamera transparan)</label>
+        <label for="playerSkinInput">Username Minecraft untuk skin (kosongkan = pakai nama di atas)</label>
+        <input type="text" id="playerSkinInput" data-control="intervieweeSkin" placeholder="mis. DooGile" autocomplete="off" spellcheck="false">
+        <label for="playerScenerySelect">Background scenery player cam</label>
+        <select id="playerScenerySelect">
+          <option value="taiga">Taiga Sunset</option>
+          <option value="cherry">Cherry Grove</option>
+          <option value="meadow">Meadow / Plains</option>
+          <option value="mountains">Snowy Mountains</option>
+          <option value="custom">Custom (upload di bawah)</option>
+        </select>
+        <label for="playerSceneryInput">Upload scenery custom (maks 1.5 MB)</label>
+        <input type="file" id="playerSceneryInput" accept="image/*">
+        <img class="scenery-preview" id="playerSceneryPreview" alt="Preview scenery custom" hidden>
+        <div class="actions"><button type="button" id="playerSceneryClear">Hapus scenery custom</button></div>
+        <p class="note">Skin 3D diambil via API mc-heads.net (<code>/skin/username</code>), fallback 2D via <code>/body/</code> bila WebGL tidak tersedia. Scenery default diambil dari Minecraft Wiki API dan disimpan lokal di folder <code>scenery/</code>.</p>
+      </section>
+      <section class="card">
+        <h3>Interviewer &amp; Co-host · kamera samping</h3>
+        <div class="row">
+          <div>
+            <label>Nama interviewer</label><input type="text" data-control="hostOneName">
+            <label>Role / keterangan interviewer</label><input type="text" data-control="hostOneRole">
+          </div>
+          <div>
+            <label>Nama co-host</label><input type="text" data-control="hostTwoName">
+            <label>Role / keterangan co-host</label><input type="text" data-control="hostTwoRole">
+          </div>
+        </div>
+        <p class="note">Kamera interviewer &amp; co-host tetap berupa area transparan untuk Browser Source OBS.</p>
+      </section>
+      <section class="card">
+        <h3>Footer sponsor</h3>
+        <label>Label sponsor</label><input type="text" data-control="sponsorLabel">
+        <label>Nama sponsor</label><input type="text" data-control="sponsorName">
+        <label for="sponsorInput">Logo sponsor</label><input type="file" id="sponsorInput" accept="image/*">
+        <img class="logo-preview" id="sponsorPreview" alt="Preview logo sponsor" hidden>
+        <div class="actions"><button type="button" id="sponsorClear">Gunakan teks sponsor</button></div>
+        <p class="note">Logo sponsor maksimal 512 KB.</p>
+      </section>
+    </div>
+    <div class="actions"><button type="button" id="resetControls">Pulihkan default</button></div>
+    <p class="save-status" id="saveStatus" role="status" aria-live="polite"></p>
+  </div>
+</section>
+<!--
+  Player cam 3D:
+  - Render 3D skin: skinview3d 3.4.2 (vendor/skinview3d.bundle.js, MIT) — kamera low-angle medium shot.
+  - Skin texture API: https://mc-heads.net/skin/{username} (fallback minotar.net, lalu Crafatar Steve).
+  - Scenery default diambil via Minecraft Wiki API (minecraft.wiki) lalu disimpan lokal di folder scenery/:
+      scenery/taiga.jpg     <- File:Spruce Taiga Sunset.png
+      scenery/cherry.jpg    <- File:Cherry Grove single biome.png
+      scenery/meadow.jpg    <- File:1.18 Meadow.jpg
+      scenery/mountains.jpg <- File:1.17 new mountains.png
+  - Fallback 2D (jika WebGL tidak tersedia): https://mc-heads.net/body/{username}/right
+-->
+<script src="vendor/skinview3d.bundle.js"></script>
+<script>
+  const defaults={
+    eventLabel:'IDOFFS · PLAYOFFS',eventDetail:'POST GAME COVERAGE',matchState:'MATCH COMPLETE',title:'Post Match Interview',
+    intervieweeName:'DooGile',intervieweeRole:'MATCH WINNER · INTERVIEWEE',
+    intervieweeSkin:'',playerAvatar:true,playerScenery:'taiga',playerSceneryImage:'',
+    hostOneName:'Couriway',hostOneRole:'INTERVIEWER',hostTwoName:'Rosebeams',hostTwoRole:'CO-HOST',
+    sponsorLabel:'SUPPORTED BY',sponsorName:'Sponsor'
+  };
+  const SCENERIES={
+    taiga:{label:'Taiga Sunset',src:'scenery/taiga.jpg',pos:'center 46%'},
+    cherry:{label:'Cherry Grove',src:'scenery/cherry.jpg',pos:'center 52%'},
+    meadow:{label:'Meadow / Plains',src:'scenery/meadow.jpg',pos:'56% 55%'},
+    mountains:{label:'Snowy Mountains',src:'scenery/mountains.jpg',pos:'center 42%'}
+  };
+  const storageKey='idoffsPostMatchInterview';
+  const $=selector=>document.querySelector(selector);
+  const $$=selector=>[...document.querySelectorAll(selector)];
+  let settings={...defaults,accent:'#d92027',logo:'',sponsorLogo:''};
+  const params=new URLSearchParams(location.search);
+  function detectMode(){
+    if(params.has('overlay'))return 'overlay';
+    if(params.has('control'))return 'control';
+    if(params.has('stack')||params.has('stacked'))return 'stacked';
+    const w=innerWidth,h=innerHeight;
+    if(window.obsstudio&&h>1080)return 'stacked';
+    if(w===1920&&h===1080)return 'overlay';
+    if(window.obsstudio)return 'overlay';
+    return 'control';
+  }
+  let currentMode=detectMode();
+  function applyMode(){
+    currentMode=detectMode();
+    const cl=document.documentElement.classList;
+    cl.toggle('overlay-only',currentMode==='overlay');
+    cl.toggle('stacked',currentMode==='stacked');
+    cl.toggle('control',currentMode==='control');
+    fitPreview();
+  }
+  function setStatus(message,error=false){
+    const status=$('#saveStatus');status.textContent=message;status.classList.toggle('error',error);
+  }
+  function save(){
+    try{localStorage.setItem(storageKey,JSON.stringify(settings));setStatus('Pengaturan tersimpan di browser ini.')}
+    catch(error){setStatus('Gagal menyimpan pengaturan: '+(error.message||String(error)),true)}
+  }
+  /* ================= PLAYER CAM 3D SKIN ================= */
+  let skinViewer=null,skinViewerFailed=false,currentSkinUser='',skinLoadToken=0,skinLoadTimer=null;
+  function effectiveSkinUser(){
+    return String(settings.intervieweeSkin||'').trim()||String(settings.intervieweeName||'').trim()||'MHF_Steve';
+  }
+  function posePlayerCam(){
+    if(!skinViewer)return;
+    const cam=skinViewer.camera;
+    cam.fov=32;
+    // tampilan depan (eye/chest level), medium shot, dengan sedikit angle 3/4 agar tidak flat
+    cam.position.set(0,7,51);
+    cam.lookAt(0,4.3,0);
+    cam.updateProjectionMatrix();
+    skinViewer.playerWrapper.rotation.y=-0.22;
+    skinViewer.render();
+  }
+  function setupSkinViewer(){
+    if(skinViewer)return skinViewer;
+    if(skinViewerFailed||!window.skinview3d)return null;
+    try{
+      const scene=$('#playerScene'),canvas=$('#playerSkinCanvas');
+      const w=Math.round(scene.clientWidth)||583;
+      const h=Math.round(scene.clientHeight)||790;
+      skinViewer=new skinview3d.SkinViewer({canvas,width:w,height:h,enableControls:false,renderPaused:true,pixelRatio:1,fov:32,preserveDrawingBuffer:true});
+      skinViewer.globalLight.intensity=2.6;
+      skinViewer.cameraLight.intensity=0.85;
+      canvas.addEventListener('webglcontextrestored',()=>{posePlayerCam();setTimeout(posePlayerCam,120);});
+      posePlayerCam();
+      return skinViewer;
+    }catch(error){console.warn('SkinViewer gagal:',error);skinViewerFailed=true;skinViewer=null;return null;}
+  }
+  function show2DFallback(user){
+    const canvas=$('#playerSkinCanvas'),img=$('#player2dFallback');
+    if(canvas)canvas.hidden=true;
+    img.hidden=false;
+    const src='https://mc-heads.net/body/'+encodeURIComponent(user||'MHF_Steve')+'/right';
+    img.onerror=()=>{img.onerror=null;img.src='https://mc-heads.net/body/MHF_Steve/right';};
+    if(img.getAttribute('src')!==src)img.src=src;
+  }
+  function loadPlayerSkin(user,token){
+    if(!skinViewer)return Promise.resolve();
+    const urls=[
+      'https://mc-heads.net/skin/'+encodeURIComponent(user),
+      'https://minotar.net/skin/'+encodeURIComponent(user),
+      'https://crafatar.com/skins/8667ba71-b85a-4004-af54-457a9734eed7'
+    ];
+    const tryLoad=i=>{
+      if(token!==skinLoadToken)return Promise.resolve();
+      if(i>=urls.length){show2DFallback(user);return Promise.resolve();}
+      return skinViewer.loadSkin(urls[i],{model:'auto-detect'}).then(()=>{
+        if(token!==skinLoadToken)return;
+        $('#playerSkinCanvas').hidden=false;
+        $('#player2dFallback').hidden=true;
+        posePlayerCam();
+        requestAnimationFrame(posePlayerCam);
+        setTimeout(posePlayerCam,250);
+      }).catch(()=>{if(token!==skinLoadToken)return;return tryLoad(i+1);});
+    };
+    return tryLoad(0);
+  }
+  function applyPlayerCam(force){
+    const card=$('.camera-card.player-cam'),scene=$('#playerScene');
+    if(!card||!scene)return;
+    const avatarOn=settings.playerAvatar!==false;
+    card.classList.toggle('cam-transparent',!avatarOn);
+    if(!avatarOn){syncCameraCutouts();return;}
+    const key=settings.playerScenery||'taiga';
+    let src,pos='center';
+    if(key==='custom'&&settings.playerSceneryImage){src=settings.playerSceneryImage;}
+    else{const sc=SCENERIES[key]||SCENERIES.taiga;src=sc.src;pos=sc.pos;}
+    // scenery yang sama dipakai untuk layer bawah (background) dan layer shading di atas skin 3D
+    scene.style.setProperty('--player-scenery-img',`url("${src}")`);
+    scene.style.setProperty('--player-scenery-pos',pos);
+    const viewer=setupSkinViewer();
+    if(!viewer){show2DFallback(effectiveSkinUser());syncCameraCutouts();return;}
+    const user=effectiveSkinUser();
+    if(force||!currentSkinUser||user!==currentSkinUser){
+      const immediate=force||!currentSkinUser;
+      currentSkinUser=user;
+      clearTimeout(skinLoadTimer);
+      const doLoad=()=>{const token=++skinLoadToken;loadPlayerSkin(user,token);};
+      if(immediate)doLoad();else skinLoadTimer=setTimeout(doLoad,450);
+    }else{
+      posePlayerCam();
+    }
+    syncCameraCutouts();
+  }
+  function render(){
+    $$('[data-display]').forEach(node=>{node.textContent=settings[node.dataset.display]??''});
+    $$('[data-control]').forEach(input=>{if(document.activeElement!==input)input.value=settings[input.dataset.control]??''});
+    document.documentElement.style.setProperty('--accent',settings.accent);
+    $('#accentInput').value=settings.accent;
+    $('.stage').style.setProperty('--stage-background',
+      'linear-gradient(120deg,rgba(6,14,15,.88),rgba(8,10,11,.72)),url("../Leaderboard Qualifiers/Background.png")');
+    const logo=$('#brandLogo'),preview=$('#logoPreview');
+    logo.hidden=!!settings.logo;logo.src=settings.logo||'Logo/IDoffs Logo.png';
+    preview.hidden=!settings.logo;
+    if(settings.logo)preview.src=settings.logo;else preview.removeAttribute('src');
+    $('#sponsorName').textContent=settings.sponsorName||'';
+    const sponsorLogo=$('#sponsorLogo'),sponsorPreview=$('#sponsorPreview');
+    sponsorLogo.hidden=!settings.sponsorLogo;
+    if(settings.sponsorLogo)sponsorLogo.src=settings.sponsorLogo;else sponsorLogo.removeAttribute('src');
+    $('#sponsorName').hidden=!!settings.sponsorLogo;
+    sponsorPreview.hidden=!settings.sponsorLogo;
+    if(settings.sponsorLogo)sponsorPreview.src=settings.sponsorLogo;else sponsorPreview.removeAttribute('src');
+    $('#playerAvatarToggle').checked=settings.playerAvatar!==false;
+    $('#playerScenerySelect').value=settings.playerScenery||'taiga';
+    const sceneryPreview=$('#playerSceneryPreview');
+    if(settings.playerSceneryImage){
+      sceneryPreview.hidden=false;
+      if(sceneryPreview.getAttribute('src')!==settings.playerSceneryImage)sceneryPreview.src=settings.playerSceneryImage;
+    }else{
+      sceneryPreview.hidden=true;sceneryPreview.removeAttribute('src');
+    }
+    applyPlayerCam();
+    fitPreview();
+  }
+  function fitPreview(){
+    const preview=$('.preview'),stage=$('.stage');
+    if(currentMode==='control'){
+      stage.style.transform='';
+      preview.style.height='';
+      const scale=preview.clientWidth/1920;
+      stage.style.transform=`scale(${scale})`;
+      preview.style.height=Math.round(1080*scale)+'px';
+      syncCameraCutouts();
+      return;
+    }
+    preview.style.height='';
+    if(currentMode==='overlay'){
+      const w=innerWidth,h=innerHeight,scale=Math.min(w/1920,h/1080);
+      stage.style.transform=scale===1?'':`translate(${(w-1920*scale)/2}px,${(h-1080*scale)/2}px) scale(${scale})`;
+      syncCameraCutouts();
+      return;
+    }
+    // stacked (OBS 1920x1500): overlay 1920x1080 di atas, control panel di bawahnya
+    stage.style.transform='';
+    syncCameraCutouts();
+  }
+  function syncCameraCutouts(){
+    const stage=$('.stage'),stageRect=stage.getBoundingClientRect();
+    const holes=$$('.camera-card').filter(card=>!card.classList.contains('player-cam')||card.classList.contains('cam-transparent')).map(card=>{
+      const rect=card.getBoundingClientRect();
+      const x1=(rect.left-stageRect.left)/stageRect.width;
+      const y1=(rect.top-stageRect.top)/stageRect.height;
+      const x2=(rect.right-stageRect.left)/stageRect.width;
+      const y2=(rect.bottom-stageRect.top)/stageRect.height;
+      return `M${x1} ${y1}H${x2}V${y2}H${x1}Z`;
+    });
+    $('#interviewBackgroundClip path').setAttribute('d',`M0 0H1V1H0Z ${holes.join(' ')}`);
+  }
+  function load(){
+    try{
+      const saved=localStorage.getItem(storageKey);
+      if(saved){
+        const parsed=JSON.parse(saved);
+        if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('format pengaturan tidak valid');
+        settings=Object.assign({...defaults,accent:'#d92027',logo:'',sponsorLogo:''},parsed);
+        if(settings.accent==='#58d34b')settings.accent='#d92027';
+      }
+    }catch(error){setStatus('Gagal membaca pengaturan: '+(error.message||String(error)),true)}
+  }
+  $$('[data-control]').forEach(input=>input.addEventListener('input',()=>{
+    settings[input.dataset.control]=input.value;save();render();
+  }));
+  $('#accentInput').addEventListener('input',event=>{settings.accent=event.target.value;save();render()});
+  $('#logoInput').addEventListener('change',event=>{
+    const input=event.currentTarget,file=input.files&&input.files[0];
+    if(!file)return;
+    if(!file.type.startsWith('image/')){input.value='';setStatus('Pilih file gambar yang valid.',true);return}
+    if(file.size>512*1024){input.value='';setStatus('Ukuran logo maksimal 512 KB.',true);return}
+    const reader=new FileReader();
+    reader.onerror=()=>{input.value='';setStatus('Gagal membaca logo: '+(reader.error?.message||'kesalahan file'),true)};
+    reader.onabort=()=>{input.value='';setStatus('Pembacaan logo dibatalkan.',true)};
+    reader.onload=()=>{
+      if(typeof reader.result!=='string'){input.value='';setStatus('Gagal membaca logo.',true);return}
+      settings.logo=reader.result;save();render();
+    };
+    reader.readAsDataURL(file);
+  });
+  $('#logoClear').addEventListener('click',()=>{$('#logoInput').value='';settings.logo='';save();render()});
+  $('#sponsorInput').addEventListener('change',event=>{
+    const input=event.currentTarget,file=input.files&&input.files[0];
+    if(!file)return;
+    if(!file.type.startsWith('image/')){input.value='';setStatus('Pilih file gambar sponsor yang valid.',true);return}
+    if(file.size>512*1024){input.value='';setStatus('Ukuran logo sponsor maksimal 512 KB.',true);return}
+    const reader=new FileReader();
+    reader.onerror=()=>{input.value='';setStatus('Gagal membaca logo sponsor: '+(reader.error?.message||'kesalahan file'),true)};
+    reader.onabort=()=>{input.value='';setStatus('Pembacaan logo sponsor dibatalkan.',true)};
+    reader.onload=()=>{
+      if(typeof reader.result!=='string'){input.value='';setStatus('Gagal membaca logo sponsor.',true);return}
+      settings.sponsorLogo=reader.result;save();render();
+    };
+    reader.readAsDataURL(file);
+  });
+  $('#sponsorClear').addEventListener('click',()=>{$('#sponsorInput').value='';settings.sponsorLogo='';save();render()});
+  $('#playerAvatarToggle').addEventListener('change',event=>{settings.playerAvatar=event.target.checked;save();render()});
+  $('#playerScenerySelect').addEventListener('change',event=>{settings.playerScenery=event.target.value;save();render()});
+  $('#playerSceneryInput').addEventListener('change',event=>{
+    const input=event.currentTarget,file=input.files&&input.files[0];
+    if(!file)return;
+    if(!file.type.startsWith('image/')){input.value='';setStatus('Pilih file gambar scenery yang valid.',true);return}
+    if(file.size>1536*1024){input.value='';setStatus('Ukuran gambar scenery maksimal 1.5 MB.',true);return}
+    const reader=new FileReader();
+    reader.onerror=()=>{input.value='';setStatus('Gagal membaca scenery: '+(reader.error?.message||'kesalahan file'),true)};
+    reader.onabort=()=>{input.value='';setStatus('Pembacaan scenery dibatalkan.',true)};
+    reader.onload=()=>{
+      if(typeof reader.result!=='string'){input.value='';setStatus('Gagal membaca scenery.',true);return}
+      settings.playerSceneryImage=reader.result;settings.playerScenery='custom';save();render();setStatus('Scenery custom player cam diperbarui.');
+    };
+    reader.readAsDataURL(file);
+  });
+  $('#playerSceneryClear').addEventListener('click',()=>{
+    $('#playerSceneryInput').value='';settings.playerSceneryImage='';
+    if(settings.playerScenery==='custom')settings.playerScenery='taiga';
+    save();render();setStatus('Scenery custom dihapus.');
+  });
+  $('#resetControls').addEventListener('click',()=>{
+    if(!confirm('Pulihkan semua pengaturan interview ke default?'))return;
+    settings={...defaults,accent:'#d92027',logo:'',sponsorLogo:''};
+    $('#logoInput').value='';$('#sponsorInput').value='';$('#playerSceneryInput').value='';
+    save();render();
+  });
+  addEventListener('resize',applyMode);
+  load();
+  applyMode();
+  render();
+</script>
+</body>
+</html>

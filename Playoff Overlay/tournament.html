@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minecraft Tournament Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  SATU HALAMAN: overlay + control panel.
+
+  Halaman ini menyesuaikan diri sendiri:
+  - Ukuran tepat 1920 x 1080 (Browser Source OBS)  -> hanya overlay, bersih untuk siaran.
+  - Browser Source OBS 1920 x 1500                 -> overlay 1920x1080 di atas (hanya ini yang tampil di canvas 1920x1080)
+                                                      + control panel di bawahnya (y=1080..1500, dibuka lewat klik kanan -> Interact).
+  - Ukuran lain (browser biasa / dock OBS)          -> preview overlay live + control panel.
+  - Tambahkan ?overlay untuk overlay murni, atau ?control untuk halaman kontrol penuh.
+
+  OBS (mode Interact, canvas 1920x1080):
+  1. Browser Source -> centang "Local file", pilih tournament.html, ukuran 1920 x 1500.
+     Posisi X=0 Y=0, skala 1:1 (tidak di-scale). Matikan "Shutdown source when not visible".
+     Bagian bawah (panel) terpotong dari canvas; klik kanan source -> Interact untuk mengontrolnya.
+  2. Alternatif: Browser Source 1920 x 1080 (?overlay) + Custom Browser Dock untuk kontrol.
+  Semua yang terbuka saling sinkron otomatis (BroadcastChannel + localStorage).
+  caster_panel.html di folder ini membaca pemain, skor, info match, dan round dari state yang sama.
+  Kalau di OBS-mu tidak tersinkron, aktifkan "OBS WebSocket" di bagian bawah control panel.
+
+  Background: simpan gambar sebagai background.png di folder yang sama.
+-->
+<script>
+  // Mode tampilan:
+  // - overlay  : 1920x1080 persis / ?overlay -> overlay saja (bersih untuk siaran)
+  // - obspanel : Browser Source OBS 1920x1500 -> overlay 1920x1080 di atas, control panel di bawahnya (y=1080..1500)
+  // - control  : ukuran lain / ?control -> preview + control panel (browser biasa)
+  const tourneyQuery = new URLSearchParams(location.search);
+  function resolveTourneyMode(){
+    if (tourneyQuery.has('control')) return 'control';
+    if (tourneyQuery.has('overlay')) return 'overlay';
+    if (window.obsstudio) return innerHeight > 1080 ? 'obspanel' : 'overlay';
+    if (innerWidth === 1920 && innerHeight === 1080) return 'overlay';
+    return 'control';
+  }
+  const renderMode = resolveTourneyMode();
+  const isOverlayOnly = () => renderMode === 'overlay';
+  document.documentElement.classList.toggle('control', renderMode === 'control');
+  document.documentElement.classList.toggle('obspanel', renderMode === 'obspanel');
+</script>
+<style>
+  @font-face{
+    font-family:'MinecraftTen';
+    src:url('fonts/MinecraftTen.ttf') format('truetype');
+    font-display:swap;
+  }
+  @font-face{
+    font-family:'Minecraft';
+    src:url('fonts/Minecraft.ttf') format('truetype');
+    font-display:swap;
+  }
+  :root{
+    --font:'Plus Jakarta Sans',system-ui,sans-serif;
+    --mc-ten:'MinecraftTen','Silkscreen',monospace;
+    --pixel:'Minecraft','Silkscreen',monospace;
+    --panel:rgba(12,4,6,.76);
+    --panel-2:rgba(0,0,0,.55);
+    --panel-row:rgba(255,255,255,.04);
+    --line:rgba(217,32,39,.45);
+    --hairline:rgba(255,255,255,.10);
+    --grass:#d92027;      /* Nether Crimson accent */
+    --crimson-dark:#8f1116;
+    --gold:#ffb347;
+    --text:#ffffff;
+    --muted:#d7b8b6;
+    --p1:#f28c28;
+    --p2:#e0312f;
+    --border:2px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
+  body{font-family:var(--font);font-weight:600;color:var(--text)}
+  /* Background image: simpan gambar sebagai background.png di folder yang sama.
+     Hanya tampil di bar atas & panel info; area gameplay/komentator tetap transparan. */
+  .topbar, .bottom-right{
+    background-image:linear-gradient(var(--panel),var(--panel)), url('background.png'), linear-gradient(135deg,#2b060a,#0d0204);
+    background-size:auto, 1920px 1080px, cover;
+  }
+  .topbar{background-position:0 0, 0 0, 0 0}
+  .bottom-right{background-position:0 0, -960px -620px, 0 0}
+  [contenteditable]{outline:none}
+
+  .stage{
+    position:relative;width:1920px;height:1080px;
+    display:grid;
+    grid-template-rows:80px 540px 460px;
+    grid-template-columns:960px 960px;
+  }
+
+  /* ---------- Top bar (2-tier clean broadcast) ---------- */
+  .topbar{
+    grid-column:1 / 3;
+    display:flex;flex-direction:column;
+    border-bottom:2px solid var(--grass);
+    position:relative;
+  }
+  .top-strip{
+    height:22px;flex:none;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;
+    background:linear-gradient(90deg,var(--crimson-dark),var(--grass) 50%,var(--crimson-dark));
+    font-family:var(--pixel);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.7);
+  }
+  .top-main{
+    flex:1;display:grid;grid-template-columns:1fr 290px 1fr;align-items:center;
+    background:rgba(0,0,0,.45);
+  }
+  .player-bar{
+    display:flex;align-items:center;gap:14px;height:100%;padding:0 20px;min-width:0;
+  }
+  .player-bar.p2{flex-direction:row-reverse}
+  .player-bar .headimg{
+    width:40px;height:40px;flex:none;image-rendering:pixelated;
+    box-shadow:0 2px 8px rgba(0,0,0,.6);
+  }
+  .player-meta{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .player-bar.p2 .player-meta{flex-direction:row-reverse}
+  .player-meta .pname{
+    font-family:var(--mc-ten);font-weight:400;font-size:28px;letter-spacing:.03em;
+    text-transform:uppercase;text-shadow:2px 2px 0 rgba(0,0,0,.85);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .player-meta .psub{
+    font-family:var(--pixel);font-size:11px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.06em;white-space:nowrap;
+  }
+  .score-pips{display:flex;align-items:center;gap:7px;margin-left:auto}
+  .player-bar.p2 .score-pips{margin-left:0;margin-right:auto;flex-direction:row-reverse}
+  .pip{
+    width:13px;height:13px;border:2px solid rgba(255,255,255,.55);background:transparent;
+    transition:background .15s,border-color .15s;
+  }
+  .player-bar.p1 .pip.win,.player-bar.p2 .pip.win{background:#fff;border-color:#fff;box-shadow:0 0 8px rgba(255,255,255,.65)}
+
+  .timer{
+    height:100%;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.38);
+    border-left:1px solid var(--hairline);border-right:1px solid var(--hairline);
+    font-family:var(--mc-ten);font-weight:400;font-size:40px;color:var(--gold);
+    font-variant-numeric:tabular-nums;text-shadow:2px 2px 0 #000;letter-spacing:2px;
+  }
+  .timer.running{color:#fff}
+
+  /* ---------- Transparent capture windows ---------- */
+  .window{position:relative;background:transparent}
+  .window.p2{border-left:2px solid rgba(0,0,0,.75)}
+  .placeholder-label{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:rgba(255,255,255,.25);font-size:32px;pointer-events:none;
+  }
+  body.obs .placeholder-label{display:none}
+
+  /* ---------- Bottom ---------- */
+  .bottom-left{
+    display:grid;grid-template-columns:1fr 1fr;
+    border-top:2px solid var(--grass);
+  }
+  .cam + .cam{border-left:2px solid rgba(0,0,0,.75)}
+  .cam .tag{
+    position:absolute;left:0;right:0;bottom:0;
+    padding:28px 16px 10px;
+    background:linear-gradient(transparent, rgba(0,0,0,.82));
+    font-family:var(--mc-ten);font-weight:400;font-size:22px;letter-spacing:.04em;
+    text-transform:uppercase;text-shadow:2px 2px 0 #000;
+  }
+
+  .bottom-right{
+    display:grid;grid-template-columns:580px 380px;
+    border-top:2px solid var(--grass);border-left:2px solid var(--grass);
+  }
+  .col{display:flex;flex-direction:column;min-height:0}
+  .col + .col{border-left:1px solid var(--hairline)}
+
+  /* Matchup header above symmetric splits */
+  .match-hdr{
+    height:52px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    padding:0 16px;background:rgba(0,0,0,.55);border-bottom:1px solid var(--hairline);
+  }
+  .mh-side{display:flex;align-items:center;gap:10px;min-width:0}
+  .mh-side.p2{flex-direction:row-reverse;text-align:right}
+  .mh-side img{width:34px;height:34px;flex:none;image-rendering:pixelated}
+  .mh-name{
+    font-family:var(--mc-ten);font-size:22px;font-weight:400;text-transform:uppercase;
+    color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .mh-vs{font-family:var(--pixel);font-size:12px;color:var(--muted);padding:0 10px}
+
+  /* Symmetrical split comparison (P1 | SPLIT | P2) */
+  .splits{flex:1;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .splits table{width:100%;height:100%;border-collapse:collapse;font-family:var(--pixel)}
+  .splits tr:nth-child(odd){background:var(--panel-row)}
+  .splits tr:nth-child(even){background:rgba(0,0,0,.28)}
+  .splits td{padding:8px 12px;font-size:23px;font-variant-numeric:tabular-nums}
+  .splits td.t{width:140px;text-align:center}
+  .splits td.slabel{
+    text-align:center;font-size:14px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);
+  }
+  .splits td.ahead{color:#5ee07a}
+  .splits td.behind{color:#ff6b6b;opacity:.8}
+
+  /* Compact item counts */
+  .items{
+    flex:none;padding:12px 14px;display:flex;flex-direction:column;gap:8px;
+    background:rgba(0,0,0,.35);border-top:1px solid var(--hairline);
+  }
+  .item-row{display:flex;align-items:center;gap:12px}
+  .item-row .head{
+    width:34px;height:34px;flex:none;image-rendering:pixelated;object-fit:cover;
+  }
+  .counts{
+    flex:1;display:flex;gap:8px;padding:6px 12px;
+    background:rgba(0,0,0,.45);justify-content:space-between;
+  }
+  .count{display:flex;align-items:center;gap:7px;font-family:var(--pixel);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  /* Ikon item: tekstur Minecraft dari jar game (ditanam sebagai data URI) */
+  .icon{width:26px;height:26px;flex:none;display:inline-block;background:center/contain no-repeat;image-rendering:pixelated}
+  .icon.obsidian{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAD1BMVEU7J1QnHj0QDBwGAwsAAAFbDTSxAAAAaUlEQVR42gVAARGAMAj8mUA3AzhYAOUJoED/TB68Ut/xNLiFb9wVhfPpaybePs3KHJ+sqmRCVpCNBbG9+ekJvySq3hPVZI7qgl56aBihTmPph+Cyu4ng3kJ2vRSHMoQ+8FGHLU9o5FwkfyEoFb7iY82bAAAAAElFTkSuQmCC)}
+  .icon.pearl{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAIVBMVEUAAACM9OIszbE0mYglhHQbe2sQXlELTUIMNzAGOTEDJiC5a2thAAAAAXRSTlMAQObYZgAAAFtJREFUeNpjwAo4OqB0swmE1WyS5rIAJGAiVJ7mBWIYas4szwLJOM1aNb0MKLc4HchwAzKWgBhmQAaXe+XMIisGIMOtvFwRpJhhabozUAYktCxtFZACsVYh2wwA2BYa2KT1S0MAAAAASUVORK5CYII=)}
+  .icon.rod{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAbklEQVR42mOgO9icLfl/dhj7f7I0r8iV/v//s+7/nZNl/k81ZvhPss3/f9SBNa+zAWom0Waw5hvr1P7vjyLdZpizgZpJt5kizTA/U+bsdTbkaD7IQHZoD5DNG6MFyAxthO2IREIOAKZriLMHAgAAbgx59s0hcWsAAAAASUVORK5CYII=)}
+  .icon.eye{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAsklEQVQ4y2NgGNTAMDnlv5yHKRiTrBGE/Zrb4Jhog2AaU2fXYmCYi3BqBknCNJ/+c/f/1idR/zsOR/0vXONJnCEgCWTN0y9mgxWHT3RGMURAx/A/Vs0g00EKkDVLawtgGAJSh2EIzACQIhAGOZ0sA0AKQApBGpANgIUFCGM1AD0QkV0B8g6ID5PDqhnZFciGwJwOEsNrOwyAJNETEcxAgpqRDYEZBMMwMZKSNEwTyRpJAQAl0P1Xps3F9QAAAABJRU5ErkJggg==)}
+  .icon.bed{background-image:url(data:image/png;base64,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);image-rendering:auto}
+  .icon.anchor{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAM1BMVEVIOGAhGzEGAwsQDBwrAXgAAAFgBqsnHj2DCOQ7J1T/////8Nr72nTMhlRXP38cFCEsKUPfbgF5AAAAkElEQVR42h2KgQ0DMQgDjQ3Jf9sA+09blBM2nAQS6ZkJLORNmyO7hk6HNcwA1AW4NtNWv1PWV6ba7Pf5HrO+3jSr850XMzbAoQrnoIoD0ABrqotXIqxRyBxpSXB5d3Xfkjsm5qpBIY+NEF1O8X23tBxzKJ7l+32oJWJv8WHItZ4nNjFZ4uZ0rAhCnE1tOUkn/6fRBlP96fyHAAAAAElFTkSuQmCC)}
+  .icon.bed{width:34px}
+
+  /* Right info column: Seed, IDOFFS 3D Brand, Supported By */
+  .brand{flex:1;display:flex;flex-direction:column;gap:12px;padding:14px 16px;min-height:0}
+  .box{
+    background:rgba(0,0,0,.52);border:1px solid var(--hairline);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    padding:10px 14px;min-height:0;
+  }
+  .box .lbl{
+    font-family:var(--pixel);font-weight:700;font-size:11px;letter-spacing:.10em;
+    color:var(--muted);margin-bottom:6px;text-transform:uppercase;
+  }
+  .seed-box{
+    flex:1;position:relative;overflow:hidden;
+    background-size:cover;background-position:center;
+  }
+  .seed-box .lbl, .seed-box .seed-big{position:relative;z-index:1}
+  .seed-big{
+    font-family:var(--mc-ten);font-weight:400;font-size:26px;color:#fff;line-height:1.25;
+    text-transform:uppercase;text-shadow:2px 2px 0 #000;letter-spacing:.03em;
+  }
+  .logo-box{flex:1.15}
+  .logo-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .logo{
+    font-family:var(--mc-ten);font-weight:400;font-size:44px;line-height:1;letter-spacing:.05em;
+    color:#fff;
+    text-shadow:
+      2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000,
+      0 4px 0 #4a4a4a, 0 6px 0 #000;
+  }
+  .logo .id-red{color:#e0312f}
+  .logo-sub{
+    font-family:var(--pixel);font-size:11px;letter-spacing:.08em;color:#fff;
+    text-shadow:1px 1px 0 #000;
+  }
+  .sponsor-box{flex:1}
+  .sponsor{font-family:var(--mc-ten);font-size:26px;font-weight:400;color:#fff;text-shadow:2px 2px 0 #000;letter-spacing:.03em}
+  .box img{max-width:90%;max-height:85%;object-fit:contain}
+
+  /* ---------- Layout variants ---------- */
+  .layout-1 .only-2, .layout-2 .only-1{display:none !important}
+  .layout-2 .bottom-right{grid-template-columns:520px 440px}
+  .layout-2 .splits{padding:8px 14px}
+  .layout-2 .splits td{padding:7px 10px;font-size:21px}
+  .layout-2 .splits td.slabel{font-size:13px}
+  .layout-2 .items{padding:10px 12px}
+  .layout-2 .count{font-size:19px}
+  .layout-2 .icon{width:22px;height:22px}
+  .layout-2 .icon.bed{width:28px}
+  .layout-2 .brand{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}
+  .layout-2 .brand .seed-box{grid-column:1 / 3}
+
+
+  /* ================= CONTROL PANEL (tampil jika ukuran bukan 1920x1080) ================= */
+  #cp{display:none}
+  html.control, html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control #cp{display:block}
+  html.control .preview-wrap{
+    position:relative;margin:16px 16px 0;max-width:1280px;overflow:hidden;
+    border:1px solid #4a1a1f;border-radius:10px;
+    background:repeating-conic-gradient(#1c0a0c 0 25%, #0e0405 0 50%) 0 0/24px 24px; /* kotak-kotak = area transparan */
+  }
+  html.control .preview-wrap .stage{position:absolute;left:0;top:0;transform-origin:0 0}
+  html.control .preview-label{display:block}
+  .preview-label{display:none;margin:12px 16px 0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#d7a7a3}
+  #cp{
+    --bg:#140607; --card:#21090c; --card-2:#2d0d11; --cline:#4a1a1f;
+    --accent:#e0312f; --accent-2:#ffb347; --ok:#4cc46a;
+    font-size:14px;padding:16px;min-width:320px;color:var(--text)
+  }
+  #cp h1{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #cp .status{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--card-2);color:var(--muted)}
+  #cp .status.ok{color:var(--ok)} #cp .status.err{color:#ff7070}
+  #cp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px}
+  #cp .card{background:var(--card);border:1px solid var(--cline);border-radius:10px;padding:14px}
+  #cp .card h2{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  #cp label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+  #cp input[type=text], #cp input[type=password]{width:100%;background:var(--card-2);border:1px solid var(--cline);border-radius:6px;color:var(--text);
+    padding:8px 10px;font:inherit;font-weight:600}
+  #cp input[type=file]{width:100%;color:var(--muted);font:12px Arial,sans-serif}
+  #cp .logo-upload-preview{display:block;width:120px;height:64px;margin-top:8px;object-fit:contain;background:rgba(0,0,0,.2);border-radius:4px}
+  #cp .logo-upload-preview[hidden]{display:none}
+  #cp input:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{font:inherit;font-weight:700;border:1px solid var(--cline);background:var(--card-2);color:var(--text);
+    border-radius:6px;padding:8px 12px;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp button.primary, #cp button.on{background:var(--accent);border-color:var(--accent)}
+  #cp .seg{display:flex;gap:6px} #cp .seg button{flex:1}
+  #cp .cp-timer{font-size:40px;font-weight:800;text-align:center;color:var(--accent-2);font-variant-numeric:tabular-nums;margin:4px 0 10px}
+  #cp .timer-btns{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+  #cp .adjust{display:flex;gap:6px;margin-top:8px} #cp .adjust input{flex:1;min-width:0}
+  #cp table{width:100%;border-collapse:collapse}
+  #cp .cp-items th{font-size:12px;color:var(--muted);font-weight:600;text-align:center;padding-bottom:6px}
+  #cp .cp-items td{padding:4px 2px;text-align:center}
+  #cp .cp-items td:first-child, #cp .cp-items th:first-child{text-align:left;font-weight:800}
+  #cp .cp-items td:first-child .icon{width:18px;height:18px;vertical-align:middle;margin-right:6px}
+  #cp .cp-items td:first-child .icon.bed{width:24px}
+  #cp .stepper{display:inline-flex;align-items:center;gap:4px}
+  #cp .stepper button{width:28px;height:28px;padding:0;line-height:1}
+  #cp .stepper span{min-width:28px;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+  #cp .p1c{color:var(--p1)} #cp .p2c{color:var(--p2)}
+  #cp .cp-splits th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding-bottom:4px}
+  #cp .cp-splits td{padding:3px}
+  #cp .cp-splits input{padding:6px 8px}
+  #cp .cp-splits .now{padding:6px 8px;font-size:12px}
+  #cp .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  #cp .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #cp .check{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--text)}
+
+  /* ================= OBS INTERACT MODE (Browser Source 1920x1500, canvas 1920x1080) =================
+     y=0..1080 hanya overlay (transparan); panel kontrol di y=1080..1500 dengan scroll internal,
+     jadi halaman utama tidak ikut scroll dan tampilan siaran di canvas tidak bergeser. */
+  html.obspanel, html.obspanel body{width:1920px;height:100%;overflow:hidden;background:transparent}
+  html.obspanel .preview-wrap{position:static;width:1920px;height:1080px;margin:0;border:0;border-radius:0;overflow:hidden;background:transparent}
+  html.obspanel .preview-wrap .stage{transform:none}
+  html.obspanel #cp{display:block;position:absolute;left:0;top:1080px;width:1920px;height:calc(100% - 1080px);min-width:0;overflow-y:auto;overflow-x:hidden;background:#140607;border-top:2px solid var(--accent);padding:14px 16px 24px}
+  html.obspanel #cp .grid{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+  #cp .cp-hint{display:none;margin-top:6px;font-size:12px;color:var(--muted)}
+  html.obspanel #cp .cp-hint{display:block}
+</style>
+</head>
+<body>
+<div class="preview-label">PREVIEW OVERLAY (LIVE) — di OBS (1920×1080) hanya bagian ini yang tampil</div>
+<div class="preview-wrap" id="previewWrap">
+<div class="stage layout-1" id="stage">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="top-strip">
+      <span data-bind="eventTitle">IDOFFS · INDONESIAN MCSR TOURNAMENT</span>
+      <span data-bind="matchInfo">GRAND FINALS · BO3</span>
+    </div>
+    <div class="top-main">
+      <div class="player-bar p1">
+        <img class="headimg" data-player="p1" alt="">
+        <div class="player-meta">
+          <span class="pname" data-bind="p1">Player 1</span>
+          <span class="psub" data-bind="p1Sub"></span>
+        </div>
+        <div class="score-pips" id="pipsP1"></div>
+      </div>
+      <div class="timer" id="timer">00:00.0</div>
+      <div class="player-bar p2">
+        <img class="headimg" data-player="p2" alt="">
+        <div class="player-meta">
+          <span class="pname" data-bind="p2">Player 2</span>
+          <span class="psub" data-bind="p2Sub"></span>
+        </div>
+        <div class="score-pips" id="pipsP2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAMEPLAY (transparent) -->
+  <div class="window p1"></div>
+  <div class="window p2"></div>
+
+  <!-- COMMENTATORS (transparent) -->
+  <div class="bottom-left">
+    <div class="window cam"><div class="tag" data-bind="c1">Commentator 1</div></div>
+    <div class="window cam"><div class="tag" data-bind="c2">Commentator 2</div></div>
+  </div>
+
+  <!-- INFO PANEL -->
+  <div class="bottom-right">
+    <div class="col">
+      <div class="match-hdr">
+        <div class="mh-side p1">
+          <img class="headimg" data-player="p1" alt="">
+          <span class="mh-name" data-bind="p1">Player 1</span>
+        </div>
+        <div class="mh-vs">VS</div>
+        <div class="mh-side p2">
+          <img class="headimg" data-player="p2" alt="">
+          <span class="mh-name" data-bind="p2">Player 2</span>
+        </div>
+      </div>
+      <div class="splits">
+        <table><tbody id="splits"></tbody></table>
+      </div>
+      <div class="items only-1">
+        <div class="item-row p1"><img class="head headimg" data-player="p1" alt="">
+          <div class="counts" data-counts="p1"></div></div>
+        <div class="item-row p2"><img class="head headimg" data-player="p2" alt="">
+          <div class="counts" data-counts="p2"></div></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="items only-2">
+        <div class="item-row p1"><img class="head headimg" data-player="p1" alt="">
+          <div class="counts" data-counts="p1"></div></div>
+        <div class="item-row p2"><img class="head headimg" data-player="p2" alt="">
+          <div class="counts" data-counts="p2"></div></div>
+      </div>
+      <div class="brand">
+        <div class="box seed-box" id="seedBox"><div class="lbl">SEED TYPE</div><div class="seed-big" data-bind="seed">Random Seed</div></div>
+        <div class="box logo-box" id="logoBox"></div>
+        <div class="box sponsor-box"><div class="lbl" data-bind="sponsorLabel">SUPPORTED BY</div><div id="sponsorBox"><div class="sponsor">Sponsor</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONTROL PANEL ================= -->
+</div><!-- /preview-wrap -->
+<div id="cp">
+  <h1>Control Panel <span class="status" id="cpStatus">lokal</span></h1>
+  <p class="cp-hint">Mode OBS Interact aktif — area atas 1920×1080 hanya overlay, panel ini ada di bagian bawah source (scroll di dalam panel ini). Di OBS: klik kanan Browser Source → <b>Interact</b>.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Timer</h2>
+      <div class="seg mode" data-auto="timer"><button data-mode="manual">Manual</button><button data-mode="auto">Otomatis (JSON)</button></div>
+      <p class="note live-info" data-live-info="timer"></p>
+      <div class="cp-timer" id="cpTimer">00:00.0</div>
+      <div class="timer-btns">
+        <button class="primary" id="btnStart">Start</button>
+        <button id="btnReset">Reset</button>
+      </div>
+      <div class="adjust">
+        <input type="text" id="setTime" placeholder="Set waktu, mis. 12:34">
+        <button id="btnSet">Set</button>
+      </div>
+      <p class="note">Shortcut (saat tidak mengetik): <b>Spasi</b> start/pause, <b>R</b> reset.</p>
+    </div>
+
+    <div class="card">
+      <h2>Layout</h2>
+      <div class="seg" id="layoutSeg">
+        <button data-layout="1">Layout 1</button>
+        <button data-layout="2">Layout 2</button>
+      </div>
+      <label>Seed type</label>
+      <div class="seg mode" data-auto="seed">
+        <button data-mode="manual">Manual</button>
+        <button data-mode="auto">Otomatis (JSON)</button>
+      </div>
+      <input type="text" data-field="seed" style="margin-top:8px">
+      <p class="note live-info" data-live-info="seed"></p>
+      <div class="actions">
+        <button data-seed="Shipwreck">Shipwreck</button>
+        <button data-seed="Desert Temple">Desert Temple</button>
+        <button data-seed="Ruined Portal">Ruined Portal</button>
+        <button data-seed="Village">Village</button>
+        <button data-seed="Buried Treasure">Buried Treasure</button>
+      </div>
+      <label>Gambar background seed (opsional — otomatis cocok dengan nama seed di atas)</label>
+      <input type="text" data-field="seedImg" placeholder="mis. seeds/shipwreck.jpg (kosongkan = otomatis)">
+    </div>
+
+    <div class="card">
+      <h2>Pemain &amp; Komentator</h2>
+      <div class="seg mode" data-auto="players">
+        <button data-mode="manual">Pemain: Manual</button>
+        <button data-mode="auto">Pemain: Otomatis (JSON)</button>
+      </div>
+      <p class="note live-info" data-live-info="players"></p>
+      <div class="row">
+        <div><label class="p1c">Player 1 (username MC)</label><input type="text" data-field="p1"></div>
+        <div><label class="p2c">Player 2 (username MC)</label><input type="text" data-field="p2"></div>
+      </div>
+      <div class="row">
+        <div><label class="p1c">Sub-info P1 (opsional)</label><input type="text" data-field="p1Sub" placeholder="mis. SEED 1 / HE/HIM"></div>
+        <div><label class="p2c">Sub-info P2 (opsional)</label><input type="text" data-field="p2Sub" placeholder="mis. SEED 2 / HE/HIM"></div>
+      </div>
+      <div class="row">
+        <div><label>Skor P1</label>
+          <div class="stepper" style="margin-top:4px"><button data-score="p1" data-d="-1">−</button><span id="cpScore1">0</span><button data-score="p1" data-d="1">+</button></div>
+        </div>
+        <div><label>Skor P2</label>
+          <div class="stepper" style="margin-top:4px"><button data-score="p2" data-d="-1">−</button><span id="cpScore2">0</span><button data-score="p2" data-d="1">+</button></div>
+        </div>
+      </div>
+      <label>Format Match (Best of)</label>
+      <div class="seg" id="boSeg">
+        <button data-bo="1">BO1</button>
+        <button data-bo="3">BO3</button>
+        <button data-bo="5">BO5</button>
+        <button data-bo="7">BO7</button>
+      </div>
+      <div class="row">
+        <div><label>Komentator 1</label><input type="text" data-field="c1"></div>
+        <div><label>Komentator 2</label><input type="text" data-field="c2"></div>
+      </div>
+      <div class="actions"><button id="btnSwap">⇄ Tukar posisi pemain</button></div>
+      <div class="actions"><button class="primary" id="btnNewMatch">Reset match</button></div>
+      <p class="note">Reset match mengosongkan timer, item, dan waktu split; skor dan nama pemain tetap.</p>
+    </div>
+
+    <div class="card">
+      <h2>Item Count</h2>
+      <div class="seg mode" data-auto="items" style="margin-bottom:8px"><button data-mode="manual">Manual</button><button data-mode="auto">Otomatis (JSON)</button></div>
+      <table class="cp-items">
+        <thead><tr><th>Item</th><th class="p1c" data-label="p1">P1</th><th class="p2c" data-label="p2">P2</th></tr></thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+      <div class="actions"><button id="btnItemsReset">Reset item</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Split Comparison</h2>
+      <div class="seg mode" data-auto="splits" style="margin-bottom:8px"><button data-mode="manual">Manual</button><button data-mode="auto">Otomatis (JSON)</button></div>
+      <table class="cp-splits">
+        <thead><tr><th>Split</th><th class="p1c" data-label="p1">P1</th><th class="p2c" data-label="p2">P2</th><th></th></tr></thead>
+        <tbody id="splitsBody"></tbody>
+      </table>
+      <div class="actions">
+        <button id="btnAddSplit">+ Tambah split</button>
+        <button id="btnClearSplits">Kosongkan waktu</button>
+      </div>
+      <p class="note">Format <b>mm:ss</b>. Tombol <b>⏱</b> mengisi waktu timer saat ini. Yang lebih cepat otomatis hijau di overlay.<br>Mode otomatis mengisi split bernama <b>Nether, Bastion, Fortress, Blind, Stronghold, End, Finish</b> dari advancement di JSON; split lain tetap diisi manual.</p>
+    </div>
+
+    <div class="card">
+      <h2>Logo, Turnamen &amp; Sponsor</h2>
+      <div class="row">
+        <div><label>Judul Turnamen (strip kiri)</label><input type="text" data-field="eventTitle"></div>
+        <div><label>Info Match (strip kanan)</label><input type="text" data-field="matchInfo"></div>
+      </div>
+      <div class="row">
+        <div><label>Teks logo</label><input type="text" data-field="logoText"></div>
+        <div><label>Subjudul logo</label><input type="text" data-field="logoSub"></div>
+      </div>
+      <label for="logoImageInput">Gambar logo</label>
+      <input type="file" id="logoImageInput" accept="image/*">
+      <img class="logo-upload-preview" id="logoImagePreview" alt="Preview logo" hidden>
+      <div class="actions"><button type="button" id="logoImageClear">Gunakan logo teks</button></div>
+      <p class="note">Pilih gambar hingga 512 KB. Gunakan “Gunakan logo teks” untuk kembali ke logo berbasis teks.</p>
+      <div class="row">
+        <div><label>Label sponsor</label><input type="text" data-field="sponsorLabel"></div>
+        <div><label>Teks sponsor</label><input type="text" data-field="sponsor"></div>
+      </div>
+      <label for="sponsorImageInput">Gambar sponsor</label>
+      <input type="file" id="sponsorImageInput" accept="image/*">
+      <img class="logo-upload-preview" id="sponsorImagePreview" alt="Preview sponsor" hidden>
+      <div class="actions"><button type="button" id="sponsorImageClear">Gunakan teks sponsor</button></div>
+      <p class="note">Pilih gambar hingga 512 KB. Gunakan “Gunakan teks sponsor” untuk kembali ke teks sponsor.</p>
+    </div>
+
+    <div class="card">
+      <h2>Match</h2>
+      <label>Round / game aktif</label>
+      <input type="text" id="roundDisplay" aria-label="Round / game aktif" readonly>
+      <p class="note">Otomatis mengikuti jumlah skor P1 + P2 dan dibatasi sesuai format Best of.</p>
+    </div>
+
+    <div class="card">
+      <h2>Data Live MCSR Ranked (RSA)</h2>
+      <p class="note">Sumber data otomatis: <b>spectate_match.json</b> yang ditulis akun RSA, biasanya di
+        <b>C:/Users/NAMA/mcsrranked/spectate_match.json</b>.</p>
+      <label>Cara 1 — Browser (Chrome/Edge): pilih file sekali, dibaca ulang tiap 0,5 detik</label>
+      <div class="actions" style="margin-top:0"><button id="btnPickJson">Pilih spectate_match.json</button></div>
+      <label>Cara 2 — OBS Browser Source: path lengkap file JSON</label>
+      <input type="text" data-field="jsonPath" placeholder="C:/Users/NAMA/mcsrranked/spectate_match.json">
+      <p class="note" id="jsonStatus">Belum ada data.</p>
+    </div>
+
+    <div class="card">
+      <h2>OBS WebSocket (opsional)</h2>
+      <p class="note">Pakai ini hanya kalau overlay di OBS tidak ikut berubah, atau kalau panel dibuka di browser lain (Chrome).
+        Aktifkan di OBS: <b>Tools → WebSocket Server Settings</b>.</p>
+      <div class="row">
+        <div><label>Port</label><input type="text" id="wsPort" value="4455"></div>
+        <div><label>Password</label><input type="password" id="wsPass" placeholder="kosong jika tanpa auth"></div>
+      </div>
+      <div class="actions"><button id="btnWs">Hubungkan</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =================== SHARED STATE =================== */
+const KEY = 'mcTourneyState';
+const DEFAULT = {
+  layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
+  c1: 'Commentator 1', c2: 'Commentator 2',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+  score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
+  seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor',
+  logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: '',
+  items: { p1: [0,0,0,0,0], p2: [0,0,0,0,0] },
+  splits: ['Nether','Bastion','Fortress','Blind','Stronghold','End'].map(name => ({ name, a: '', b: '' })),
+  timer: { running: false, start: 0, elapsed: 0 },
+  auto: { players: false, seed: false, items: false, splits: false, timer: false },   // true = ambil dari spectate_match.json
+  autoSwap: false,                          // tukar urutan pemain otomatis
+  jsonPath: '',
+  rev: 0
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+function readStored(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign(clone(DEFAULT), s); } catch {}
+  return clone(DEFAULT);
+}
+let state = readStored();
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(KEY) : null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const p2d = n => String(n).padStart(2, '0');
+const fmt = ms => { ms = Math.max(0, ms); const t = Math.floor(ms/100), d = t%10, s = Math.floor(t/10)%60, m = Math.floor(t/600)%60, h = Math.floor(t/36000);
+  return (h ? h + ':' + p2d(m) : p2d(m)) + ':' + p2d(s) + '.' + d; };
+const currentMs = () => { const t = state.timer; return t.running ? t.elapsed + (Date.now() - t.start) : t.elapsed; };
+let renderPanel = () => {}, renderPanelLive = () => {};
+
+/* =================== DATA LIVE (spectate_match.json) =================== */
+const LIVE_KEY = KEY + ':live';
+let live = (() => { try { return JSON.parse(localStorage.getItem(LIVE_KEY)) || {}; } catch { return {}; } })();
+const MATCH_TYPE = { CASUAL: 'Casual', RANKED: 'Ranked', PRIVATE: 'Private Room', EVENT: 'Event', RUSH: 'Rush' };
+const GAME_MODE = { most_percent: 'Most %', scout_route: 'Scout Route' };
+// JSON tidak punya field "seed type", jadi diturunkan dari matchType / category / gameMode.
+function deriveSeed(j){
+  if (j.matchType === 'RANKED') return 'Filtered Seed';
+  const cat = !j.category ? '' : j.category === 'ANY' ? 'Any%' : String(j.category).replace(/_/g, ' ');
+  const parts = [MATCH_TYPE[j.matchType] || j.matchType, cat, GAME_MODE[j.gameMode]].filter(Boolean);
+  return parts.join(' · ');
+}
+// Nama split -> advancement di timelines (termasuk Blind Travel sebelum Stronghold).
+const SPLIT_TYPES = {
+  'nether': 'story.enter_the_nether',
+  'bastion': 'nether.find_bastion',
+  'fortress': 'nether.find_fortress',
+  'blind': 'projectelo.timeline.blind_travel',
+  'stronghold': 'story.follow_ender_eye',
+  'end': 'story.enter_the_end',
+  'finish': 'projectelo.timeline.complete', 'complete': 'projectelo.timeline.complete', 'selesai': 'projectelo.timeline.complete'
+};
+// Item yang ditampilkan (urutan = urutan di overlay). get() membaca inventories[uuid] dari JSON.
+const sumKeys = (v, re) => Object.entries(v || {}).filter(([k]) => re.test(k)).reduce((a, [, n]) => a + (+n || 0), 0);
+const ITEMS = [
+  { id: 'obsidian', name: 'Obsidian',         get: v => +(v.obsidian || 0) },
+  { id: 'pearl',    name: 'Ender Pearl',      get: v => +(v.ender_pearl || 0) },
+  // blaze: rod + powder dihitung setara rod (2 powder = 1 rod)
+  { id: 'eye',      name: 'Blaze Rod/Powder', get: v => 2 * (+(v.blaze_rod) || 0) + (+(v.blaze_powder) || 0) + (+(v.ender_eye) || 0) },
+  // bed: jumlah SEMUA warna (white_bed + yellow_bed + blue_bed + ...). Alias "beds" di JSON
+  // hanya mewakili white_bed, jadi dipakai cuma kalau tidak ada key *_bed sama sekali.
+  { id: 'bed',      name: 'Bed',              get: v => Object.keys(v).some(k => /_bed$/.test(k)) ? sumKeys(v, /_bed$/) : +(v.beds || 0) },
+  { id: 'anchor',   name: 'Respawn Anchor',   get: v => +(v.respawn_anchor || 0) }
+];
+const fixItems = a => { a = Array.isArray(a) && a.length === ITEMS.length ? a : []; return ITEMS.map((_, i) => +a[i] || 0); };
+if (!Array.isArray(state.items?.p1) || state.items.p1.length !== ITEMS.length) state.items = { p1: fixItems(), p2: fixItems() };
+const normUuid = u => String(u || '').replace(/-/g, '').toLowerCase();
+
+function liveFromJson(j){
+  const players = (j.players || []).filter(p => p && p.nickname).map(p => ({ uuid: normUuid(p.uuid), nickname: p.nickname }));
+  // item count terbaru per pemain
+  const inv = {};
+  for (const [u, v] of Object.entries(j.inventories || {})) inv[normUuid(u)] = ITEMS.map(it => it.get(v || {}));
+  // split: kejadian pertama tiap advancement sejak reset terakhir pemain itu
+  const adv = {};
+  [...(j.timelines || [])].filter(t => t && t.type).sort((a, b) => (a.time || 0) - (b.time || 0)).forEach(t => {
+    const u = normUuid(t.uuid);
+    // Saat player mati/reset, JANGAN hapus progres: pertahankan progres terakhir sebelum mati.
+    // Milestone yang sudah tercapai tidak ditimpa; milestone baru setelah reset tetap menambah progres.
+    if (/^projectelo\.timeline\.reset$/i.test(t.type)) return;
+    adv[u] = adv[u] || {};
+    if (adv[u][t.type] == null) adv[u][t.type] = t.time;
+  });
+  // Finish resmi: `completes`/`completions` (terisi setelah pemain masuk End fountain), atau timeline
+  // `projectelo.timeline.complete`. `end.kill_dragon` / `projectelo.timeline.dragon_death` BUKAN finish.
+  const completes = [];
+  const addComplete = (u, t) => {
+    if (!u || !(t > 0)) return;
+    if (!completes.some(c => c.player === u)) completes.push({ player: u, time: t });
+  };
+  [...(j.completes || []), ...(j.completions || [])].forEach(c => { if (c) addComplete(normUuid(c.player || c.uuid), +c.time || 0); });
+  const officialDone = new Set(completes.map(c => c.player));
+  Object.keys(adv).forEach(u => {
+    if (officialDone.has(u)) return;
+    // Hanya event completion resmi (setelah masuk End fountain), bukan saat dragon mati.
+    const t = adv[u]['projectelo.timeline.complete'] ?? 0;
+    if (+t > 0) addComplete(u, +t);
+  });
+  completes.sort((a, b) => a.time - b.time);
+  completes.forEach(c => { adv[c.player] = adv[c.player] || {}; if (adv[c.player]['projectelo.timeline.complete'] == null) adv[c.player]['projectelo.timeline.complete'] = c.time; });
+  return { players, names: players.slice(0, 2).map(p => p.nickname), all: players.map(p => p.nickname),
+           inv, adv, completes, seed: deriveSeed(j), startTime: j.startTime || 0, at: Date.now() };
+}
+const isAuto = k => !!state.auto?.[k] && !!live.at;
+// nilai yang dipakai overlay: otomatis (kalau aktif & ada data) atau manual
+function V(k){
+  if ((k === 'p1' || k === 'p2') && state.auto?.players && live.names?.length) {
+    const idx = (k === 'p1' ? 0 : 1) ^ (state.autoSwap ? 1 : 0);
+    return live.names[idx] ?? state[k];
+  }
+  if (k === 'seed' && state.auto?.seed && live.seed) return live.seed;
+  return state[k];
+}
+// UUID pemain di posisi p1/p2: cocokkan nama, kalau tidak ketemu pakai urutan roster
+function uuidFor(p){
+  const list = live.players || [];
+  const name = String(V(p) || '').toLowerCase();
+  const hit = list.find(x => x.nickname.toLowerCase() === name);
+  if (hit) return hit.uuid;
+  return list[(p === 'p1' ? 0 : 1) ^ (state.autoSwap ? 1 : 0)]?.uuid;
+}
+function itemsFor(p){
+  if (isAuto('items')) { const u = uuidFor(p); return fixItems(u && live.inv?.[u]); }
+  return fixItems(state.items?.[p]);
+}
+const msToSplit = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s/60)%60;
+  return (h ? h + ':' + p2d(m) : p2d(m)) + ':' + p2d(s%60); };
+function splitTypeOf(name){ return SPLIT_TYPES[String(name || '').trim().toLowerCase()]; }
+// baris split final: otomatis untuk split yang dikenal, manual untuk sisanya
+function splitRows(){
+  return (state.splits || []).map(r => {
+    const type = splitTypeOf(r.name);
+    if (!isAuto('splits') || !type) return { ...r, auto: false };
+    const t = u => { const v = u && live.adv?.[u]?.[type]; return v != null ? msToSplit(v) : ''; };
+    return { name: r.name, a: t(uuidFor('p1')), b: t(uuidFor('p2')), auto: true };
+  });
+}
+// timer otomatis: berjalan sejak startTime, berhenti di waktu finish pertama
+function timerInfo(){
+  if (isAuto('timer')) {
+    if (live.completes?.length) return { ms: Math.min(...live.completes.map(c => c.time)), running: false };
+    if (live.startTime > 0) return { ms: Date.now() - live.startTime, running: true };
+    return { ms: 0, running: false };
+  }
+  return { ms: currentMs(), running: !!state.timer?.running };
+}
+function setLive(l){
+  if (!l || typeof l !== 'object' || l.at === live.at) return;
+  live = l;
+  window.renderOverlay?.(); renderPanelLive();
+}
+function publishLive(l){
+  live = l;
+  try { localStorage.setItem(LIVE_KEY, JSON.stringify(l)); } catch {}
+  if (bc) bc.postMessage({ live: l });
+  window.renderOverlay?.(); renderPanelLive();
+}
+
+// Pembaca file. Jalan di semua mode (overlay OBS & panel); halaman mana pun yang bisa membaca file akan membagikan datanya.
+let jsonHandle = null, lastSig = '', jsonErr = '';
+async function readJsonOnce(){
+  let text, sig;
+  if (jsonHandle) {
+    const f = await jsonHandle.getFile();
+    sig = f.lastModified + ':' + f.size;
+    if (sig === lastSig) return;
+    text = await f.text();
+  } else if (location.hostname === 'absolute' && state.jsonPath) {
+    // OBS menyajikan file lokal lewat http://absolute/<path>
+    const r = await fetch('http://absolute/' + state.jsonPath.trim().replace(/\\/g, '/').replace(/^\/+/, '') + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('file tidak ditemukan (' + r.status + ')');
+    text = await r.text();
+    sig = text;
+    if (sig === lastSig) return;
+  } else return;
+  const j = JSON.parse(text);                       // gagal parse -> tetap pakai data terakhir
+  if (!j || !Array.isArray(j.players)) throw new Error('format JSON tidak dikenal');
+  lastSig = sig; jsonErr = '';
+  publishLive(liveFromJson(j));
+}
+setInterval(() => readJsonOnce().catch(e => { jsonErr = e.message || String(e); }), 500);
+
+/* ---- mode tampilan: overlay saja (1920x1080), OBS interact (1920x1500), atau preview + panel ---- */
+function fitMode(){
+  const control = renderMode === 'control';
+  document.documentElement.classList.toggle('control', control);
+  document.documentElement.classList.toggle('obspanel', renderMode === 'obspanel');
+  const wrap = document.getElementById('previewWrap'), stage = document.getElementById('stage');
+  if (control) {
+    const s = wrap.clientWidth / 1920;
+    stage.style.transform = `scale(${s})`;
+    wrap.style.height = Math.round(1080 * s) + 'px';
+  } else { stage.style.transform = ''; wrap.style.height = ''; }
+}
+addEventListener('resize', fitMode);
+
+/* =================== OVERLAY =================== */
+{
+  const stage = document.getElementById('stage');
+  const timerEl = document.getElementById('timer');
+  const tbody = document.getElementById('splits');
+  const toSec = t => { const m = String(t).trim().match(/^(?:(\d+):)?(\d+):(\d{1,2})(?:\.\d+)?$/); return m ? (+(m[1]||0))*3600 + +m[2]*60 + +m[3] : null; };
+  // bangun kotak item count (2 layout x 2 pemain)
+  document.querySelectorAll('[data-counts]').forEach(box => {
+    const p = box.dataset.counts;
+    box.innerHTML = ITEMS.map((it, i) => `<div class="count" title="${it.name}"><i class="icon ${it.id}"></i><span data-item="${p}-${i}">0</span></div>`).join('');
+  });
+  let lastHeads = '';
+  function loadHeads(){
+    const key = V('p1') + '|' + V('p2'); if (key === lastHeads) return; lastHeads = key;
+    document.querySelectorAll('.headimg').forEach(img => {
+      const name = (V(img.dataset.player) || 'MHF_Steve').trim();
+      img.onerror = () => { img.onerror = null; img.src = 'https://mc-heads.net/avatar/MHF_Steve/64'; };
+      img.src = 'https://mc-heads.net/avatar/' + encodeURIComponent(name) + '/64';
+    });
+  }
+  const SEED_BG = [
+    [/shipwreck/i, 'seeds/shipwreck.jpg'],
+    [/desert|temple|pyramid/i, 'seeds/desert_temple.jpg'],
+    [/ruined|portal/i, 'seeds/ruined_portal.jpg'],
+    [/jungle/i, 'seeds/jungle_temple.jpg'],
+    [/village|blacksmith/i, 'seeds/village.jpg'],
+    [/buried|treasure/i, 'seeds/buried_treasure.jpg']
+  ];
+  function seedBgFor(seedText, customImg){
+    if (customImg && customImg.trim()) return customImg.trim();
+    const s = String(seedText || '');
+    const hit = SEED_BG.find(([re]) => re.test(s));
+    return hit ? hit[1] : '';
+  }
+  function render(){
+    const s = state;
+    stage.className = 'stage layout-' + (s.layout == 2 ? 2 : 1);
+    for (const k of ['p1','p2','p1Sub','p2Sub','c1','c2','seed','eventTitle','matchInfo','sponsorLabel'])
+      document.querySelectorAll(`[data-bind="${k}"]`).forEach(el => el.textContent = V(k) ?? '');
+    const sb = document.getElementById('seedBox');
+    const sbg = seedBgFor(V('seed'), s.seedImg);
+    sb.style.backgroundImage = sbg ? `linear-gradient(rgba(0,0,0,.52),rgba(0,0,0,.62)), url('${encodeURI(sbg)}')` : '';
+    for (const p of ['p1','p2'])
+      itemsFor(p).forEach((v,i) => document.querySelectorAll(`[data-item="${p}-${i}"]`).forEach(el => el.textContent = v));
+    const pips = Math.max(1, Math.ceil((s.bestOf || 3) / 2));
+    for (const [id, p] of [['pipsP1','p1'],['pipsP2','p2']]) {
+      const sc = +(s.score?.[p] || 0);
+      document.getElementById(id).innerHTML = Array.from({ length: pips }, (_, i) => `<span class="pip${i < sc ? ' win' : ''}"></span>`).join('');
+    }
+    const logoHtml = (s.logoText || '').trim().toUpperCase() === 'IDOFFS'
+      ? '<span class="id-red">ID</span>OFFS' : esc(s.logoText);
+    document.getElementById('logoBox').innerHTML = s.logoImg
+      ? `<img src="${esc(s.logoImg)}" alt="">`
+      : `<div class="logo-wrap"><div class="logo">${logoHtml}</div>${s.logoSub ? `<div class="logo-sub">${esc(s.logoSub)}</div>` : ''}</div>`;
+    document.getElementById('sponsorBox').innerHTML = s.sponsorImg
+      ? `<img src="${esc(s.sponsorImg)}" alt="" style="max-width:100%;max-height:110px">` : `<div class="sponsor">${esc(s.sponsor)}</div>`;
+    tbody.innerHTML = splitRows().map(r => {
+      const sa = toSec(r.a), sb = toSec(r.b); let ca = 't', cb = 't';
+      if (sa != null && sb != null && sa !== sb) { ca += sa < sb ? ' ahead' : ' behind'; cb += sb < sa ? ' ahead' : ' behind'; }
+      return `<tr><td class="${ca}">${esc(r.a || '--:--')}</td><td class="slabel">${esc(r.name)}</td><td class="${cb}">${esc(r.b || '--:--')}</td></tr>`;
+    }).join('');
+    loadHeads();
+  }
+  window.renderOverlay = render;
+  function apply(s){ if (s && typeof s === 'object' && (s.rev ?? 0) !== state.rev) { state = Object.assign(clone(DEFAULT), s); render(); renderPanel(); } }
+
+  // tiga jalur sinkron: BroadcastChannel, event storage, dan polling localStorage
+  if (bc) bc.onmessage = e => e.data?.live ? setLive(e.data.live) : apply(e.data);
+  window.addEventListener('storage', e => { try { if (e.key === KEY) apply(JSON.parse(e.newValue)); if (e.key === LIVE_KEY) setLive(JSON.parse(e.newValue)); } catch {} });
+  setInterval(() => { try { apply(JSON.parse(localStorage.getItem(KEY))); setLive(JSON.parse(localStorage.getItem(LIVE_KEY))); } catch {} }, 500);
+  // jalur OBS WebSocket: obs-browser mengirim event ini ke semua browser source
+  window.addEventListener('mcTourneyState', e => {
+    let d = e.detail; try { if (typeof d === 'string') d = JSON.parse(d); } catch {}
+    apply(d);
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {}
+  });
+
+  render();
+  (function tick(){
+    const t = timerInfo();
+    timerEl.textContent = fmt(t.ms);
+    timerEl.classList.toggle('running', t.running);
+    requestAnimationFrame(tick);
+  })();
+}
+
+/* =================== CONTROL PANEL =================== */
+{
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const status = $('#cpStatus');
+  let ws = null, wsReady = false, wsId = 0;
+
+  function save(){
+    syncRoundFromScore();
+    state.rev = Date.now() + Math.random();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (bc) bc.postMessage(state);
+    window.renderOverlay();
+    if (wsReady) ws.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId: 'r' + (++wsId),
+      requestData: { vendorName: 'obs-browser', requestType: 'emit_event', requestData: { event_name: 'mcTourneyState', event_data: state } } } }));
+  }
+
+  // ---- fields ----
+  $$('[data-field]').forEach(inp => inp.addEventListener('input', () => {
+    state[inp.dataset.field] = inp.value; save();
+    if (inp.dataset.field === 'p1' || inp.dataset.field === 'p2') renderLabels();
+  }));
+  function renderFields(){ $$('[data-field]').forEach(inp => { if (document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? ''; }); }
+  function renderLabels(){ $$('[data-label]').forEach(el => el.textContent = V(el.dataset.label) || el.dataset.label.toUpperCase()); renderItems(); }
+
+  // ---- layout & seed ----
+  $$('#layoutSeg button').forEach(b => b.addEventListener('click', () => { state.layout = +b.dataset.layout; save(); renderLayout(); }));
+  function renderLayout(){ $$('#layoutSeg button').forEach(b => b.classList.toggle('on', +b.dataset.layout === +state.layout)); }
+  $$('[data-seed]').forEach(b => b.addEventListener('click', () => { state.seed = b.dataset.seed; save(); renderFields(); }));
+  // ---- manual / otomatis ----
+  $$('[data-auto]').forEach(seg => seg.addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]'); if (!b) return;
+    state.auto = Object.assign({ players: false, seed: false }, state.auto, { [seg.dataset.auto]: b.dataset.mode === 'auto' });
+    save(); renderAll();
+  }));
+  function renderAuto(){
+    $$('[data-auto]').forEach(seg => {
+      const on = !!state.auto?.[seg.dataset.auto];
+      seg.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', (b.dataset.mode === 'auto') === on));
+    });
+    const has = !!live.names?.length;
+    $('[data-live-info="players"]').innerHTML = !state.auto?.players ? 'Nama di bawah dipakai di overlay.'
+      : has ? `Dari JSON: <b>${esc(V('p1'))}</b> vs <b>${esc(V('p2'))}</b>${live.all.length > 2 ? ` (${live.all.length} pemain di roster, 2 pertama dipakai)` : ''}. Nama manual dipakai lagi kalau mode Manual.`
+      : 'Otomatis aktif, tapi belum ada data JSON — sementara pakai nama manual.';
+    $('[data-live-info="seed"]').innerHTML = !state.auto?.seed ? ''
+      : live.seed ? `Dari JSON: <b>${esc(live.seed)}</b>` : 'Otomatis aktif, belum ada data JSON — sementara pakai teks manual.';
+    $$('[data-field="p1"],[data-field="p2"]').forEach(i => i.style.opacity = state.auto?.players && has ? .5 : 1);
+    $('[data-field="seed"]').style.opacity = state.auto?.seed && live.seed ? .5 : 1;
+    $('[data-live-info="timer"]').innerHTML = !state.auto?.timer ? ''
+      : !live.at ? 'Otomatis aktif, belum ada data JSON — sementara pakai timer manual.'
+      : live.completes?.length ? 'Match selesai — timer berhenti di waktu finish pertama.'
+      : live.startTime ? 'Berjalan dari waktu mulai match (startTime). Tombol Start/Reset hanya untuk mode Manual.'
+      : 'Menunggu match dimulai…';
+    const st = $('#jsonStatus');
+    st.innerHTML = jsonErr ? `<span style="color:#ff7070">Gagal baca: ${esc(jsonErr)}</span> — memakai data terakhir.`
+      : live.at ? `Data terakhir: <b>${new Date(live.at).toLocaleTimeString()}</b> · pemain: ${esc((live.all || []).join(', ') || '-')} · ${esc(live.seed || '')}`
+      : 'Belum ada data.';
+  }
+  setInterval(renderAuto, 1000);
+
+  // pilih file JSON (File System Access API: Chrome / Edge)
+  $('#btnPickJson').addEventListener('click', async () => {
+    if (!window.showOpenFilePicker) { alert('Browser ini tidak mendukung pilih file live. Pakai Chrome/Edge, atau isi path untuk OBS.'); return; }
+    try {
+      [jsonHandle] = await showOpenFilePicker({ types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+      lastSig = ''; jsonErr = '';
+      $('#btnPickJson').textContent = 'File: ' + jsonHandle.name + ' (ganti)';
+      readJsonOnce().catch(e => { jsonErr = e.message; renderAuto(); });
+    } catch {}
+  });
+
+  $('#btnSwap').addEventListener('click', () => {
+    if (state.auto?.players) state.autoSwap = !state.autoSwap;
+    [state.p1, state.p2] = [state.p2, state.p1];
+    [state.p1Sub, state.p2Sub] = [state.p2Sub, state.p1Sub];
+    state.score = { p1: +(state.score?.p2 || 0), p2: +(state.score?.p1 || 0) };
+    [state.items.p1, state.items.p2] = [state.items.p2, state.items.p1];
+    state.splits.forEach(r => [r.a, r.b] = [r.b, r.a]);
+    save(); renderAll();
+  });
+
+  // ---- score & best-of ----
+  function syncRoundFromScore(){
+    const wins=Math.max(0,Math.floor(+state.score?.p1||0))+Math.max(0,Math.floor(+state.score?.p2||0));
+    const maxGames=Math.max(1,Math.floor(+state.bestOf||3));
+    const round=String(Math.min(wins+1,maxGames));
+    const changed=state.round!==round;
+    state.round=round;
+    $('#roundDisplay').value=round;
+    return changed;
+  }
+  function renderScore(){
+    if(syncRoundFromScore())save();
+    $('#cpScore1').textContent = +(state.score?.p1 || 0);
+    $('#cpScore2').textContent = +(state.score?.p2 || 0);
+    $$('#boSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bo === +(state.bestOf || 3)));
+  }
+  $$('[data-score]').forEach(b => b.addEventListener('click', () => {
+    state.score = Object.assign({ p1: 0, p2: 0 }, state.score);
+    const maxWins = Math.max(1, Math.ceil((state.bestOf || 3) / 2));
+    state.score[b.dataset.score] = Math.max(0, Math.min(maxWins, (state.score[b.dataset.score] || 0) + +b.dataset.d));
+    save(); renderScore();
+  }));
+  $$('#boSeg button').forEach(b => b.addEventListener('click', () => {
+    state.bestOf = +b.dataset.bo; save(); renderScore();
+  }));
+
+  // ---- items ----
+  function renderItems(){
+    const ia = isAuto('items') ? 'disabled style="opacity:.35"' : '';
+    const vals = { p1: itemsFor('p1'), p2: itemsFor('p2') };
+    $('#itemsBody').innerHTML = ITEMS.map((it, i) => `<tr><td><i class="icon ${it.id}"></i>${it.name}</td>` +
+      ['p1','p2'].map(p => `<td><span class="stepper"><button data-p="${p}" data-i="${i}" data-d="-1" ${ia}>−</button><span>${vals[p][i]}</span><button data-p="${p}" data-i="${i}" data-d="1" ${ia}>+</button></span></td>`).join('') + '</tr>').join('');
+  }
+  $('#itemsBody').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    state.items[b.dataset.p] = fixItems(state.items[b.dataset.p]);
+    const arr = state.items[b.dataset.p];
+    arr[b.dataset.i] = Math.max(0, arr[b.dataset.i] + +b.dataset.d);
+    save(); renderItems();
+  });
+  $('#btnItemsReset').addEventListener('click', () => { state.items = { p1: [0,0,0,0,0], p2: [0,0,0,0,0] }; save(); renderItems(); });
+
+  // ---- splits ----
+  const fmtShort = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s/60)%60;
+    return (h ? h + ':' + p2d(m) : p2d(m)) + ':' + p2d(s%60); };
+  function renderSplits(){
+    const eff = splitRows();
+    $('#splitsBody').innerHTML = state.splits.map((r, i) => { const e = eff[i] || r, ro = e.auto ? 'readonly title="Otomatis dari JSON" style="opacity:.6"' : ''; return `<tr>
+      <td><input type="text" data-s="${i}" data-k="name" value="${esc(r.name)}"></td>
+      <td><div class="adjust" style="margin:0"><input type="text" data-s="${i}" data-k="a" value="${esc(e.a)}" placeholder="--:--" ${ro}><button class="now" data-now="a" data-s="${i}" title="Isi dari timer">⏱</button></div></td>
+      <td><div class="adjust" style="margin:0"><input type="text" data-s="${i}" data-k="b" value="${esc(e.b)}" placeholder="--:--" ${ro}><button class="now" data-now="b" data-s="${i}" title="Isi dari timer">⏱</button></div></td>
+      <td><button data-del="${i}" title="Hapus">✕</button></td></tr>`; }).join('');
+  }
+  $('#splitsBody').addEventListener('input', e => { const t = e.target; if (t.dataset.s == null || t.readOnly) return; state.splits[t.dataset.s][t.dataset.k] = t.value; save(); });
+  $('#splitsBody').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.del != null) state.splits.splice(+b.dataset.del, 1);
+    if (b.dataset.now) state.splits[b.dataset.s][b.dataset.now] = fmtShort(timerInfo().ms);
+    save(); renderSplits();
+  });
+  $('#btnAddSplit').addEventListener('click', () => { state.splits.push({ name: 'Split', a: '', b: '' }); save(); renderSplits(); });
+  $('#btnClearSplits').addEventListener('click', () => { state.splits.forEach(r => r.a = r.b = ''); save(); renderSplits(); });
+
+  // ---- timer ----
+  function toggleTimer(){
+    const t = state.timer;
+    if (t.running) { t.elapsed += Date.now() - t.start; t.running = false; } else { t.start = Date.now(); t.running = true; }
+    save(); renderTimerBtn();
+  }
+  function resetTimer(){ state.timer = { running: false, start: 0, elapsed: 0 }; save(); renderTimerBtn(); }
+  function renderTimerBtn(){ $('#btnStart').textContent = state.timer.running ? 'Pause' : (state.timer.elapsed ? 'Lanjut' : 'Start'); }
+  $('#btnStart').addEventListener('click', toggleTimer);
+  $('#btnReset').addEventListener('click', resetTimer);
+  $('#btnSet').addEventListener('click', () => {
+    const m = $('#setTime').value.trim().match(/^(?:(\d+):)?(\d+):(\d{1,2})$/);
+    if (!m) { $('#setTime').focus(); return; }
+    state.timer = { running: state.timer.running, start: Date.now(), elapsed: ((+(m[1]||0))*3600 + +m[2]*60 + +m[3]) * 1000 };
+    $('#setTime').value = ''; save(); renderTimerBtn();
+  });
+  (function tick(){ $('#cpTimer').textContent = fmt(timerInfo().ms); requestAnimationFrame(tick); })();
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input')) return;
+    if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
+    if (e.key === 'r' || e.key === 'R') resetTimer();
+  });
+
+  $('#btnNewMatch').addEventListener('click', () => {
+    if (!confirm('Reset timer, item, dan waktu split?')) return;
+    state.timer = { running: false, start: 0, elapsed: 0 };
+    state.items = { p1: [0,0,0,0,0], p2: [0,0,0,0,0] };
+    state.splits.forEach(r => r.a = r.b = '');
+    save(); renderAll();
+  });
+
+  // ---- OBS WebSocket (v5) ----
+  const sha256b64 = async str => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))));
+  function setStatus(text, cls){ status.textContent = text; status.className = 'status ' + (cls || ''); }
+  function renderImageInput(stateKey,previewId){
+    const preview=$('#'+previewId),image=state[stateKey];
+    preview.hidden=!image;
+    if(image)preview.src=image;
+    else preview.removeAttribute('src');
+  }
+  function bindImageInput(stateKey,inputId,previewId,clearId,label){
+    const input=$('#'+inputId);
+    input.addEventListener('change',event=>{
+      const file=event.currentTarget.files?.[0];
+      if(!file)return;
+      if(!file.type.startsWith('image/')){input.value='';setStatus('Pilih file gambar yang valid.','err');return}
+      if(file.size>512*1024){input.value='';setStatus('Ukuran '+label.toLowerCase()+' maksimal 512 KB.','err');return}
+      const reader=new FileReader();
+      reader.onerror=()=>{input.value='';setStatus('Gagal membaca '+label.toLowerCase()+': '+(reader.error?.message||'kesalahan file'),'err')};
+      reader.onabort=()=>{input.value='';setStatus('Pembacaan '+label.toLowerCase()+' dibatalkan.','err')};
+      reader.onload=()=>{
+        if(typeof reader.result!=='string'){input.value='';setStatus('Gagal membaca '+label.toLowerCase()+'.','err');return}
+        state[stateKey]=reader.result;save();renderImageInput(stateKey,previewId);setStatus(label+' berhasil diperbarui.','ok');
+      };
+      reader.readAsDataURL(file);
+    });
+    $('#'+clearId).addEventListener('click',()=>{
+      state[stateKey]='';input.value='';save();renderImageInput(stateKey,previewId);setStatus('Teks '+label.toLowerCase()+' digunakan.','ok');
+    });
+  }
+  bindImageInput('logoImg','logoImageInput','logoImagePreview','logoImageClear','Logo');
+  bindImageInput('sponsorImg','sponsorImageInput','sponsorImagePreview','sponsorImageClear','Sponsor');
+  $('#btnWs').addEventListener('click', () => {
+    if (ws) { ws.close(); return; }
+    const port = $('#wsPort').value.trim() || '4455', pass = $('#wsPass').value;
+    localStorage.setItem(KEY + ':wsPort', port);
+    setStatus('menghubungkan OBS…');
+    ws = new WebSocket('ws://127.0.0.1:' + port);
+    ws.onmessage = async ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.op === 0) {
+        const d = { rpcVersion: 1 };
+        if (msg.d.authentication) {
+          if (!crypto.subtle) { setStatus('auth tidak didukung di sini — matikan password OBS', 'err'); ws.close(); return; }
+          const { challenge, salt } = msg.d.authentication;
+          d.authentication = await sha256b64(await sha256b64(pass + salt) + challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d }));
+      } else if (msg.op === 2) {
+        wsReady = true; setStatus('OBS terhubung ✓', 'ok'); $('#btnWs').textContent = 'Putuskan'; save();
+      } else if (msg.op === 7 && msg.d.requestStatus && !msg.d.requestStatus.result) {
+        setStatus('OBS menolak: ' + (msg.d.requestStatus.comment || msg.d.requestStatus.code), 'err');
+      }
+    };
+    ws.onclose = e => {
+      wsReady = false; ws = null; $('#btnWs').textContent = 'Hubungkan';
+      setStatus(e.code === 4009 ? 'password OBS salah' : 'lokal', e.code === 4009 ? 'err' : '');
+    };
+    ws.onerror = () => setStatus('OBS WebSocket tidak bisa dihubungi', 'err');
+  });
+  $('#wsPort').value = localStorage.getItem(KEY + ':wsPort') || '4455';
+
+  function renderAll(){ renderFields(); renderImageInput('logoImg','logoImagePreview'); renderImageInput('sponsorImg','sponsorImagePreview'); renderLabels(); renderScore(); renderLayout(); renderSplits(); renderTimerBtn(); renderAuto(); }
+  renderPanel = renderAll;
+  renderPanelLive = () => { renderLabels(); renderAuto(); if (isAuto('splits') && !$('#splitsBody').contains(document.activeElement)) renderSplits(); };
+  renderAll();
+  try { if (!localStorage.getItem(KEY)) save(); }
+  catch (error) { setStatus('Gagal membaca penyimpanan lokal: ' + (error.message || String(error)), 'err'); }
+}
+fitMode();
+</script>
+</body>
+</html>

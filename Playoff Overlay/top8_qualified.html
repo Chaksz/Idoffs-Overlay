@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Top 8 Qualified Overlay</title>
+<script>
+  // Deteksi mode SEBELUM render supaya tidak ada kedipan kontrol di OBS.
+  // overlay  : 1920x1080 persis / ?overlay / Browser Source OBS  -> hanya overlay
+  // stacked  : Browser Source OBS 1920x1500 (atau >1080) -> overlay di atas 1920x1080, panel kontrol di sisa tinggi (mis. 420px)
+  // control  : ukuran lain (browser biasa / Custom Browser Dock) -> preview + panel kontrol
+  (function(){
+    var q=new URLSearchParams(location.search),w=innerWidth,h=innerHeight,m;
+    if(q.has('overlay'))m='overlay';
+    else if(q.has('control'))m='control';
+    else if(q.has('stack')||q.has('stacked'))m='stacked';
+    else if(window.obsstudio&&h>1080)m='stacked';
+    else if(w===1920&&h===1080)m='overlay';
+    else if(window.obsstudio)m='overlay';
+    else m='control';
+    var c=document.documentElement.classList;
+    c.toggle('overlay-only',m==='overlay');c.toggle('stacked',m==='stacked');c.toggle('control',m==='control');
+  })();
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --ink:#f7f5f2;
+    --muted:#b8adab;
+    --red:#d92027;
+    --red-dark:#781317;
+    --gold:#ffb347;
+    --line:rgba(255,255,255,.14);
+    --panel:rgba(10,12,13,.88);
+    --pixel:Minecraft,monospace;
+    --display:MinecraftTen,Impact,sans-serif;
+    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{width:100%;height:100%;margin:0}
+  body{overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+  img{display:block}
+
+  /* ================= OVERLAY 1920x1080 ================= */
+  .pv{width:100%;height:100%;overflow:hidden;background:transparent}
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    padding:34px 56px 30px;background:var(--stage-background);
+    transform-origin:top left;
+  }
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:108px minmax(0,1fr) 84px;gap:18px}
+
+  /* Header */
+  .event-bar{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;
+    padding:0 24px;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--red);
+  }
+  .event-kicker{display:flex;align-items:center;gap:10px;font:12px var(--pixel);letter-spacing:.09em;color:#d9d4d0;text-transform:uppercase}
+  .kicker-dot{width:9px;height:9px;flex:none;display:inline-block;background:var(--red);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .heading{margin-top:5px;min-width:0}
+  .heading h1{display:flex;align-items:baseline;gap:14px;font:400 42px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  .heading .title-sep{color:rgba(255,255,255,.45)}
+  .heading .accent-word{color:var(--red)}
+  .header-right{display:flex;align-items:center;gap:22px;min-width:0}
+  .header-note{max-width:360px;font:11px/1.45 var(--pixel);letter-spacing:.07em;color:var(--muted);text-align:right;text-transform:uppercase}
+  .brand-logo{flex:none;width:200px;height:auto;max-height:58px;object-fit:contain}
+
+  /* Top 8 grid */
+  .qual-grid{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));grid-auto-flow:column;gap:14px 18px}
+  .qual-card{
+    --rank-color:#ff5a5f;--rank-a:var(--red);--rank-b:var(--red-dark);--rank-ink:#fff;--tag-color:#e6c9c7;
+    position:relative;min-width:0;min-height:0;overflow:hidden;
+    display:grid;grid-template-columns:104px 128px minmax(0,1fr);align-items:center;gap:0 20px;
+    padding-right:28px;background:linear-gradient(90deg,rgba(9,10,12,.93),rgba(17,6,9,.86));
+    border:1px solid var(--line);border-left:0;box-shadow:0 10px 26px rgba(0,0,0,.35);
+  }
+  .qual-card.rank-1{--rank-color:#ffb347;--rank-a:#ffc766;--rank-b:#c97a1c;--rank-ink:#2a1400;--tag-color:#ffcf85}
+  .qual-card.rank-2{--rank-color:#d9dfe5;--rank-a:#eef2f5;--rank-b:#8d99a4;--rank-ink:#15191d;--tag-color:#e1e7ec}
+  .qual-card.rank-3{--rank-color:#e0995c;--rank-a:#efaa70;--rank-b:#96552a;--rank-ink:#221005;--tag-color:#f0b98a}
+  .rank{
+    align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    background:linear-gradient(160deg,var(--rank-a),var(--rank-b));color:var(--rank-ink);
+    box-shadow:inset -1px 0 0 rgba(0,0,0,.28);
+  }
+  .rank-lbl{font:10px var(--pixel);letter-spacing:.12em;text-transform:uppercase;opacity:.82}
+  .rank-num{font:54px/.95 var(--display);letter-spacing:.02em;text-shadow:2px 2px 0 rgba(0,0,0,.22)}
+  .avatar-wrap{
+    position:relative;width:128px;height:128px;padding:5px;background:rgba(0,0,0,.45);
+    border:2px solid var(--rank-color);box-shadow:0 6px 16px rgba(0,0,0,.5);
+  }
+  .avatar{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+  .avatar-fallback{display:none;width:100%;height:100%;place-items:center;background:rgba(255,255,255,.05);font:400 64px/1 var(--display);color:var(--rank-color)}
+  .qual-card.mystery .avatar{display:none}
+  .qual-card.mystery .avatar-fallback{display:grid}
+  .info{min-width:0;display:flex;flex-direction:column;gap:7px}
+  .tag{display:flex;align-items:center;gap:8px;overflow:hidden;font:11px var(--pixel);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:var(--tag-color)}
+  .tag:before{content:"";width:14px;height:3px;flex:none;background:var(--rank-color)}
+  .ign{overflow:hidden;font:400 54px/.98 var(--display);letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.75)}
+  .ign.len-m{font-size:46px}
+  .ign.len-s{font-size:40px}
+  .ign.len-xs{font-size:34px}
+
+  /* Footer */
+  .footer{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;
+    background:linear-gradient(90deg,var(--red-dark),var(--red) 50%,var(--red-dark));
+    border:1px solid rgba(255,255,255,.1);font-family:var(--pixel);text-transform:uppercase;
+  }
+  .footer-side span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
+  .footer-side strong{display:block;font-size:15px;font-weight:400;letter-spacing:.03em;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right{text-align:right}
+  .footer-right strong{text-transform:none}
+  .footer-sponsor{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;max-width:820px}
+  .sponsor-lbl{font:10px var(--pixel);letter-spacing:.08em;color:rgba(255,255,255,.74);white-space:nowrap}
+  .sponsor-name{max-width:470px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
+  .sponsor-logo{max-width:360px;max-height:56px;object-fit:contain}
+
+  /* ================= MODE TAMPILAN ================= */
+  .preview-label{display:none}
+  html.overlay-only #cp,html.overlay-only .preview-label{display:none}
+
+  /* OBS Interact (1920x1500): overlay tetap 1920x1080 di atas, kontrol mengisi sisa tinggi (420px, scroll internal)
+     di luar canvas OBS 1920x1080. Halaman utama tidak ikut scroll agar siaran tidak bergeser. */
+  html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
+  html.stacked #pv{width:1920px;height:1080px}
+  html.stacked #cp{display:block;width:100%;height:calc(100vh - 1080px);min-height:0;overflow-y:auto;overflow-x:hidden;padding:20px 30px 22px;background:#140607;border-top:3px solid var(--red);font-size:15px}
+
+  /* Mode browser / OBS Custom Browser Dock: preview diskalakan + panel kontrol */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control body{display:block}
+  html.control .preview-label{display:block;width:min(calc(100vw - 32px),1280px);margin:14px auto 0;font:800 11px Arial,sans-serif;letter-spacing:.06em;color:#d7a7a3;text-transform:uppercase}
+  html.control #pv{position:relative;width:min(calc(100vw - 32px),1280px);height:auto;aspect-ratio:16/9;margin:10px auto 0;overflow:hidden;border:1px solid #4a1a1f;border-radius:10px;background:repeating-conic-gradient(#1c0a0c 0 25%,#0e0405 0 50%) 0 0/24px 24px}
+  html.control #pv .stage{position:absolute;left:0;top:0}
+  html.control #cp{display:block;min-height:calc(100vh - 60px);padding:22px 16px 36px;background:#140607}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{
+    --card:#21090c;--card-2:#2d0d11;--cline:#4a1a1f;--accent:#e0312f;--accent-2:#ffb347;--ok:#4cc46a;
+    display:none;color:#f4f4f4;font:14px/1.45 Arial,Helvetica,sans-serif;
+  }
+  .cp-inner{max-width:1280px;margin:0 auto}
+  html.stacked .cp-inner{max-width:none}
+  #cp h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:20px}
+  .cp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:12px}
+  .cp-intro{margin:4px 0 0;max-width:1180px;font-size:12.5px;line-height:1.55;color:#bda9a7}
+  html.stacked #cp h1{font-size:20px}
+  html.stacked .cp-intro{font-size:13px;margin-top:3px}
+  .status{padding:3px 10px;border-radius:99px;background:var(--card-2);color:#ffb347;font:600 11px Arial,sans-serif;letter-spacing:0;text-transform:none}
+  .status.ok{color:var(--ok)} .status.err{color:#ff8585}
+  .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  html.stacked .control-grid{grid-template-columns:1.05fr 1fr .95fr;gap:16px}
+  #cp .card{min-width:0;padding:14px 16px;border:1px solid var(--cline);border-radius:10px;background:var(--card)}
+  html.stacked #cp .card{padding:16px 18px}
+  #cp .card h2{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#d9b8b5}
+  html.stacked #cp .card h2{font-size:13px;margin-bottom:12px}
+  #cp .card h3{margin:12px 0 2px;padding-top:10px;border-top:1px solid var(--cline);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c79a97}
+  #cp label{display:block;margin:8px 0 4px;font-size:11.5px;font-weight:600;color:#c2a5a2}
+  html.stacked #cp label{margin:9px 0 4px;font-size:12.5px}
+  #cp input[type=text]{width:100%;min-width:0;padding:7px 10px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:600 13px Arial,sans-serif}
+  html.stacked #cp input[type=text]{padding:9px 11px;font-size:14px}
+  #cp input[type=text]:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp input[type=file]{width:100%;color:#b9a7a5;font:11px Arial,sans-serif}
+  #cp input[type=color]{width:52px;height:32px;padding:2px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{padding:7px 11px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp .note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#a58f8d}
+  #cp code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.32);color:#ffcf9e;font:11px Consolas,monospace}
+  .mode-seg{display:flex;gap:8px;margin-bottom:12px}
+  .mode-seg button{flex:1;padding:9px 11px}
+  .mode-seg button.on{border-color:var(--accent);background:var(--accent)}
+  .bracket-sub{margin:-4px 0 10px;font-size:11.5px;color:#b79c99}
+  .player-inputs{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:8px 10px}
+  .p-field{display:flex;align-items:center;gap:8px;min-width:0}
+  .p-field .rank-badge{flex:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);font:800 12px Arial,sans-serif;color:#ffcf9e}
+  .p-field.p1 .rank-badge{background:linear-gradient(160deg,#ffc766,#c97a1c);border-color:transparent;color:#2a1400}
+  .p-field.p2 .rank-badge{background:linear-gradient(160deg,#eef2f5,#8d99a4);border-color:transparent;color:#15191d}
+  .p-field.p3 .rank-badge{background:linear-gradient(160deg,#efaa70,#96552a);border-color:transparent;color:#221005}
+  html.stacked .p-field .rank-badge{width:40px;height:40px;font-size:13px}
+  html.stacked .player-inputs{gap:10px 12px}
+  .p-field input{flex:1;min-width:0}
+  .img-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .img-preview{flex:none;width:76px;height:42px;object-fit:contain;background:rgba(0,0,0,.3);border:1px solid var(--cline);border-radius:4px}
+  .cp-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .cp-actions .hint{font-size:11.5px;color:#8f7a78}
+  html.stacked .cp-actions{margin-top:10px}
+  @media(max-width:700px){#cp .row{grid-template-columns:1fr}.player-inputs{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row}}
+</style>
+</head>
+<body>
+<div class="pv" id="pv">
+  <main class="stage" id="stage">
+    <div class="frame">
+      <header class="event-bar">
+        <div class="header-copy">
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="heading">
+            <h1><span data-text="title">TOP 8 QUALIFIED</span><span class="title-sep">|</span><span class="accent-word" data-bracket-label>DIAMOND BRACKET</span></h1>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="header-note" data-text="headerNote">QUALIFIERS RESULT · PLAYOFFS BOUND</div>
+          <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+        </div>
+      </header>
+
+      <section class="qual-grid" id="qualGrid" aria-label="Top 8 pemain yang lolos"></section>
+
+      <footer class="footer">
+        <div class="footer-side footer-left">
+          <span data-text="footerLabel">PLAYOFFS START</span>
+          <strong data-bracket-text="dateValue">27-28 DECEMBER · 16:00 WIB</strong>
+        </div>
+        <div class="footer-sponsor">
+          <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
+          <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
+          <strong class="sponsor-name" id="sponsorName" hidden>Minecraft Speedrunning</strong>
+        </div>
+        <div class="footer-side footer-right">
+          <span data-text="footerRightLabel">DISCORD</span>
+          <strong data-text="footerRightValue">discord.gg/kQ3zNdpZHw</strong>
+        </div>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<div class="preview-label">Preview overlay (live) — di OBS 1920×1080 hanya overlay yang tampil</div>
+
+<section id="cp" aria-label="Kontrol panel Top 8 Qualified">
+  <div class="cp-inner">
+    <div class="cp-head">
+      <div>
+        <h1>Top 8 Qualified · Control Panel <span class="status ok" id="cpStatus" role="status" aria-live="polite">Tersimpan otomatis</span></h1>
+        <p class="cp-intro">Pilih mode <b>Iron Bracket</b> atau <b>Diamond Bracket</b> — masing-masing punya 8 IGN pemain dan jadwal playoff sendiri. Avatar diambil otomatis dari mc-heads.net dan perubahan langsung tersinkron ke overlay. OBS 1920×1080 = overlay saja · OBS 1920×1500 (klik kanan source → Interact) = overlay 1920×1080 di atas + panel ini di sisa 420px (scroll di dalam panel) · browser/dock = preview + panel.</p>
+      </div>
+    </div>
+
+    <div class="control-grid">
+      <section class="card">
+        <h2>Pemain Lolos · Top 8 (Manual IGN)</h2>
+        <div class="mode-seg" id="bracketSeg" role="tablist" aria-label="Pilih bracket">
+          <button type="button" data-bracket="iron" role="tab">Iron Bracket</button>
+          <button type="button" data-bracket="diamond" role="tab">Diamond Bracket</button>
+        </div>
+        <p class="bracket-sub" id="bracketSub">Mode aktif: <b>Diamond Bracket</b> · jadwal 27-28 December · 16:00 WIB</p>
+        <div class="player-inputs" id="playerInputs"></div>
+        <p class="note">Data 8 pemain tiap bracket tersimpan terpisah. Urutan = peringkat (#1 paling atas kiri, menurun ke #4, lalu #5–#8 di kolom kanan). Isi <code>TBD</code> atau <code>???</code> untuk ikon tanda tanya.</p>
+      </section>
+
+      <section class="card">
+        <h2>Teks Overlay</h2>
+        <label for="fEventKicker">Label event (kicker)</label>
+        <input id="fEventKicker" type="text" data-field="eventKicker" autocomplete="off">
+        <label for="fTitle">Judul utama (tanpa nama bracket)</label>
+        <input id="fTitle" type="text" data-field="title" autocomplete="off">
+        <p class="note">Nama bracket aktif (<code>IRON BRACKET</code> / <code>DIAMOND BRACKET</code>) otomatis ditambahkan di belakang judul dengan pemisah <code>|</code>.</p>
+        <div class="row">
+          <div><label for="fHeaderNote">Catatan kanan header</label><input id="fHeaderNote" type="text" data-field="headerNote" autocomplete="off"></div>
+          <div><label for="fCardTag">Tag kecil di kartu pemain</label><input id="fCardTag" type="text" data-field="cardTag" autocomplete="off"></div>
+        </div>
+        <h3>Footer &amp; Sponsor</h3>
+        <div class="row">
+          <div><label for="fFooterLabel">Label kiri footer</label><input id="fFooterLabel" type="text" data-field="footerLabel" autocomplete="off"></div>
+          <div><label for="fFooterValue">Jadwal playoff (bracket aktif)</label><input id="fFooterValue" type="text" data-bracket-field="dateValue" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fFooterRightLabel">Label kanan footer</label><input id="fFooterRightLabel" type="text" data-field="footerRightLabel" autocomplete="off"></div>
+          <div><label for="fFooterRightValue">Isi kanan footer</label><input id="fFooterRightValue" type="text" data-field="footerRightValue" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fSponsorLabel">Label sponsor</label><input id="fSponsorLabel" type="text" data-field="sponsorLabel" autocomplete="off"></div>
+          <div><label for="fSponsorName">Nama sponsor (tanpa logo)</label><input id="fSponsorName" type="text" data-field="sponsorName" autocomplete="off"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Tampilan, Logo &amp; Sponsor</h2>
+        <div class="row">
+          <div><label for="accentInput">Warna aksen</label><input id="accentInput" type="color" data-field="accent" value="#d92027"></div>
+          <div><label for="logoInput">Logo brand (maks 512 KB)</label><input id="logoInput" type="file" accept="image/*"></div>
+        </div>
+        <div class="img-field"><img class="img-preview" id="logoPreview" alt="Preview logo" hidden><button type="button" id="logoClear">Pakai logo default</button></div>
+        <label for="backgroundInput">Gambar latar (maks 512 KB)</label>
+        <input id="backgroundInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="backgroundPreview" alt="Preview latar" hidden><button type="button" id="backgroundClear">Pakai latar default</button></div>
+        <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
+        <input id="sponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>../Leaderboard Qualifiers/Background.png</code>.</p>
+      </section>
+    </div>
+
+    <div class="cp-actions">
+      <button type="button" id="resetAll">Pulihkan semua default</button>
+      <span class="hint">Tersimpan di localStorage browser ini dan disinkronkan ke sumber OBS lain (Browser Source / Custom Browser Dock) yang membuka file yang sama.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= STATE ================= */
+  const KEY = 'idoffsTop8Qualified';
+  const CHANNEL = 'idoffsTop8QualifiedChannel';
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+
+  const BRACKETS = {
+    iron: { label: 'IRON BRACKET', dateValue: '19-20 DECEMBER · 16:00 WIB' },
+    diamond: { label: 'DIAMOND BRACKET', dateValue: '27-28 DECEMBER · 16:00 WIB' }
+  };
+  const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
+  const VERSION = 2;
+  const placeholderPlayers = () => ['PLAYER 1', 'PLAYER 2', 'PLAYER 3', 'PLAYER 4', 'PLAYER 5', 'PLAYER 6', 'PLAYER 7', 'PLAYER 8'];
+  const DEFAULT = {
+    version: VERSION,
+    mode: 'diamond',
+    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    title: 'TOP 8 QUALIFIED',
+    headerNote: 'QUALIFIERS RESULT · PLAYOFFS BOUND',
+    cardTag: 'QUALIFIED FOR PLAYOFFS',
+    brackets: {
+      iron: { players: placeholderPlayers(), dateValue: BRACKETS.iron.dateValue },
+      diamond: { players: placeholderPlayers(), dateValue: BRACKETS.diamond.dateValue }
+    },
+    footerLabel: 'PLAYOFFS START',
+    footerRightLabel: 'DISCORD',
+    footerRightValue: 'discord.gg/kQ3zNdpZHw',
+    sponsorLabel: 'SUPPORTED BY',
+    sponsorName: 'Minecraft Speedrunning',
+    sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    accent: '#d92027',
+    logo: '',
+    background: '',
+    rev: 0
+  };
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  function normalize(s) {
+    const base = clone(DEFAULT);
+    if (!s || typeof s !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      if (k === 'brackets' || k === 'mode' || k === 'rev' || k === 'version') continue;
+      if (s[k] !== undefined) base[k] = s[k];
+    }
+    const legacy = (+s.version || 0) < VERSION;
+    if (legacy) {
+      // state versi lama (sebelum ada 2 bracket): pertahankan IGN lama, terapkan default teks baru
+      if (!s.eventKicker || s.eventKicker === 'MCSR RANKED · SEASON 12 PLAYOFFS') base.eventKicker = DEFAULT.eventKicker;
+      base.title = DEFAULT.title;
+      if (!s.footerRightLabel || s.footerRightLabel === 'IDOFFS') base.footerRightLabel = DEFAULT.footerRightLabel;
+      if (!s.footerRightValue || s.footerRightValue === 'PLAYOFFS · SEASON 12') base.footerRightValue = DEFAULT.footerRightValue;
+      if (!base.sponsorLogo) base.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+    }
+    base.version = VERSION;
+    base.mode = s.mode === 'iron' ? 'iron' : 'diamond';
+    const legacyPlayers = Array.isArray(s.players) ? s.players : null;
+    for (const key of ['iron', 'diamond']) {
+      const src = s.brackets && typeof s.brackets === 'object' ? s.brackets[key] : null;
+      if (src && typeof src === 'object') {
+        if (Array.isArray(src.players)) {
+          for (let i = 0; i < 8; i++) base.brackets[key].players[i] = typeof src.players[i] === 'string' ? src.players[i] : '';
+        }
+        if (typeof src.dateValue === 'string') base.brackets[key].dateValue = src.dateValue;
+      } else if (legacyPlayers && legacy && key === base.mode) {
+        // migrasi state versi lama (satu daftar players) ke Diamond Bracket
+        for (let i = 0; i < 8; i++) base.brackets[key].players[i] = typeof legacyPlayers[i] === 'string' ? legacyPlayers[i] : '';
+      }
+    }
+    base.rev = +s.rev || 0;
+    return base;
+  }
+  const bracketOf = s => (s.mode === 'iron' ? 'iron' : 'diamond');
+  function readStored() {
+    try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); }
+  }
+  let state = readStored();
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(CHANNEL); } catch {}
+
+  /* ================= MODE ================= */
+  const params = new URLSearchParams(location.search);
+  function detectMode() {
+    if (params.has('overlay')) return 'overlay';
+    if (params.has('control')) return 'control';
+    if (params.has('stack') || params.has('stacked')) return 'stacked';
+    const w = innerWidth, h = innerHeight;
+    if (window.obsstudio && h > 1080) return 'stacked';
+    if (w === 1920 && h === 1080) return 'overlay';
+    if (window.obsstudio) return 'overlay';
+    return 'control';
+  }
+  let currentMode = 'control';
+
+  function fit() {
+    const stage = $('#stage'), pv = $('#pv');
+    if (currentMode === 'control') {
+      pv.style.height = '';
+      stage.style.transform = '';
+      const s = pv.clientWidth / 1920;
+      stage.style.transform = `scale(${s})`;
+      pv.style.height = Math.round(1080 * s) + 'px';
+    } else if (currentMode === 'overlay') {
+      pv.style.height = '';
+      const w = innerWidth, h = innerHeight, s = Math.min(w / 1920, h / 1080);
+      stage.style.transform = (s === 1) ? '' : `translate(${(w - 1920 * s) / 2}px,${(h - 1080 * s) / 2}px) scale(${s})`;
+    } else {
+      pv.style.height = '';
+      stage.style.transform = '';
+    }
+  }
+  function applyMode() {
+    currentMode = detectMode();
+    const cl = document.documentElement.classList;
+    cl.toggle('overlay-only', currentMode === 'overlay');
+    cl.toggle('stacked', currentMode === 'stacked');
+    cl.toggle('control', currentMode === 'control');
+    fit();
+  }
+  addEventListener('resize', applyMode);
+
+  /* ================= OVERLAY RENDER ================= */
+  function buildCards() {
+    $('#qualGrid').innerHTML = Array.from({ length: 8 }, (_, i) => {
+      const rank = i + 1;
+      return `<article class="qual-card rank-${rank}" data-card="${i}">
+        <div class="rank"><span class="rank-lbl">RANK</span><span class="rank-num">${String(rank).padStart(2, '0')}</span></div>
+        <div class="avatar-wrap"><img class="avatar" alt="" data-avatar="${i}"><span class="avatar-fallback">?</span></div>
+        <div class="info"><div class="tag"></div><div class="ign"></div></div>
+      </article>`;
+    }).join('');
+  }
+
+  const avatarCache = new Map();
+  function setAvatar(img, name) {
+    const key = img.dataset.avatar;
+    if (avatarCache.get(key) === name) return;
+    avatarCache.set(key, name);
+    img.onerror = () => { img.onerror = null; img.src = 'https://mc-heads.net/avatar/MHF_Steve/128'; };
+    img.src = 'https://mc-heads.net/avatar/' + encodeURIComponent(name) + '/128';
+  }
+  function sizeClass(text) {
+    const n = text.length;
+    if (n <= 11) return '';
+    if (n <= 16) return 'len-m';
+    if (n <= 20) return 'len-s';
+    return 'len-xs';
+  }
+  function applyAccent(hex) {
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#d92027';
+    const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = '#' + [r, g, b].map(v => Math.round(v * .48).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--red', c);
+    document.documentElement.style.setProperty('--red-dark', dark);
+  }
+  function applyOverlay() {
+    const s = state;
+    const br = bracketOf(s);
+    applyAccent(s.accent);
+    $$('[data-text]').forEach(el => { el.textContent = s[el.dataset.text] ?? ''; });
+    $$('[data-bracket-label]').forEach(el => { el.textContent = BRACKETS[br].label; });
+    $$('[data-bracket-text]').forEach(el => { el.textContent = s.brackets[br][el.dataset.bracketText] ?? ''; });
+
+    const tag = String(s.cardTag || '');
+    const players = s.brackets[br].players;
+    for (let i = 0; i < 8; i++) {
+      const card = document.querySelector(`[data-card="${i}"]`);
+      const raw = String(players[i] ?? '').trim();
+      const mystery = !raw || /^(\?{2,}|tbd|tba|unknown)$/i.test(raw);
+      const display = mystery ? 'TBD' : raw;
+      const ign = card.querySelector('.ign');
+      ign.textContent = display;
+      ign.className = 'ign ' + sizeClass(display);
+      card.querySelector('.tag').textContent = tag;
+      card.classList.toggle('mystery', mystery);
+      const img = card.querySelector('.avatar');
+      img.alt = mystery ? '' : 'Avatar ' + display;
+      if (mystery) { avatarCache.delete(img.dataset.avatar); }
+      else { setAvatar(img, raw); }
+    }
+
+    const logo = $('#brandLogo');
+    const logoSrc = s.logo || 'Logo/IDoffs Logo.png';
+    if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
+
+    const sp = $('#sponsorLogo');
+    const hasSp = !!s.sponsorLogo;
+    sp.hidden = !hasSp;
+    if (hasSp) { if (sp.getAttribute('src') !== s.sponsorLogo) sp.src = s.sponsorLogo; }
+    else sp.removeAttribute('src');
+    const spName = $('#sponsorName');
+    spName.hidden = hasSp;
+    spName.textContent = s.sponsorName || '';
+
+    const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
+    const bg = s.background
+      ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
+      : `${baseGrad},url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506`;
+    $('#stage').style.setProperty('--stage-background', bg);
+  }
+
+  /* ================= CONTROL PANEL ================= */
+  function setStatus(msg, cls) {
+    const el = $('#cpStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function renderPanel(force) {
+    const br = bracketOf(state);
+    const brState = state.brackets[br];
+    $$('#cp [data-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? '';
+    });
+    $$('#cp [data-bracket-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = brState[inp.dataset.bracketField] ?? '';
+    });
+    $$('#cp [data-player]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = brState.players[+inp.dataset.player] ?? '';
+    });
+    $$('#bracketSeg [data-bracket]').forEach(btn => {
+      const on = btn.dataset.bracket === br;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const sub = $('#bracketSub');
+    if (sub) sub.innerHTML = `Mode aktif: <b>${BRACKETS[br].label}</b> · jadwal ${brState.dateValue || '-'}`;
+    const accent = $('#accentInput');
+    if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
+    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+      const p = document.getElementById(k + 'Preview');
+      if (!p) return;
+      const src = state[k];
+      p.hidden = !src;
+      if (src) { if (p.getAttribute('src') !== src) p.src = src; }
+      else p.removeAttribute('src');
+    });
+  }
+  function applyRemote(next) {
+    if (!next || typeof next !== 'object') return;
+    next = normalize(next);
+    if (next.rev === state.rev) return;
+    if (JSON.stringify({ ...next, rev: 0 }) === JSON.stringify({ ...state, rev: 0 })) { state.rev = next.rev; return; }
+    const modeChanged = bracketOf(next) !== bracketOf(state);
+    state = next;
+    applyOverlay();
+    renderPanel(modeChanged);
+  }
+  function save() {
+    state.rev = Date.now() + Math.random();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setStatus('Tersimpan · sinkron ke overlay', 'ok');
+    } catch (e) {
+      setStatus('Gagal menyimpan: ' + (e.message || e), 'err');
+    }
+    if (bc) { try { bc.postMessage({ state }); } catch {} }
+    applyOverlay();
+    renderPanel();
+  }
+  if (bc) bc.onmessage = e => { if (e.data && e.data.state) applyRemote(e.data.state); };
+  addEventListener('storage', e => {
+    if (e.key === KEY) { try { applyRemote(JSON.parse(e.newValue)); } catch {} }
+  });
+  let lastRaw = '';
+  setInterval(() => {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch {}
+    if (raw && raw !== lastRaw) {
+      lastRaw = raw;
+      try { applyRemote(JSON.parse(raw)); } catch {}
+    }
+  }, 400);
+
+  function buildPlayerInputs() {
+    $('#playerInputs').innerHTML = Array.from({ length: 8 }, (_, i) =>
+      `<div class="p-field p${i + 1}"><span class="rank-badge">#${i + 1}</span><input type="text" data-player="${i}" placeholder="IGN pemain #${i + 1}" autocomplete="off" spellcheck="false"></div>`
+    ).join('');
+  }
+  function bindImages(key, inputId, clearId, label, clearStatus) {
+    const input = document.getElementById(inputId);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { input.value = ''; setStatus('Pilih file gambar yang valid.', 'err'); return; }
+      if (file.size > 512 * 1024) { input.value = ''; setStatus('Ukuran ' + label + ' maksimal 512 KB.', 'err'); return; }
+      const reader = new FileReader();
+      reader.onerror = () => { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); };
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); return; }
+        state[key] = reader.result;
+        save();
+        setStatus(label + ' diperbarui.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById(clearId).addEventListener('click', () => {
+      state[key] = '';
+      input.value = '';
+      save();
+      setStatus(clearStatus || (label + ' dikembalikan ke default.'), 'ok');
+    });
+  }
+  function bindPanel() {
+    $('#bracketSeg').addEventListener('click', e => {
+      const btn = e.target.closest('[data-bracket]');
+      if (!btn) return;
+      const next = btn.dataset.bracket === 'iron' ? 'iron' : 'diamond';
+      if (state.mode === next) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      state.mode = next;
+      save();
+      renderPanel(true);
+      setStatus(BRACKETS[next].label + ' aktif · data pemain & jadwal dimuat', 'ok');
+    });
+    $('#playerInputs').addEventListener('input', e => {
+      const inp = e.target.closest('[data-player]');
+      if (!inp) return;
+      state.brackets[bracketOf(state)].players[+inp.dataset.player] = inp.value;
+      save();
+    });
+    $('#cp').addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-field]')) {
+        state[t.dataset.field] = t.value;
+        save();
+      } else if (t.matches('[data-bracket-field]')) {
+        state.brackets[bracketOf(state)][t.dataset.bracketField] = t.value;
+        save();
+      }
+    });
+    $('#resetAll').addEventListener('click', () => {
+      if (!confirm('Pulihkan semua pengaturan Top 8 Qualified ke default?')) return;
+      const rev = state.rev;
+      state = clone(DEFAULT);
+      state.rev = rev;
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      save();
+      renderPanel(true);
+      setStatus('Semua pengaturan dikembalikan ke default.', 'ok');
+    });
+    bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
+    bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · memakai teks sponsor');
+    $('#sponsorLogoDefault').addEventListener('click', () => {
+      state.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+      $('#sponsorLogoInput').value = '';
+      save();
+      setStatus('Logo sponsor dikembalikan ke default (Logo/vertical.w.png).', 'ok');
+    });
+  }
+
+  /* ================= INIT ================= */
+  buildCards();
+  buildPlayerInputs();
+  bindPanel();
+  applyMode();
+  applyOverlay();
+  renderPanel(true);
+  try {
+    const raw = localStorage.getItem(KEY);
+    let saveMigrated = !raw;
+    if (raw) { try { const parsed = JSON.parse(raw); saveMigrated = !parsed || (+parsed.version || 0) < VERSION; } catch { saveMigrated = true; } }
+    if (saveMigrated) { state.rev = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); }
+    lastRaw = localStorage.getItem(KEY) || '';
+  } catch {}
+})();
+</script>
+</body>
+</html>

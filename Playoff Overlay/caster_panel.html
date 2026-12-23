@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Caster Panel</title>
+<script>
+  const casterQuery=new URLSearchParams(location.search);
+  function resolveCasterMode(){
+    if(casterQuery.has('control'))return 'control';
+    if(casterQuery.has('overlay'))return 'overlay';
+    if(window.obsstudio){
+      /* OBS Browser Source: source 1920x1500 -> overlay 1920x1080 di atas, panel kontrol di bawahnya (hanya terlihat lewat Interact) */
+      return innerHeight>1080?'obspanel':'overlay';
+    }
+    if(innerWidth===1920&&innerHeight===1080)return 'overlay';
+    return 'control';
+  }
+  const casterRenderMode=resolveCasterMode();
+  const casterOverlay=()=>casterRenderMode==='overlay';
+  document.documentElement.classList.toggle('control',casterRenderMode==='control');
+  document.documentElement.classList.toggle('obspanel',casterRenderMode==='obspanel');
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{--ink:#f7f5f2;--muted:#aaa4a1;--red:#d92027;--red-dark:#781317;--line:rgba(255,255,255,.16);--panel:rgba(10,12,13,.88);--pixel:Minecraft,monospace;--display:MinecraftTen,Impact,sans-serif}
+  *{box-sizing:border-box}
+  html,body{width:100%;height:100%;margin:0}
+  body{display:grid;place-items:center;overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,sans-serif}
+  .stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;padding:38px 64px 32px;background:transparent}
+  .stage:before{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:var(--stage-background);clip-path:url(#stageBackgroundClip)}
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:92px minmax(0,1fr) 92px;gap:18px}
+  .event-bar{display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 24px;border:1px solid var(--line);border-left:7px solid var(--red);background:var(--panel)}
+  .event-kicker{font:13px var(--pixel);letter-spacing:.08em;color:#d9d4d0;text-transform:uppercase}
+  .event-name{margin-top:5px;font:38px/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
+  .broadcast-logo{display:block;width:180px;height:48px;object-fit:contain}
+  .content{min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px}
+  .info-rail{display:flex;flex-direction:column;justify-content:space-between;padding:24px 22px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--red)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand img{width:120px;height:auto;object-fit:contain}
+  .brand-label{font:15px/1.35 var(--pixel);letter-spacing:.04em}
+  .brand-label span{display:block;color:var(--red)}
+  .brand-label [data-setting="brandTitle"]{color:var(--ink)}
+  .event-details{padding:23px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .event-details[hidden]{display:none}
+  .eyebrow{font:11px var(--pixel);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .round-number{margin:8px 0 16px;font:68px/.95 var(--display);letter-spacing:.02em}
+  .round-number>span:not([data-setting="roundNumber"]){font-size:30px;color:var(--red)}
+  .event-title{font:24px/1.2 var(--display);text-transform:uppercase;white-space:pre-line}
+  #playoffsInfo{padding:30px 0}
+  .playoff-match{margin-top:14px;font:32px/1.2 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+  .playoff-round{display:flex;align-items:baseline;gap:10px;margin:20px 0}
+  .playoff-round strong{font:76px/.95 var(--display);color:var(--red)}
+  .playoff-format{font:14px var(--pixel);color:var(--muted)}
+  .playoff-scoreboard{display:grid;gap:12px;margin-top:20px}
+  .playoff-score{display:grid;grid-template-columns:60px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px;background:rgba(255,255,255,.06);border-left:4px solid var(--red)}
+  .playoff-score.p2{border-left-color:#fff}
+  .playoff-head{width:54px;height:54px;image-rendering:pixelated;background:rgba(0,0,0,.25)}
+  .playoff-head[hidden]{display:none}
+  .playoff-player{min-width:0;font:24px var(--display);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .playoff-points{font:40px var(--display);font-variant-numeric:tabular-nums}
+  .camera-grid{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .caster-card{position:relative;min-width:0;overflow:hidden;border:1px solid var(--red);background:transparent}
+  .camera-caption{position:absolute;z-index:2;right:0;bottom:0;left:0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px;background:transparent}
+  .caster-name{font:42px/1 var(--display);letter-spacing:.025em;text-transform:uppercase;text-shadow:2px 2px #000}
+  .caster-role{margin-top:7px;font:10px var(--pixel);letter-spacing:.08em;color:#d2ceca}
+  .pronouns{flex-shrink:0;padding:7px 9px;border-left:3px solid var(--red);font:11px var(--pixel);color:#e7e1dc}
+  .footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;background:linear-gradient(90deg,rgba(120,19,23,.94),rgba(217,32,39,.85),rgba(120,19,23,.94));font-family:var(--pixel);text-transform:uppercase}
+  .footer-date span,.footer-link span{display:block;margin-bottom:5px;font-size:10px;letter-spacing:.08em;color:#e0c3c1}
+  .footer-date strong,.footer-link strong{font-size:14px;font-weight:400;letter-spacing:.03em}
+  .game-label{padding:10px 14px;border:2px solid rgba(255,255,255,.75);font:15px/1.2 var(--display);letter-spacing:.04em;text-align:center}
+  .footer-link{text-align:right}
+  @media(max-aspect-ratio:4/3){
+    .stage{padding:22px}
+    .frame{grid-template-rows:76px minmax(0,1fr) 76px;gap:12px}
+    .content{grid-template-columns:260px minmax(0,1fr);gap:12px}
+    .info-rail{padding:16px}
+    .camera-grid{gap:12px}
+    .caster-name{font-size:32px}
+    .footer{padding:0 14px}
+  }
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#101414}
+  html.control body{display:block}
+  html.control .pv{position:relative;width:min(calc(100vw - 32px),1280px);aspect-ratio:16/9;margin:16px auto 0;overflow:hidden;border:1px solid #41494a;background:repeating-conic-gradient(#1b2222 0 25%,#101414 0 50%) 0 0/24px 24px}
+  html.control .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:top left;padding:38px 64px 32px}
+  html.control .pv .frame{grid-template-rows:92px minmax(0,1fr) 92px;gap:18px}
+  html.control .pv .content{grid-template-columns:320px minmax(0,1fr);gap:22px}
+  html.control .pv .info-rail{padding:24px 22px}
+  html.control .pv .camera-grid{gap:18px}
+  html.control .pv .caster-name{font-size:42px}
+  html.control .pv .footer{padding:0 22px}
+  html.control #cp{display:block}
+  #cp{display:none;--card:#171d1e;--card2:#202829;--edge:#384243;--accent:#d92027;color:#f4f4f4;padding:22px 16px 32px;font:14px/1.45 Arial,sans-serif}
+  #cp .cp-inner{max-width:1280px;margin:0 auto}
+  #cp h1{font-size:21px;margin:0}
+  #cp .cp-intro{margin:5px 0 16px;color:#aab3b4}
+  #cp .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  #cp .card{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:8px;background:var(--card)}
+  #cp .card.wide{grid-column:1/-1}
+  #cp h2{margin:0 0 12px;color:#e4e9e9;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+  #cp label{display:block;margin:9px 0 4px;color:#b8c0c0;font-size:12px}
+  #cp input[type=text],#cp input[type=url]{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:inherit}
+  #cp input[type=file]{width:100%;color:#b8c0c0;font:12px Arial,sans-serif}
+  #cp input[type=color]{width:50px;height:34px;padding:2px;border:1px solid var(--edge);border-radius:5px;background:var(--card2)}
+  #cp input[type=range]{width:100%;accent-color:var(--accent)}
+  #cp button{padding:8px 11px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:600 13px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp button.on{border-color:var(--accent);background:var(--accent)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #cp .note{margin:8px 0 0;color:#9da8a9;font-size:12px}
+  #cp .sponsor-count{display:flex;gap:8px}
+  #cp .sponsor-editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+  #cp .sponsor-editor{min-width:0;padding:12px;border:1px solid var(--edge);border-radius:6px;background:var(--card2)}
+  #cp .sponsor-editor[hidden]{display:none}
+  #cp .preview-image{display:flex;align-items:center;gap:10px;margin-top:10px}
+  #cp .preview-image img{width:64px;height:48px;object-fit:contain;background:rgba(0,0,0,.25)}
+  #cp .preview-image img[hidden]{display:none}
+  #cp .status{min-height:20px;margin-top:12px;color:#c5d0d0;font-size:12px}
+  #cp .status.error{color:#ff8585}
+  #cp .mode-seg{display:flex;gap:8px;margin-bottom:12px}
+  #cp .mode-seg button{flex:1}
+  #cp .mode-content[hidden]{display:none}
+  #cp .source-status{margin:8px 0 0;padding:9px 10px;border-left:3px solid var(--accent);background:var(--card2);color:#c5d0d0;font-size:12px}
+  #cp .source-status.error{border-left-color:#ff8585;color:#ffb6b6}
+  .brand-logo[hidden]{display:none}
+  .sponsor-slots{width:100%;height:100%;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;gap:10px}
+  .sponsor-slot{flex:1;min-width:0;min-height:0;max-width:440px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px}
+  .sponsor-slot[hidden],.sponsor-slot img[hidden],.sponsor-name[hidden]{display:none}
+  .sponsor-slot img{max-height:100%;max-width:100%;flex:0 0 auto;object-fit:contain;transform:scale(var(--sponsor-scale,1));transform-origin:center}
+  .sponsor-name{font:18px/1.15 var(--display);letter-spacing:.03em;text-align:center}
+  .footer .game-label{display:none}
+  @media(max-width:700px){#cp .sponsor-editors{grid-template-columns:1fr}#cp .row{grid-template-columns:1fr}}
+
+  /* OBS Interact Mode: Browser Source 1920x1500, canvas 1920x1080 -> hanya overlay yang tampil.
+     Panel kontrol berada di area y=1080..1500 dan scroll di dalam panel (halaman tidak ikut scroll). */
+  html.obspanel,html.obspanel body{width:100%;height:100%;overflow:hidden;background:transparent}
+  html.obspanel body{display:block}
+  html.obspanel .pv{position:absolute;left:0;top:0;width:1920px;height:1080px;margin:0;overflow:hidden;border:0;background:transparent}
+  html.obspanel .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform:none;padding:38px 64px 32px}
+  /* netralkan @media(max-aspect-ratio:4/3) karena viewport 1920x1500 ikut cocok, padahal overlay tetap 1920x1080 */
+  html.obspanel .pv .frame{grid-template-rows:92px minmax(0,1fr) 92px;gap:18px}
+  html.obspanel .pv .content{grid-template-columns:320px minmax(0,1fr);gap:22px}
+  html.obspanel .pv .info-rail{padding:24px 22px}
+  html.obspanel .pv .camera-grid{gap:18px}
+  html.obspanel .pv .caster-name{font-size:42px}
+  html.obspanel .pv .footer{padding:0 22px}
+  html.obspanel #cp{display:block;position:absolute;left:0;top:1080px;width:100%;height:calc(100% - 1080px);overflow-y:auto;overflow-x:hidden;background:#101414;border-top:2px solid var(--red);padding:14px 16px 28px}
+  html.obspanel #cp .cp-inner{max-width:1888px}
+  html.obspanel #cp .cp-intro{margin:4px 0 10px}
+  html.obspanel #cp h1{font-size:18px}
+</style>
+</head>
+<body>
+<div class="pv">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <clipPath id="stageBackgroundClip" clipPathUnits="objectBoundingBox">
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M0 0H1V1H0Z"></path>
+    </clipPath>
+  </defs>
+</svg>
+<main class="stage">
+  <div class="frame">
+    <header class="event-bar">
+      <div>
+        <div class="event-kicker" data-setting="eventKicker">MCSR Ranked · Season 12 Playoffs</div>
+        <h1 class="event-name" data-setting="eventName">Midseason Showdown</h1>
+      </div>
+      <img class="broadcast-logo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+    </header>
+
+    <section class="content" aria-label="Panel caster">
+      <aside class="info-rail">
+        <div class="brand">
+          <img class="brand-logo" id="brandLogo" src="Logo/vertical.w.png" alt="Logo IDOFFS">
+          <div class="brand-label"><span data-setting="brandTitle">IDOFFS</span><span data-setting="brandSubtitle">QUALIFIERS</span></div>
+        </div>
+        <div class="event-details" id="qualifiersInfo">
+          <div class="eyebrow" data-setting="roundLabel">Round</div>
+          <div class="round-number"><span data-setting="roundNumber">1</span><span>/</span><span data-setting="roundTotal">10</span></div>
+          <div class="event-title" data-setting="eventSubtitle">Live match<br>coverage</div>
+        </div>
+        <div class="event-details" id="playoffsInfo" hidden>
+          <div class="eyebrow">Last match</div>
+          <div class="playoff-match" id="playoffMatch">Menunggu data tournament.html</div>
+          <div class="playoff-round"><strong id="playoffRound">—</strong><span class="eyebrow">Round</span></div>
+          <div class="playoff-format" id="playoffFormat">BO—</div>
+          <div class="playoff-scoreboard">
+            <div class="playoff-score"><img class="playoff-head" id="playoffHead1" alt=""><span class="playoff-player" id="playoffPlayer1">—</span><strong class="playoff-points" id="playoffScore1">—</strong></div>
+            <div class="playoff-score p2"><img class="playoff-head" id="playoffHead2" alt=""><span class="playoff-player" id="playoffPlayer2">—</span><strong class="playoff-points" id="playoffScore2">—</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="camera-grid">
+        <article class="caster-card" aria-label="Slot kamera caster 1">
+          <div class="camera-caption">
+            <div><div class="caster-name" data-setting="caster1Name">Couriway</div><div class="caster-role" data-setting="caster1Role">CASTER 01</div></div>
+            <div class="pronouns" data-setting="caster1Pronouns">HE / HIM</div>
+          </div>
+        </article>
+        <article class="caster-card" aria-label="Slot kamera caster 2">
+          <div class="camera-caption">
+            <div><div class="caster-name" data-setting="caster2Name">Rosebeams</div><div class="caster-role" data-setting="caster2Role">CASTER 02</div></div>
+            <div class="pronouns" data-setting="caster2Pronouns">SHE / HER</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-date"><span data-setting="dateLabel">512 LCQ Date</span><strong data-setting="dateValue">Jan 9th 2027</strong></div>
+      <div class="sponsor-slots" id="sponsorSlots"></div>
+      <div class="footer-link"><span data-setting="standingsLabel">Current standings</span><strong data-setting="standingsUrl">MCSRRANKED.COM</strong></div>
+    </footer>
+  </div>
+</main>
+</div>
+<section id="cp" aria-label="Kontrol panel caster">
+  <div class="cp-inner">
+    <h1>Panel Kontrol Caster</h1>
+    <p class="cp-intro">Edit semua teks, logo, dan sponsorship. Preview overlay diperbarui langsung dan pengaturan tersimpan di browser ini.</p>
+    <div class="control-grid">
+      <section class="card">
+        <h2>Event &amp; branding</h2>
+        <label>Label event</label><input type="text" data-control-key="eventKicker">
+        <label>Judul event</label><input type="text" data-control-key="eventName">
+        <div class="row">
+          <div><label>Nama brand</label><input type="text" data-control-key="brandTitle"></div>
+          <div><label>Subjudul brand Qualifiers</label><input type="text" data-control-key="brandSubtitle"></div>
+        </div>
+        <label>Subjudul brand Playoffs</label><input type="text" data-control-key="brandPlayoffsSubtitle">
+        <label>Logo brand</label><input type="file" id="brandImageInput" accept="image/*">
+        <div class="actions"><button type="button" id="brandImageClear">Gunakan logo default</button></div>
+        <div class="row">
+          <div><label>Warna aksen</label><input type="color" id="accentInput" value="#d92027"></div>
+          <div><label>Gambar latar</label><input type="file" id="backgroundInput" accept="image/*"></div>
+        </div>
+        <div class="actions"><button type="button" id="backgroundClear">Gunakan latar default</button></div>
+      </section>
+      <section class="card">
+        <h2>Round &amp; informasi</h2>
+        <div class="mode-seg">
+          <button type="button" data-panel-mode="qualifiers">Qualifiers</button>
+          <button type="button" data-panel-mode="playoffs">Playoffs</button>
+        </div>
+        <div class="mode-content" data-mode-content="qualifiers">
+          <div class="row">
+            <div><label>Label round</label><input type="text" data-control-key="roundLabel"></div>
+            <div class="row">
+              <div><label>Round aktif</label><input type="text" data-control-key="roundNumber"></div>
+              <div><label>Total round</label><input type="text" data-control-key="roundTotal"></div>
+            </div>
+          </div>
+          <label>Subjudul panel</label><input type="text" data-control-key="eventSubtitle">
+
+        </div>
+        <div class="mode-content" data-mode-content="playoffs" hidden>
+          <p class="note">Data match, pemain, round, dan skor dibaca langsung dari <b>tournament.html</b> melalui state bersama.</p>
+          <p class="source-status" id="playoffControlStatus">Pastikan tournament.html dan caster_panel.html berada di folder yang sama.</p>
+        </div>
+      </section>
+      <section class="card wide">
+        <h2>Informasi caster</h2>
+        <div class="row">
+          <div>
+            <label>Nama caster 1</label><input type="text" data-control-key="caster1Name">
+            <label>Peran caster 1</label><input type="text" data-control-key="caster1Role">
+            <label>Pronouns caster 1</label><input type="text" data-control-key="caster1Pronouns">
+          </div>
+          <div>
+            <label>Nama caster 2</label><input type="text" data-control-key="caster2Name">
+            <label>Peran caster 2</label><input type="text" data-control-key="caster2Role">
+            <label>Pronouns caster 2</label><input type="text" data-control-key="caster2Pronouns">
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Footer</h2>
+        <label>Label tanggal</label><input type="text" data-control-key="dateLabel">
+        <label>Tanggal / keterangan</label><input type="text" data-control-key="dateValue">
+        <label>Label standings</label><input type="text" data-control-key="standingsLabel">
+        <label>Teks URL standings</label><input type="text" data-control-key="standingsUrl">
+      </section>
+      <section class="card wide">
+        <h2>Slot sponsorship</h2>
+        <div class="sponsor-count">
+          <button type="button" data-sponsor-count="1">1 sponsor</button>
+          <button type="button" data-sponsor-count="2">2 sponsor</button>
+        </div>
+        <div class="sponsor-editors">
+          <div class="sponsor-editor">
+            <label>Nama sponsor 1</label><input type="text" data-sponsor-text="0" placeholder="Minecraft Speedrunning">
+            <label>Logo sponsor 1</label><input type="file" data-sponsor-image="0" accept="image/*">
+            <label>Skala logo: <output data-sponsor-scale-label="0">100%</output></label><input type="range" data-sponsor-scale="0" min="50" max="200" step="5" value="100">
+            <div class="preview-image"><img data-sponsor-preview="0" alt="Preview sponsor 1" hidden><button type="button" data-sponsor-clear="0">Hapus logo</button></div>
+          </div>
+          <div class="sponsor-editor" id="sponsorEditor1">
+            <label>Nama sponsor 2</label><input type="text" data-sponsor-text="1" placeholder="Nama sponsor">
+            <label>Logo sponsor 2</label><input type="file" data-sponsor-image="1" accept="image/*">
+            <label>Skala logo: <output data-sponsor-scale-label="1">100%</output></label><input type="range" data-sponsor-scale="1" min="50" max="200" step="5" value="100">
+            <div class="preview-image"><img data-sponsor-preview="1" alt="Preview sponsor 2" hidden><button type="button" data-sponsor-clear="1">Hapus logo</button></div>
+          </div>
+        </div>
+        <p class="note">Gambar maksimal 512 KB per file. Teks Minecraft Speedrunning sekarang menjadi nama sponsor default; nama dan logo bisa diganti. Untuk OBS: buat Browser Source 1920×1500 (posisi 0,0, skala 1:1), lalu klik kanan source → <code>Interact</code> untuk mengontrol panel di bagian bawah. Area atas 1920×1080 hanya menampilkan overlay. Tambahkan <code>?overlay</code> untuk overlay murni atau <code>?control</code> untuk halaman kontrol penuh di browser.</p>
+      </section>
+    </div>
+    <div class="actions"><button type="button" id="resetAll">Pulihkan semua default</button></div>
+    <p class="status" id="controlStatus" role="status" aria-live="polite"></p>
+  </div>
+</section>
+<script>
+  const casterDefaults={
+    eventKicker:'MCSR Ranked · Season 12',eventName:'Midseason Showdown',
+    brandTitle:'IDOFFS',brandSubtitle:'QUALIFIERS',brandPlayoffsSubtitle:'PLAYOFFS',roundLabel:'Round',roundNumber:'1',roundTotal:'10',
+    eventSubtitle:'Live match coverage',
+    caster1Name:'Couriway',caster1Role:'CASTER 01',caster1Pronouns:'HE / HIM',
+    caster2Name:'Rosebeams',caster2Role:'CASTER 02',caster2Pronouns:'SHE / HER',
+    dateLabel:'512 LCQ Date',dateValue:'Jan 9th 2027',standingsLabel:'Current standings',standingsUrl:'MCSRRANKED.COM'
+  };
+  const casterKey='idoffsCasterPanel';
+  const defaultSponsor=()=>({text:'',image:'',scale:100});
+  const casterState=()=>({fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
+    sponsors:[{text:'Minecraft Speedrunning',image:'',scale:100},defaultSponsor()]});
+  const tournamentKey='mcTourneyState',tournamentLiveKey=tournamentKey+':live';
+  let casterData=casterState();
+  let casterStatus='';
+  let casterStatusError=false;
+  let tournamentData=null,tournamentLive=null,tournamentError='';
+  const $=selector=>document.querySelector(selector);
+  const $$=selector=>[...document.querySelectorAll(selector)];
+  function setStatus(message,isError=false){
+    casterStatus=message;casterStatusError=isError;
+    const status=$('#controlStatus');status.textContent=message;status.classList.toggle('error',isError);
+  }
+  function loadCasterData(){
+    try{
+      const saved=localStorage.getItem(casterKey);
+      if(!saved)return;
+      const parsed=JSON.parse(saved);
+      if(!parsed||typeof parsed!=='object')throw Error('format pengaturan tidak valid');
+      casterData=Object.assign(casterState(),parsed);
+      casterData.mode=parsed.mode==='playoffs'?'playoffs':'qualifiers';
+      casterData.fields=Object.assign({...casterDefaults},parsed.fields||{});
+      casterData.sponsors=[0,1].map(i=>Object.assign(defaultSponsor(),parsed.sponsors&&parsed.sponsors[i]||{}));
+      casterData.sponsorCount=Number(parsed.sponsorCount)===2?2:1;
+    }catch(error){setStatus('Gagal memuat pengaturan: '+(error.message||String(error)),true)}
+  }
+  function saveCasterData(){
+    try{localStorage.setItem(casterKey,JSON.stringify(casterData));setStatus('Pengaturan tersimpan di browser ini.')}
+    catch(error){setStatus('Gagal menyimpan pengaturan: '+(error.message||String(error)),true)}
+  }
+  function setAccent(hex){
+    const channel=parseInt(hex.slice(1),16),r=channel>>16,g=(channel>>8)&255,b=channel&255;
+    const dark=[r,g,b].map(value=>Math.round(value*.48).toString(16).padStart(2,'0')).join('');
+    document.documentElement.style.setProperty('--red',hex);
+    document.documentElement.style.setProperty('--red-dark','#'+dark);
+    document.documentElement.style.setProperty('--accent',hex);
+    document.documentElement.style.setProperty('--accent-dark','#'+dark);
+    $('.footer').style.background=`linear-gradient(90deg,#${dark},${hex},#${dark})`;
+  }
+  function renderTournamentInfo(){
+    const data=tournamentData||{};
+    const scores=data.score||{};
+    const score1=Math.max(0,Number(scores.p1)||0),score2=Math.max(0,Number(scores.p2)||0);
+    const liveNames=data.auto?.players&&Array.isArray(tournamentLive?.names)?tournamentLive.names:[];
+    const swap=!!data.autoSwap;
+    const player1=liveNames[swap?1:0]||data.p1||'—';
+    const player2=liveNames[swap?0:1]||data.p2||'—';
+    const round=data.round??(score1+score2+1);
+    $('#playoffMatch').textContent=data.matchInfo||'Match belum diatur';
+    $('#playoffRound').textContent=tournamentData?String(round):'—';
+    $('#playoffFormat').textContent=data.bestOf?'BEST OF '+data.bestOf:'BEST OF —';
+    $('#playoffPlayer1').textContent=player1;
+    $('#playoffPlayer2').textContent=player2;
+    $('#playoffScore1').textContent=tournamentData?String(score1):'—';
+    $('#playoffScore2').textContent=tournamentData?String(score2):'—';
+    [[1,player1],[2,player2]].forEach(([number,name])=>{
+      const image=$(`#playoffHead${number}`),source='https://mc-heads.net/avatar/'+encodeURIComponent(String(name||'MHF_Steve'))+'/64';
+      image.hidden=!tournamentData;
+      image.alt='Avatar '+name;
+      image.onerror=()=>{image.onerror=null;image.src='https://mc-heads.net/avatar/MHF_Steve/64'};
+      if(image.getAttribute('src')!==source)image.src=source;
+    });
+    const message=tournamentError||(
+      tournamentData?'Data tournament terhubung':'Menunggu data dari tournament.html'
+    );
+    $('#playoffControlStatus').textContent=message;
+    $('#playoffControlStatus').classList.toggle('error',!!tournamentError);
+  }
+  function syncTournamentData(){
+    try{
+      const state=localStorage.getItem(tournamentKey);
+      tournamentData=state?JSON.parse(state):null;
+      if(tournamentData&&(typeof tournamentData!=='object'||Array.isArray(tournamentData)))throw Error('format state tournament tidak valid');
+      tournamentError='';
+    }catch(error){tournamentError='Gagal membaca tournament.html: '+(error.message||String(error))}
+    try{
+      const live=localStorage.getItem(tournamentLiveKey);
+      tournamentLive=live?JSON.parse(live):null;
+    }catch(error){tournamentError='Gagal membaca data pemain live: '+(error.message||String(error))}
+    renderTournamentInfo();
+  }
+  const tournamentChannel='BroadcastChannel' in window?new BroadcastChannel(tournamentKey):null;
+  if(tournamentChannel)tournamentChannel.onmessage=event=>{
+    if(event.data?.live)tournamentLive=event.data.live;
+    else if(event.data&&typeof event.data==='object')tournamentData=event.data;
+    tournamentError='';
+    renderTournamentInfo();
+  };
+  addEventListener('storage',event=>{
+    if(event.key===tournamentKey||event.key===tournamentLiveKey)syncTournamentData();
+  });
+  setInterval(syncTournamentData,500);
+  function updateSponsorSlots(){
+    const host=$('#sponsorSlots');
+    host.innerHTML=casterData.sponsors.map((sponsor,index)=>{
+      if(index>=casterData.sponsorCount)return '';
+      const image=sponsor.image?`<img src="${sponsor.image}" alt="">`:'';
+      const text=sponsor.text?`<span class="sponsor-name">${escapeHtml(sponsor.text)}</span>`:'';
+      return `<div class="sponsor-slot" data-slot="${index}" style="--sponsor-scale:${Math.max(50,Math.min(200,+sponsor.scale||100))/100}">${image}${text}</div>`;
+    }).join('');
+    host.querySelectorAll('.sponsor-slot').forEach(slot=>{
+      const image=slot.querySelector('img');
+      if(!image)return;
+      const scale=Math.max(50,Math.min(200,+casterData.sponsors[+slot.dataset.slot].scale||100));
+      const reserveScaleSpace=()=>{image.style.marginRight=(image.offsetWidth*(scale/100-1)/2)+'px'};
+      image.style.setProperty('--sponsor-scale',String(scale/100));
+      image.onload=reserveScaleSpace;
+      if(image.complete&&image.naturalWidth)reserveScaleSpace();
+    });
+  }
+  function escapeHtml(value){
+    return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+  function renderCaster(){
+    const playoffs=casterData.mode==='playoffs';
+    $('#qualifiersInfo').hidden=playoffs;
+    $('#playoffsInfo').hidden=!playoffs;
+    $$('[data-panel-mode]').forEach(button=>button.classList.toggle('on',button.dataset.panelMode===casterData.mode));
+    $$('[data-mode-content]').forEach(section=>section.hidden=section.dataset.modeContent!==casterData.mode);
+    $$('[data-setting]').forEach(node=>{
+      const key=node.dataset.setting;
+      node.textContent=casterData.fields[key]??'';
+    });
+    $('[data-setting="brandSubtitle"]').textContent=playoffs
+      ?casterData.fields.brandPlayoffsSubtitle
+      :casterData.fields.brandSubtitle;
+    const logo=$('#brandLogo');
+    logo.src=casterData.brandImage||'Logo/vertical.w.png';
+    logo.hidden=!casterData.brandImage&&casterData.fields.brandTitle===''&&casterData.fields.brandSubtitle==='';
+    const stage=$('.stage');
+    stage.style.setProperty('--stage-background',casterData.backgroundImage
+      ?`linear-gradient(120deg,rgba(6,14,15,.88),rgba(8,10,11,.72)),url("${casterData.backgroundImage}")`
+      :'linear-gradient(120deg,rgba(6,14,15,.88),rgba(8,10,11,.72)),url("../Leaderboard Qualifiers/Background.png")');
+    setAccent(casterData.accent);
+    $('#accentInput').value=casterData.accent;
+    $$('[data-control-key]').forEach(input=>{
+      if(document.activeElement!==input)input.value=casterData.fields[input.dataset.controlKey]??'';
+    });
+    $$('[data-sponsor-count]').forEach(button=>button.classList.toggle('on',+button.dataset.sponsorCount===casterData.sponsorCount));
+    $('#sponsorEditor1').hidden=casterData.sponsorCount<2;
+    $$('[data-sponsor-text]').forEach(input=>{
+      const index=+input.dataset.sponsorText;
+      if(document.activeElement!==input)input.value=casterData.sponsors[index].text||'';
+    });
+    $$('[data-sponsor-scale]').forEach(input=>{
+      const index=+input.dataset.sponsorScale,scale=Math.max(50,Math.min(200,+casterData.sponsors[index].scale||100));
+      if(document.activeElement!==input)input.value=scale;
+      $$(`[data-sponsor-scale-label="${index}"]`).forEach(output=>output.value=scale+'%');
+    });
+    $$('[data-sponsor-preview]').forEach(image=>{
+      const src=casterData.sponsors[+image.dataset.sponsorPreview].image||'';
+      image.hidden=!src;
+      if((image.getAttribute('src')||'')!==src){if(src)image.src=src;else image.removeAttribute('src')}
+    });
+    updateSponsorSlots();
+    renderTournamentInfo();
+    if(!casterStatus)setStatus('Pengaturan tersimpan otomatis saat diubah.');
+    else setStatus(casterStatus,casterStatusError);
+    fitCasterPreview();
+  }
+  function fitCasterPreview(){
+    const preview=$('.pv'),stage=$('.stage');
+    if(casterRenderMode==='obspanel'){
+      stage.style.transform='';
+      preview.style.height='';
+      return;
+    }
+    if(casterOverlay()){
+      const scale=Math.min(innerWidth/1920,innerHeight/1080);
+      stage.style.transform=scale<.999?`scale(${scale})`:'';
+      return;
+    }
+    const scale=preview.clientWidth/1920;
+    stage.style.transform=`scale(${scale})`;
+    preview.style.height=Math.round(1080*scale)+'px';
+  }
+  function syncCameraCutouts(){
+    const stage=$('.stage'),stageRect=stage.getBoundingClientRect();
+    const holes=$$('.caster-card').map(card=>{
+      const rect=card.getBoundingClientRect();
+      const x1=(rect.left-stageRect.left)/stageRect.width;
+      const y1=(rect.top-stageRect.top)/stageRect.height;
+      const x2=(rect.right-stageRect.left)/stageRect.width;
+      const y2=(rect.bottom-stageRect.top)/stageRect.height;
+      return `M${x1} ${y1}H${x2}V${y2}H${x1}Z`;
+    });
+    $('#stageBackgroundClip path').setAttribute('d',`M0 0H1V1H0Z ${holes.join(' ')}`);
+  }
+  function readImage(file,onSuccess,input){
+    if(!file)return;
+    if(!file.type.startsWith('image/')){if(input)input.value='';setStatus('Pilih file gambar yang valid.',true);return}
+    if(file.size>512*1024){if(input)input.value='';setStatus('Ukuran gambar maksimal 512 KB.',true);return}
+    const reader=new FileReader();
+    reader.onerror=()=>{if(input)input.value='';setStatus('Gagal membaca gambar: '+(reader.error?.message||'kesalahan file'),true)};
+    reader.onabort=()=>{if(input)input.value='';setStatus('Pembacaan gambar dibatalkan.',true)};
+    reader.onload=()=>{
+      if(typeof reader.result!=='string'){if(input)input.value='';setStatus('Gagal membaca gambar.',true);return}
+      onSuccess(reader.result);saveCasterData();renderCaster();
+    };
+    reader.readAsDataURL(file);
+  }
+  loadCasterData();
+  $$('[data-panel-mode]').forEach(button=>button.addEventListener('click',()=>{
+    casterData.mode=button.dataset.panelMode;saveCasterData();renderCaster();
+  }));
+  syncTournamentData();
+  $$('[data-control-key]').forEach(input=>input.addEventListener('input',()=>{
+    casterData.fields[input.dataset.controlKey]=input.value;saveCasterData();renderCaster();
+  }));
+  $$('[data-sponsor-text]').forEach(input=>input.addEventListener('input',()=>{
+    casterData.sponsors[+input.dataset.sponsorText].text=input.value;saveCasterData();renderCaster();
+  }));
+  $$('[data-sponsor-count]').forEach(button=>button.addEventListener('click',()=>{
+    casterData.sponsorCount=+button.dataset.sponsorCount;saveCasterData();renderCaster();
+  }));
+  $$('[data-sponsor-scale]').forEach(input=>input.addEventListener('input',()=>{
+    casterData.sponsors[+input.dataset.sponsorScale].scale=+input.value;saveCasterData();renderCaster();
+  }));
+  $$('[data-sponsor-image]').forEach(input=>input.addEventListener('change',()=>{
+    const index=+input.dataset.sponsorImage;
+    readImage(input.files&&input.files[0],image=>casterData.sponsors[index].image=image,input);
+  }));
+  $$('[data-sponsor-clear]').forEach(button=>button.addEventListener('click',()=>{
+    const index=+button.dataset.sponsorClear;casterData.sponsors[index].image='';$(`[data-sponsor-image="${index}"]`).value='';
+    saveCasterData();renderCaster();
+  }));
+  $('#brandImageInput').addEventListener('change',event=>readImage(event.target.files&&event.target.files[0],image=>casterData.brandImage=image,event.target));
+  $('#brandImageClear').addEventListener('click',()=>{casterData.brandImage='';$('#brandImageInput').value='';saveCasterData();renderCaster()});
+  $('#backgroundInput').addEventListener('change',event=>readImage(event.target.files&&event.target.files[0],image=>casterData.backgroundImage=image,event.target));
+  $('#backgroundClear').addEventListener('click',()=>{casterData.backgroundImage='';$('#backgroundInput').value='';saveCasterData();renderCaster()});
+  $('#accentInput').addEventListener('input',event=>{casterData.accent=event.target.value;saveCasterData();renderCaster()});
+  $('#resetAll').addEventListener('click',()=>{
+    if(!confirm('Pulihkan semua pengaturan panel caster ke default?'))return;
+    casterData=casterState();saveCasterData();renderCaster();
+  });
+  addEventListener('resize',()=>{fitCasterPreview();syncCameraCutouts()});
+  renderCaster();
+  syncCameraCutouts();
+</script>
+</body>
+</html>

@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Credits Overlay</title>
+<script>
+  // Deteksi mode SEBELUM render supaya tidak ada kedipan kontrol di OBS.
+  // overlay  : 1920x1080 persis / ?overlay / Browser Source OBS  -> hanya overlay
+  // stacked  : 1920x1920 (Browser Source OBS) -> overlay di atas 1920x1080, panel kontrol di sisa 840px
+  // control  : ukuran lain (browser biasa / Custom Browser Dock) -> preview + panel kontrol
+  (function(){
+    var q=new URLSearchParams(location.search),w=innerWidth,h=innerHeight,m;
+    if(q.has('overlay'))m='overlay';
+    else if(q.has('control'))m='control';
+    else if(q.has('stack')||q.has('stacked'))m='stacked';
+    else if(w===1920&&h>=1920)m='stacked';
+    else if(w===1920&&h===1080)m='overlay';
+    else if(window.obsstudio)m='overlay';
+    else m='control';
+    var c=document.documentElement.classList;
+    c.toggle('overlay-only',m==='overlay');c.toggle('stacked',m==='stacked');c.toggle('control',m==='control');
+  })();
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --ink:#f7f5f2;
+    --muted:#b8adab;
+    --red:#d92027;
+    --red-dark:#781317;
+    --gold:#ffb347;
+    --line:rgba(255,255,255,.14);
+    --panel:rgba(10,12,13,.88);
+    --pixel:Minecraft,monospace;
+    --display:MinecraftTen,Impact,sans-serif;
+    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{width:100%;height:100%;margin:0}
+  body{overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+  img{display:block}
+
+  /* ================= OVERLAY 1920x1080 ================= */
+  .pv{width:100%;height:100%;overflow:hidden;background:transparent}
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    padding:34px 56px 30px;background:var(--stage-background);
+    transform-origin:top left;
+  }
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:108px minmax(0,1fr) 84px;gap:18px}
+
+  /* Header */
+  .event-bar{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;
+    padding:0 24px;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--red);
+  }
+  .event-kicker{display:flex;align-items:center;gap:10px;font:12px var(--pixel);letter-spacing:.09em;color:#d9d4d0;text-transform:uppercase}
+  .kicker-dot{width:9px;height:9px;flex:none;display:inline-block;background:var(--red);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .heading{margin-top:5px;min-width:0}
+  .heading h1{display:flex;align-items:baseline;gap:14px;font:400 42px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  .heading .title-sep{color:rgba(255,255,255,.45)}
+  .heading .accent-word{color:var(--red)}
+  .header-right{display:flex;align-items:center;gap:22px;min-width:0}
+  .header-note{max-width:390px;font:11px/1.45 var(--pixel);letter-spacing:.07em;color:var(--muted);text-align:right;text-transform:uppercase}
+  .brand-logo{flex:none;width:200px;height:auto;max-height:58px;object-fit:contain}
+
+  /* ================= CREDITS LAYOUT ================= */
+  .credits-layout{min-height:0;display:grid;grid-template-columns:1210px minmax(0,1fr);gap:22px}
+  .credit-list{min-height:0;display:grid;grid-template-rows:repeat(13,minmax(0,1fr));gap:5px}
+  .credit-row{
+    display:grid;grid-template-columns:292px minmax(0,1fr);align-items:center;gap:18px;min-width:0;min-height:0;
+    padding:0 22px 0 18px;background:linear-gradient(90deg,rgba(10,11,13,.93),rgba(17,6,9,.86));
+    border:1px solid var(--line);border-left:4px solid var(--red);box-shadow:0 6px 16px rgba(0,0,0,.26);
+  }
+  .credit-role{display:flex;align-items:center;gap:11px;min-width:0;font:16px/1.3 var(--pixel);letter-spacing:.05em;color:#f4d6d3;text-transform:uppercase;text-shadow:1px 1px 0 rgba(0,0,0,.55)}
+  .credit-role:before{content:"";width:10px;height:10px;flex:none;background:var(--red)}
+  .credit-role span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .credit-names{min-width:0;overflow:hidden;font:400 27px/1 var(--display);letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.7)}
+  .credit-names.len-m{font-size:23px}
+  .credit-names.len-s{font-size:20px}
+  .credit-names.empty{color:#8f807e;text-shadow:none}
+
+  .side-col{min-height:0;display:grid;grid-template-rows:214px minmax(0,1fr);gap:16px}
+
+  /* Sponsor */
+  .sponsor-panel{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 18px;min-height:0;text-align:center;
+    background:radial-gradient(circle at 50% 0%,rgba(255,179,71,.18),transparent 62%),linear-gradient(150deg,rgba(18,11,10,.95),rgba(11,6,8,.92));
+    border:1px solid rgba(255,179,71,.35);border-top:4px solid var(--gold);box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  .sponsor-kicker{font:12px var(--pixel);letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
+  .sponsor-logo-wrap{display:flex;align-items:center;justify-content:center;width:100%;height:100px;flex:none}
+  .sponsor-logo{max-width:480px;max-height:100px;object-fit:contain}
+  .sponsor-name{max-width:100%;overflow:hidden;font:400 30px/1 var(--display);letter-spacing:.05em;color:#fff;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;text-shadow:2px 2px 0 rgba(0,0,0,.65)}
+
+  /* Top Donation */
+  .donation-panel{
+    min-height:0;display:flex;flex-direction:column;padding:16px 18px;background:linear-gradient(180deg,rgba(10,12,13,.93),rgba(14,5,7,.92));
+    border:1px solid var(--line);border-top:4px solid var(--red);box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  .donation-head{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .donation-title{font:400 26px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.65);white-space:nowrap}
+  .donation-sub{min-width:0;overflow:hidden;font:9px var(--pixel);letter-spacing:.06em;color:var(--muted);text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis}
+  .donation-list{flex:1;min-height:0;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));gap:5px;margin-top:10px}
+  .donor-row{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:stretch;gap:10px;min-height:0;padding-right:12px;background:rgba(255,255,255,.05);border-left:3px solid var(--red)}
+  .donor-row .rk{display:grid;place-items:center;background:rgba(217,32,39,.3);font:13px var(--pixel);letter-spacing:.02em;color:#ffe0de}
+  .donor-row .dn{align-self:center;min-width:0;overflow:hidden;font:400 24px/1 var(--display);letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.65)}
+  .donor-row .dn.len-m{font-size:20px}
+  .donor-row .dn.len-s{font-size:17px}
+  .donor-row.empty{background:rgba(255,255,255,.015);border-left-color:rgba(255,255,255,.08)}
+  .donor-row.empty .rk{background:rgba(255,255,255,.04);color:#7f6e6c}
+  .donor-row.empty .dn{color:#7a6a68;text-shadow:none}
+  .donor-row.top1:not(.empty){border-left-color:var(--gold);background:linear-gradient(90deg,rgba(255,179,71,.16),rgba(255,255,255,.04))}
+  .donor-row.top1:not(.empty) .rk{background:linear-gradient(160deg,#ffc766,#c97a1c);color:#2a1400}
+
+  /* Footer */
+  .footer{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;
+    background:linear-gradient(90deg,var(--red-dark),var(--red) 50%,var(--red-dark));
+    border:1px solid rgba(255,255,255,.1);font-family:var(--pixel);text-transform:uppercase;
+  }
+  .footer-side span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
+  .footer-side strong{display:block;font-size:15px;font-weight:400;letter-spacing:.03em;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right{text-align:right}
+  .footer-right strong{text-transform:none}
+  .footer-center{font:400 28px/1 var(--display);letter-spacing:.09em;color:#fff;text-align:center;text-shadow:2px 2px 0 rgba(0,0,0,.45);white-space:nowrap}
+
+  /* ================= MODE TAMPILAN ================= */
+  .preview-label{display:none}
+  html.overlay-only #cp,html.overlay-only .preview-label{display:none}
+
+  /* 1920x1920: overlay tetap 1920x1080 di atas, kontrol mengisi sisa 840px (di luar canvas OBS 1920x1080) */
+  html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
+  html.stacked #pv{width:1920px;height:1080px}
+  html.stacked #cp{display:block;width:100%;height:calc(100vh - 1080px);overflow-y:auto;padding:20px 30px 22px;background:#140607;border-top:3px solid var(--red);font-size:15px}
+
+  /* Mode browser / OBS Custom Browser Dock: preview diskalakan + panel kontrol */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control body{display:block}
+  html.control .preview-label{display:block;width:min(calc(100vw - 32px),1280px);margin:14px auto 0;font:800 11px Arial,sans-serif;letter-spacing:.06em;color:#d7a7a3;text-transform:uppercase}
+  html.control #pv{position:relative;width:min(calc(100vw - 32px),1280px);height:auto;aspect-ratio:16/9;margin:10px auto 0;overflow:hidden;border:1px solid #4a1a1f;border-radius:10px;background:repeating-conic-gradient(#1c0a0c 0 25%,#0e0405 0 50%) 0 0/24px 24px}
+  html.control #pv .stage{position:absolute;left:0;top:0}
+  html.control #cp{display:block;min-height:calc(100vh - 60px);padding:22px 16px 36px;background:#140607}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{
+    --card:#21090c;--card-2:#2d0d11;--cline:#4a1a1f;--accent:#e0312f;--accent-2:#ffb347;--ok:#4cc46a;
+    display:none;color:#f4f4f4;font:14px/1.45 Arial,Helvetica,sans-serif;
+  }
+  .cp-inner{max-width:1280px;margin:0 auto}
+  html.stacked .cp-inner{max-width:none}
+  #cp h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:20px}
+  .cp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:12px}
+  .cp-intro{margin:4px 0 0;max-width:1180px;font-size:12.5px;line-height:1.55;color:#bda9a7}
+  html.stacked #cp h1{font-size:20px}
+  html.stacked .cp-intro{font-size:13px;margin-top:3px}
+  .status{padding:3px 10px;border-radius:99px;background:var(--card-2);color:#ffb347;font:600 11px Arial,sans-serif;letter-spacing:0;text-transform:none}
+  .status.ok{color:var(--ok)} .status.err{color:#ff8585}
+  .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  html.stacked .control-grid{grid-template-columns:1.06fr .92fr 1.08fr .9fr;gap:14px}
+  #cp .card{min-width:0;padding:14px 16px;border:1px solid var(--cline);border-radius:10px;background:var(--card)}
+  html.stacked #cp .card{padding:16px 16px}
+  #cp .card h2{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#d9b8b5}
+  html.stacked #cp .card h2{font-size:13px;margin-bottom:12px}
+  #cp label{display:block;margin:8px 0 4px;font-size:11.5px;font-weight:600;color:#c2a5a2}
+  html.stacked #cp label{margin:8px 0 4px;font-size:12px}
+  #cp input[type=text]{width:100%;min-width:0;padding:7px 10px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:600 13px Arial,sans-serif}
+  html.stacked #cp input[type=text]{padding:8px 10px;font-size:13.5px}
+  #cp input[type=text]:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp input[type=file]{width:100%;color:#b9a7a5;font:11px Arial,sans-serif}
+  #cp input[type=color]{width:52px;height:32px;padding:2px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{padding:7px 11px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp .note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#a58f8d}
+  #cp code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.32);color:#ffcf9e;font:11px Consolas,monospace}
+  .img-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .img-preview{flex:none;width:76px;height:42px;object-fit:contain;background:rgba(0,0,0,.3);border:1px solid var(--cline);border-radius:4px}
+  .cp-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .cp-actions .hint{font-size:11.5px;color:#8f7a78}
+  html.stacked .cp-actions{margin-top:10px}
+
+  /* Editor kredit & donasi */
+  .role-edit-head{display:grid;grid-template-columns:140px minmax(0,1fr);gap:6px;margin-bottom:4px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#a58f8d}
+  .role-edit-list{display:flex;flex-direction:column;gap:6px}
+  .role-edit{display:grid;grid-template-columns:140px minmax(0,1fr);gap:6px;align-items:center}
+  html.stacked .role-edit,html.stacked .role-edit-head{grid-template-columns:162px minmax(0,1fr)}
+  html.stacked .role-edit input[type=text]{padding:6px 8px;font-size:12.5px}
+  .role-edit input[type=text]{padding:6px 8px;font-size:12.5px}
+  .role-edit input[data-role-field="role"]{font-weight:700;color:#ffcf9e}
+  .donor-edit-list{display:flex;flex-direction:column;gap:7px}
+  .donor-edit{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center}
+  .donor-edit .donor-no{width:34px;height:33px;display:grid;place-items:center;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);font:700 11px Arial,sans-serif;color:#d9c1be}
+  html.stacked #cp .donor-edit input[type=text]{padding:6px 9px;font-size:13px}
+  @media(max-width:700px){#cp .row{grid-template-columns:1fr}.role-edit,.role-edit-head{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="pv" id="pv">
+  <main class="stage" id="stage">
+    <div class="frame">
+      <header class="event-bar">
+        <div class="header-copy">
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="heading">
+            <h1><span data-text="title">IDOFFS</span><span class="title-sep">|</span><span class="accent-word" data-text="titleAccent">CREDITS</span></h1>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="header-note" data-text="headerNote">TEAM &amp; CONTRIBUTORS</div>
+          <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+        </div>
+      </header>
+
+      <section class="credits-layout" aria-label="Credits dan Top Donation">
+        <div class="credit-list" id="creditList"></div>
+
+        <div class="side-col">
+          <section class="sponsor-panel" aria-label="Sponsor">
+            <div class="sponsor-kicker" data-text="sponsorLabel">OUR SPONSOR</div>
+            <div class="sponsor-logo-wrap"><img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor"></div>
+            <div class="sponsor-name" data-text="sponsorName">Infinitas.id</div>
+          </section>
+
+          <section class="donation-panel" aria-label="Top Donation">
+            <div class="donation-head">
+              <div class="donation-title" data-text="donationTitle">TOP DONATION</div>
+              <div class="donation-sub" data-text="donationSub">THANK YOU FOR YOUR SUPPORT</div>
+            </div>
+            <div class="donation-list" id="donationList"></div>
+          </section>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-side footer-left">
+          <span data-text="footerLeftLabel">IDOFFS</span>
+          <strong data-text="footerLeftValue">CREDITS</strong>
+        </div>
+        <div class="footer-center" data-text="footerCenter">THANK YOU FOR WATCHING</div>
+        <div class="footer-side footer-right">
+          <span data-text="footerRightLabel">DISCORD</span>
+          <strong data-text="footerRightValue">discord.gg/kQ3zNdpZHw</strong>
+        </div>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<div class="preview-label">Preview overlay (live) — di OBS 1920×1080 hanya overlay yang tampil</div>
+
+<section id="cp" aria-label="Kontrol panel Credits">
+  <div class="cp-inner">
+    <div class="cp-head">
+      <div>
+        <h1>Credits · Control Panel <span class="status ok" id="cpStatus" role="status" aria-live="polite">Tersimpan otomatis</span></h1>
+        <p class="cp-intro">Atur daftar kredit tim, sponsor, dan 10 slot Top Donation. Perubahan langsung tersinkron ke overlay. OBS 1920×1080 = overlay saja · OBS 1920×1920 = overlay 1920×1080 di atas + panel ini di sisa 840px · browser/dock = preview + panel.</p>
+      </div>
+    </div>
+
+    <div class="control-grid">
+      <!-- 1. Credits roles -->
+      <section class="card">
+        <h2>Kredit Tim · 13 Baris</h2>
+        <div class="role-edit-head"><span>Role</span><span>Nama (pisahkan dengan koma)</span></div>
+        <div class="role-edit-list" id="roleInputs"></div>
+      </section>
+
+      <!-- 2. Donations -->
+      <section class="card">
+        <h2>Top Donation · 10 Slot</h2>
+        <div class="donor-edit-list" id="donationInputs"></div>
+        <p class="note">Isi nama donatur secara manual (tanpa jumlah donasi). Kosongkan slot yang tidak dipakai — baris kosong tampil redup di overlay.</p>
+      </section>
+
+      <!-- 3. Texts -->
+      <section class="card">
+        <h2>Teks &amp; Sponsor</h2>
+        <label for="fEventKicker">Label event (kicker)</label>
+        <input id="fEventKicker" type="text" data-field="eventKicker" autocomplete="off">
+        <div class="row">
+          <div><label for="fTitle">Judul utama</label><input id="fTitle" type="text" data-field="title" autocomplete="off"></div>
+          <div><label for="fTitleAccent">Kata aksen judul</label><input id="fTitleAccent" type="text" data-field="titleAccent" autocomplete="off"></div>
+        </div>
+        <label for="fHeaderNote">Catatan kanan header</label>
+        <input id="fHeaderNote" type="text" data-field="headerNote" autocomplete="off">
+        <div class="row">
+          <div><label for="fSponsorLabel">Label sponsor</label><input id="fSponsorLabel" type="text" data-field="sponsorLabel" autocomplete="off"></div>
+          <div><label for="fSponsorName">Nama sponsor</label><input id="fSponsorName" type="text" data-field="sponsorName" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fDonationTitle">Judul Top Donation</label><input id="fDonationTitle" type="text" data-field="donationTitle" autocomplete="off"></div>
+          <div><label for="fDonationSub">Subjudul Top Donation</label><input id="fDonationSub" type="text" data-field="donationSub" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fFooterLeftLabel">Label kiri footer</label><input id="fFooterLeftLabel" type="text" data-field="footerLeftLabel" autocomplete="off"></div>
+          <div><label for="fFooterLeftValue">Isi kiri footer</label><input id="fFooterLeftValue" type="text" data-field="footerLeftValue" autocomplete="off"></div>
+        </div>
+        <label for="fFooterCenter">Teks tengah footer</label>
+        <input id="fFooterCenter" type="text" data-field="footerCenter" autocomplete="off">
+        <div class="row">
+          <div><label for="fFooterRightLabel">Label kanan footer</label><input id="fFooterRightLabel" type="text" data-field="footerRightLabel" autocomplete="off"></div>
+          <div><label for="fFooterRightValue">Isi kanan footer</label><input id="fFooterRightValue" type="text" data-field="footerRightValue" autocomplete="off"></div>
+        </div>
+      </section>
+
+      <!-- 4. Appearance -->
+      <section class="card">
+        <h2>Tampilan, Logo &amp; Background</h2>
+        <div class="row">
+          <div><label for="accentInput">Warna aksen</label><input id="accentInput" type="color" data-field="accent" value="#d92027"></div>
+          <div><label for="logoInput">Logo brand (maks 512 KB)</label><input id="logoInput" type="file" accept="image/*"></div>
+        </div>
+        <div class="img-field"><img class="img-preview" id="logoPreview" alt="Preview logo" hidden><button type="button" id="logoClear">Pakai logo default</button></div>
+        <label for="backgroundInput">Gambar latar (maks 512 KB)</label>
+        <input id="backgroundInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="backgroundPreview" alt="Preview latar" hidden><button type="button" id="backgroundClear">Pakai latar default</button></div>
+        <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
+        <input id="sponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Hapus logo (teks saja)</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>../Leaderboard Qualifiers/Background.png</code>.</p>
+      </section>
+    </div>
+
+    <div class="cp-actions">
+      <button type="button" id="resetAll">Pulihkan semua default</button>
+      <span class="hint">Tersimpan di localStorage browser ini dan disinkronkan ke sumber OBS lain (Browser Source / Custom Browser Dock) yang membuka file yang sama.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= STATE ================= */
+  const KEY = 'idoffsCredits';
+  const CHANNEL = 'idoffsCreditsChannel';
+  const VERSION = 7;
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
+  const CREDIT_COUNT = 13;
+  const DONOR_COUNT = 10;
+  const defaultRoles = () => [
+    { role: 'IDOFFS Initiator', names: 'Chaksz, Knowermeh' },
+    { role: 'Executive Producer', names: 'Aspect30' },
+    { role: 'General Lead', names: 'Chaksz' },
+    { role: 'Tournament Lead', names: 'Knowermeh' },
+    { role: 'Producer', names: 'Wortelemes, Chaksz' },
+    { role: 'Referee', names: 'Knowermeh, Hasbi, Job' },
+    { role: 'Casters', names: 'Aspect30, Clementdav, Chaksz, Aeroshide, R3nr, Cxrtxr' },
+    { role: 'Overlay Designer', names: 'Wortelemes, Chaksz' },
+    { role: 'Seedfinder', names: 'Hasbi, Job' },
+    { role: 'Sponsorship', names: 'Chaksz' },
+    { role: 'Media & Graphic Design', names: 'Chaksz' },
+    { role: 'Discord Moderation', names: 'Octave, Chel, Chaksz, Aeroshide' },
+    { role: 'Livechat Moderation', names: 'Nessampah' }
+  ];
+  const DEFAULT = {
+    version: VERSION,
+    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    title: 'IDOFFS',
+    titleAccent: 'CREDITS',
+    headerNote: 'TEAM & CONTRIBUTORS',
+    roles: defaultRoles(),
+    sponsorLabel: 'OUR SPONSOR',
+    sponsorName: 'Infinitas.id',
+    sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    donationTitle: 'TOP DONATION',
+    donationSub: 'THANK YOU FOR YOUR SUPPORT',
+    donations: ['', '', '', '', '', '', '', '', '', ''],
+    footerLeftLabel: 'IDOFFS',
+    footerLeftValue: 'CREDITS',
+    footerCenter: 'THANK YOU FOR WATCHING',
+    footerRightLabel: 'DISCORD',
+    footerRightValue: 'discord.gg/kQ3zNdpZHw',
+    accent: '#d92027',
+    logo: '',
+    background: '',
+    rev: 0
+  };
+
+  function normalize(s) {
+    const base = clone(DEFAULT);
+    if (!s || typeof s !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      if (k === 'roles' || k === 'donations' || k === 'rev' || k === 'version') continue;
+      if (s[k] !== undefined) base[k] = s[k];
+    }
+    if ((+s.version || 0) < VERSION) {
+      // versi lama: hapus teks default "SEASON 12 PLAYOFFS"
+      if (!s.headerNote || s.headerNote === 'SEASON 12 PLAYOFFS · TEAM & CONTRIBUTORS') base.headerNote = DEFAULT.headerNote;
+      if (!s.footerLeftValue || s.footerLeftValue === 'SEASON 12 PLAYOFFS') base.footerLeftValue = DEFAULT.footerLeftValue;
+    }
+    // Migrasi daftar kredit:
+    // - versi <= 3 (11 baris): sisipkan Executive Producer default di bawah Initiator.
+    // - versi 4 (12 baris): sisipkan Media & Graphic Design di atas Discord Moderation.
+    // - versi 5 (14 baris): buang Stream Operator (idx 12), pindahkan Media & Graphic Design (idx 13).
+    // - versi 6 (13 baris): pindahkan Media & Graphic Design (idx 12) ke atas Discord Moderation (idx 10).
+    const prevVersion = +s.version || 0;
+    base.version = VERSION;
+    if (Array.isArray(s.roles)) {
+      const cp = r => ({ role: typeof r?.role === 'string' ? r.role : '', names: typeof r?.names === 'string' ? r.names : '' });
+      const def = i => ({ role: DEFAULT.roles[i].role, names: DEFAULT.roles[i].names });
+      let mapped = Array(CREDIT_COUNT).fill(null);
+      if (prevVersion < 4 && s.roles.length === 11) {
+        mapped[0] = cp(s.roles[0]);
+        mapped[1] = def(1);
+        for (let i = 1; i < s.roles.length; i++) mapped[i + 1] = cp(s.roles[i]);
+        // posisi lama berakhir [..., Discord, Livechat] -> sisipkan Media & Graphic Design di atas Discord
+        mapped = [...mapped.slice(0, 10), def(10), mapped[10], mapped[11]];
+      } else if (prevVersion < 6 && s.roles.length >= 14) {
+        for (let i = 0; i < 12; i++) mapped[i] = cp(s.roles[i]);
+        mapped[12] = cp(s.roles[13]);
+      } else {
+        for (let i = 0; i < CREDIT_COUNT && i < s.roles.length; i++) mapped[i] = cp(s.roles[i]);
+      }
+      const isMedia = r => r && /media\s*&\s*graphic\s*design/i.test(r.role || '');
+      const isDiscord = r => r && /discord moderation/i.test(r.role || '');
+      if (isMedia(mapped[12]) && isDiscord(mapped[10])) {
+        // pindahkan Media & Graphic Design ke atas Discord Moderation
+        mapped = [...mapped.slice(0, 10), mapped[12], mapped[10], mapped[11]];
+      } else if (!mapped[12] && isDiscord(mapped[10])) {
+        mapped = [...mapped.slice(0, 10), def(10), mapped[10], mapped[11]];
+      }
+      base.roles = Array.from({ length: CREDIT_COUNT }, (_, i) => mapped[i] || def(i));
+    }
+    // Producer sekarang dipegang Wortelemes & Chaksz (Wortelemes di urutan pertama)
+    if (base.roles[4] && /^(wortelemes|chaksz,\s*wortelemes)$/i.test(String(base.roles[4].names || '').trim())) {
+      base.roles[4].names = 'Wortelemes, Chaksz';
+    }
+    if ((+s.version || 0) < VERSION && base.roles[1] && base.roles[1].role === 'Executive Producer' && base.roles[1].names === 'Aspect 30') {
+      base.roles[1].names = 'Aspect30';
+    }
+    if (Array.isArray(s.donations)) {
+      for (let i = 0; i < DONOR_COUNT; i++) base.donations[i] = typeof s.donations[i] === 'string' ? s.donations[i] : '';
+    }
+    base.rev = +s.rev || 0;
+    return base;
+  }
+  function readStored() {
+    try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); }
+  }
+  let state = readStored();
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(CHANNEL); } catch {}
+
+  /* ================= MODE ================= */
+  const params = new URLSearchParams(location.search);
+  function detectMode() {
+    if (params.has('overlay')) return 'overlay';
+    if (params.has('control')) return 'control';
+    if (params.has('stack') || params.has('stacked')) return 'stacked';
+    const w = innerWidth, h = innerHeight;
+    if (w === 1920 && h >= 1920) return 'stacked';
+    if (w === 1920 && h === 1080) return 'overlay';
+    if (window.obsstudio) return 'overlay';
+    return 'control';
+  }
+  let currentMode = 'control';
+  function fit() {
+    const stage = $('#stage'), pv = $('#pv');
+    if (currentMode === 'control') {
+      pv.style.height = '';
+      stage.style.transform = '';
+      const s = pv.clientWidth / 1920;
+      stage.style.transform = `scale(${s})`;
+      pv.style.height = Math.round(1080 * s) + 'px';
+    } else if (currentMode === 'overlay') {
+      pv.style.height = '';
+      const w = innerWidth, h = innerHeight, s = Math.min(w / 1920, h / 1080);
+      stage.style.transform = (s === 1) ? '' : `translate(${(w - 1920 * s) / 2}px,${(h - 1080 * s) / 2}px) scale(${s})`;
+    } else {
+      pv.style.height = '';
+      stage.style.transform = '';
+    }
+  }
+  function applyMode() {
+    currentMode = detectMode();
+    const cl = document.documentElement.classList;
+    cl.toggle('overlay-only', currentMode === 'overlay');
+    cl.toggle('stacked', currentMode === 'stacked');
+    cl.toggle('control', currentMode === 'control');
+    fit();
+  }
+  addEventListener('resize', applyMode);
+
+  /* ================= OVERLAY ================= */
+  function creditSize(text) {
+    const n = text.length;
+    if (n <= 40) return '';
+    if (n <= 62) return 'len-m';
+    return 'len-s';
+  }
+  function donorSize(text) {
+    const n = text.length;
+    if (n <= 16) return '';
+    if (n <= 24) return 'len-m';
+    return 'len-s';
+  }
+  function buildOverlay() {
+    $('#creditList').innerHTML = Array.from({ length: CREDIT_COUNT }, (_, i) =>
+      `<div class="credit-row" data-credit="${i}"><div class="credit-role"><span></span></div><div class="credit-names empty">-</div></div>`
+    ).join('');
+    $('#donationList').innerHTML = Array.from({ length: DONOR_COUNT }, (_, i) =>
+      `<div class="donor-row empty" data-donor-row="${i}"><div class="rk">${String(i + 1).padStart(2, '0')}</div><div class="dn">-</div></div>`
+    ).join('');
+  }
+  function applyAccent(hex) {
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#d92027';
+    const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = '#' + [r, g, b].map(v => Math.round(v * .48).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--red', c);
+    document.documentElement.style.setProperty('--red-dark', dark);
+  }
+  function applyOverlay() {
+    const s = state;
+    applyAccent(s.accent);
+    $$('[data-text]').forEach(el => { el.textContent = s[el.dataset.text] ?? ''; });
+
+    for (let i = 0; i < CREDIT_COUNT; i++) {
+      const row = document.querySelector(`[data-credit="${i}"]`);
+      const r = s.roles[i] || { role: '', names: '' };
+      row.querySelector('.credit-role span').textContent = String(r.role || '').trim() || '-';
+      const namesEl = row.querySelector('.credit-names');
+      const names = String(r.names || '').trim();
+      namesEl.textContent = names || '-';
+      namesEl.className = 'credit-names ' + (names ? creditSize(names) : 'empty');
+    }
+
+    for (let i = 0; i < DONOR_COUNT; i++) {
+      const row = document.querySelector(`[data-donor-row="${i}"]`);
+      const name = String(s.donations[i] || '').trim();
+      row.classList.toggle('empty', !name);
+      row.classList.toggle('top1', i === 0 && !!name);
+      const dn = row.querySelector('.dn');
+      dn.textContent = name || '-';
+      dn.className = 'dn ' + (name ? donorSize(name) : '');
+    }
+
+    const logo = $('#brandLogo');
+    const logoSrc = s.logo || 'Logo/IDoffs Logo.png';
+    if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
+
+    const sp = $('#sponsorLogo');
+    const hasSp = !!s.sponsorLogo;
+    sp.hidden = !hasSp;
+    if (hasSp) { if (sp.getAttribute('src') !== s.sponsorLogo) sp.src = s.sponsorLogo; }
+    else sp.removeAttribute('src');
+
+    const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
+    const bg = s.background
+      ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
+      : `${baseGrad},url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506`;
+    $('#stage').style.setProperty('--stage-background', bg);
+  }
+
+  /* ================= CONTROL PANEL ================= */
+  function setStatus(msg, cls) {
+    const el = $('#cpStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function renderPanel(force) {
+    $$('#cp [data-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? '';
+    });
+    $$('#cp [data-role-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state.roles[+inp.dataset.role]?.[inp.dataset.roleField] ?? '';
+    });
+    $$('#cp [data-donor]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state.donations[+inp.dataset.donor] ?? '';
+    });
+    const accent = $('#accentInput');
+    if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
+    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+      const p = document.getElementById(k + 'Preview');
+      if (!p) return;
+      const src = state[k];
+      p.hidden = !src;
+      if (src) { if (p.getAttribute('src') !== src) p.src = src; }
+      else p.removeAttribute('src');
+    });
+  }
+  function applyRemote(next) {
+    if (!next || typeof next !== 'object') return;
+    next = normalize(next);
+    if (next.rev === state.rev) return;
+    if (JSON.stringify({ ...next, rev: 0 }) === JSON.stringify({ ...state, rev: 0 })) { state.rev = next.rev; return; }
+    state = next;
+    applyOverlay();
+    renderPanel();
+  }
+  function save() {
+    state.rev = Date.now() + Math.random();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setStatus('Tersimpan · sinkron ke overlay', 'ok');
+    } catch (e) {
+      setStatus('Gagal menyimpan: ' + (e.message || e), 'err');
+    }
+    if (bc) { try { bc.postMessage({ state }); } catch {} }
+    applyOverlay();
+    renderPanel();
+  }
+  if (bc) bc.onmessage = e => { if (e.data && e.data.state) applyRemote(e.data.state); };
+  addEventListener('storage', e => {
+    if (e.key === KEY) { try { applyRemote(JSON.parse(e.newValue)); } catch {} }
+  });
+  let lastRaw = '';
+  setInterval(() => {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch {}
+    if (raw && raw !== lastRaw) {
+      lastRaw = raw;
+      try { applyRemote(JSON.parse(raw)); } catch {}
+    }
+  }, 400);
+
+  function buildEditors() {
+    $('#roleInputs').innerHTML = Array.from({ length: CREDIT_COUNT }, (_, i) =>
+      `<div class="role-edit">
+        <input type="text" data-role-field="role" data-role="${i}" placeholder="Role ${i + 1}" aria-label="Role baris ${i + 1}" autocomplete="off">
+        <input type="text" data-role-field="names" data-role="${i}" placeholder="Nama, pisahkan dengan koma" aria-label="Nama baris ${i + 1}" autocomplete="off">
+      </div>`
+    ).join('');
+    $('#donationInputs').innerHTML = Array.from({ length: DONOR_COUNT }, (_, i) =>
+      `<div class="donor-edit"><span class="donor-no">${String(i + 1).padStart(2, '0')}</span><input type="text" data-donor="${i}" placeholder="Nama donatur ${i + 1}" aria-label="Nama donatur ${i + 1}" autocomplete="off" spellcheck="false"></div>`
+    ).join('');
+  }
+  function bindImages(key, inputId, clearId, label, clearStatus) {
+    const input = document.getElementById(inputId);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { input.value = ''; setStatus('Pilih file gambar yang valid.', 'err'); return; }
+      if (file.size > 512 * 1024) { input.value = ''; setStatus('Ukuran ' + label + ' maksimal 512 KB.', 'err'); return; }
+      const reader = new FileReader();
+      reader.onerror = () => { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); };
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); return; }
+        state[key] = reader.result;
+        save();
+        setStatus(label + ' diperbarui.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById(clearId).addEventListener('click', () => {
+      state[key] = '';
+      input.value = '';
+      save();
+      setStatus(clearStatus || (label + ' dikembalikan ke default.'), 'ok');
+    });
+  }
+  function bindPanel() {
+    $('#roleInputs').addEventListener('input', e => {
+      const inp = e.target.closest('[data-role-field]');
+      if (!inp) return;
+      state.roles[+inp.dataset.role][inp.dataset.roleField] = inp.value;
+      save();
+    });
+    $('#donationInputs').addEventListener('input', e => {
+      const inp = e.target.closest('[data-donor]');
+      if (!inp) return;
+      state.donations[+inp.dataset.donor] = inp.value;
+      save();
+    });
+    $('#cp').addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-field]')) {
+        state[t.dataset.field] = t.value;
+        save();
+      }
+    });
+    $('#resetAll').addEventListener('click', () => {
+      if (!confirm('Pulihkan semua pengaturan Credits ke default?')) return;
+      const rev = state.rev;
+      state = clone(DEFAULT);
+      state.rev = rev;
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      save();
+      renderPanel(true);
+      setStatus('Semua pengaturan dikembalikan ke default.', 'ok');
+    });
+    bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
+    bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · teks sponsor tetap tampil');
+    $('#sponsorLogoDefault').addEventListener('click', () => {
+      state.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+      $('#sponsorLogoInput').value = '';
+      save();
+      setStatus('Logo sponsor dikembalikan ke default (Logo/vertical.w.png).', 'ok');
+    });
+  }
+
+  /* ================= INIT ================= */
+  buildOverlay();
+  buildEditors();
+  bindPanel();
+  applyMode();
+  applyOverlay();
+  renderPanel(true);
+  try {
+    const raw = localStorage.getItem(KEY);
+    let saveNew = !raw;
+    if (raw) { try { const parsed = JSON.parse(raw); saveNew = !parsed || (+parsed.version || 0) < VERSION; } catch { saveNew = true; } }
+    if (saveNew) { state.rev = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); }
+    lastRaw = localStorage.getItem(KEY) || '';
+  } catch {}
+})();
+</script>
+</body>
+</html>

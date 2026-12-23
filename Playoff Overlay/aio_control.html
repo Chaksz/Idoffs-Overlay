@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS AIO Control Panel</title>
+<style>
+  :root{
+    --bg:#101414;--card:#171d1e;--card2:#202829;--edge:#384243;--accent:#d92027;
+    --text:#f4f4f4;--muted:#aab3b4;--ok:#5ee07a;--err:#ff8585;
+  }
+  *{box-sizing:border-box}
+  html,body{min-height:100%;margin:0}
+  body{background:radial-gradient(1200px 500px at 50% -10%,rgba(217,32,39,.22),transparent 65%),var(--bg);color:var(--text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:18px 16px 40px}
+  .wrap{max-width:920px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  h1{margin:0;font-size:21px;letter-spacing:.01em}
+  h1 span{color:var(--accent)}
+  .pill{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--edge);color:var(--muted)}
+  .intro{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.55}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+  .card{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:10px;background:var(--card)}
+  .card.wide{grid-column:1/-1}
+  h2{margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#e4e9e9}
+  label{display:block;margin:9px 0 4px;color:#b8c0c0;font-size:12px;font-weight:600}
+  input[type=text],input[type=number]{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 14px Arial,sans-serif}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .p1c{color:#f28c28}.p2c{color:#e0312f}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1}
+  button{padding:8px 11px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:700 13px Arial,sans-serif;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.on{background:var(--accent);border-color:var(--accent)}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .score-box{display:flex;align-items:center;gap:6px;margin-top:4px}
+  .score-box button{width:36px;padding:8px 0;font-size:16px}
+  .score-box input{text-align:center}
+  .note{margin:9px 0 0;color:#9da8a9;font-size:12px;line-height:1.55}
+  .note code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#ffcf9e;font:11px Consolas,monospace}
+  .status{min-height:20px;margin-top:12px;font-size:12px;color:var(--ok)}
+  .status.err{color:var(--err)}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
+  .kv:first-of-type{border-top:0}
+  .kv b{color:#fff;font-weight:600;text-align:right}
+  @media(max-width:640px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>IDOFFS <span>AIO Control Panel</span></h1>
+    <span class="pill">Tahap awal · Player &amp; Match</span>
+  </header>
+  <p class="intro">Panel kontrol terpusat sederhana. Perubahan di sini langsung dikirim ke state <b>tournament.html</b> (<code>mcTourneyState</code>) lewat localStorage + BroadcastChannel, sehingga ikut terbaca oleh overlay tournament, pickban (yang tertaut), dan caster panel bagian playoffs.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Nama Pemain</h2>
+      <div class="row">
+        <div>
+          <label class="p1c" for="p1">Player 1</label>
+          <input type="text" id="p1" data-key="p1" autocomplete="off" spellcheck="false" placeholder="Player 1">
+        </div>
+        <div>
+          <label class="p2c" for="p2">Player 2</label>
+          <input type="text" id="p2" data-key="p2" autocomplete="off" spellcheck="false" placeholder="Player 2">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label class="p1c" for="p1Sub">Sub-info Player 1 (opsional)</label>
+          <input type="text" id="p1Sub" data-key="p1Sub" autocomplete="off" placeholder="mis. SEED 1 / HE/HIM">
+        </div>
+        <div>
+          <label class="p2c" for="p2Sub">Sub-info Player 2 (opsional)</label>
+          <input type="text" id="p2Sub" data-key="p2Sub" autocomplete="off" placeholder="mis. SEED 4 / HE/HIM">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="btnSwap">⇄ Tukar P1 / P2</button>
+        <button type="button" id="btnReload">↻ Muat ulang state</button>
+      </div>
+      <p class="note">Mengubah nama pemain otomatis mematikan mode <b>Pemain: Otomatis (JSON)</b> di tournament.html supaya nama manual yang dipakai.</p>
+    </section>
+
+    <section class="card">
+      <h2>Info Match</h2>
+      <label for="eventTitle">Judul event (strip kiri)</label>
+      <input type="text" id="eventTitle" data-key="eventTitle" autocomplete="off">
+      <label for="matchInfo">Info match (strip kanan)</label>
+      <input type="text" id="matchInfo" data-key="matchInfo" autocomplete="off">
+      <label>Format Match (Best of)</label>
+      <div class="seg" id="boSeg">
+        <button type="button" data-bo="1">BO1</button>
+        <button type="button" data-bo="3">BO3</button>
+        <button type="button" data-bo="5">BO5</button>
+        <button type="button" data-bo="7">BO7</button>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <div>
+          <label class="p1c">Skor Player 1</label>
+          <div class="score-box">
+            <button type="button" data-score="p1" data-d="-1" aria-label="Kurangi skor P1">−</button>
+            <input type="number" id="scoreP1" min="0" step="1" value="0">
+            <button type="button" data-score="p1" data-d="1" aria-label="Tambah skor P1">+</button>
+          </div>
+        </div>
+        <div>
+          <label class="p2c">Skor Player 2</label>
+          <div class="score-box">
+            <button type="button" data-score="p2" data-d="-1" aria-label="Kurangi skor P2">−</button>
+            <input type="number" id="scoreP2" min="0" step="1" value="0">
+            <button type="button" data-score="p2" data-d="1" aria-label="Tambah skor P2">+</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Round / game aktif dihitung otomatis dari total skor dan format Best of (sama seperti di tournament.html).</p>
+    </section>
+
+    <section class="card wide">
+      <h2>Status Sinkronisasi</h2>
+      <div class="kv"><span>State</span><b id="stState">mcTourneyState</b></div>
+      <div class="kv"><span>Terakhir diperbarui</span><b id="stTime">-</b></div>
+      <div class="kv"><span>Sumber</span><b id="stSource">-</b></div>
+      <p class="save-status status" id="status" role="status" aria-live="polite"></p>
+      <p class="note">Buka halaman ini di <b>OBS → Docks → Custom Browser Docks</b> dengan URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>, dan pastikan semua Browser Source overlay juga dibuka lewat <b>Local File</b> (<code>file:///</code>) agar sinkron otomatis. Kalau dibuka di Chrome/Edge terpisah, localStorage-nya beda dengan OBS.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const KEY = 'mcTourneyState';
+  const DEFAULTS = {
+    layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+    score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
+    auto: { players: false, seed: false, items: false, splits: false, timer: false }
+  };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(KEY); } catch {}
+
+  function readState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && typeof s === 'object' && !Array.isArray(s)) {
+        const base = Object.assign(clone(DEFAULTS), s);
+        base.score = Object.assign({ p1: 0, p2: 0 }, s.score || {});
+        base.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, s.auto || {});
+        return base;
+      }
+    } catch {}
+    return clone(DEFAULTS);
+  }
+
+  let state = readState();
+  let lastSource = 'awal';
+
+  function setStatus(msg, err = false) {
+    const el = $('#status');
+    el.textContent = msg;
+    el.classList.toggle('err', err);
+  }
+
+  function writeState(patch, sourceLabel) {
+    const base = readState();                       // baca ulang supaya perubahan dari kontrol lain tidak tertimpa
+    const next = Object.assign({}, base, patch);
+    next.score = Object.assign({ p1: 0, p2: 0 }, base.score || {}, patch.score || {});
+    next.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, base.auto || {}, patch.auto || {});
+    const bo = Math.max(1, Math.min(99, Math.floor(+next.bestOf || 3)));
+    const maxWins = Math.max(1, Math.ceil(bo / 2));
+    const w1 = Math.max(0, Math.min(maxWins, Math.floor(+next.score.p1 || 0)));
+    const w2 = Math.max(0, Math.min(maxWins, Math.floor(+next.score.p2 || 0)));
+    next.bestOf = bo;
+    next.score = { p1: w1, p2: w2 };
+    next.round = String(Math.min(w1 + w2 + 1, bo));
+    next.rev = Date.now() + Math.random();
+    state = next;
+    lastSource = sourceLabel || 'panel';
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch (e) {
+      setStatus('Gagal menyimpan: ' + (e.message || e), true);
+      return false;
+    }
+    if (bc) { try { bc.postMessage(next); } catch {} }
+    render(sourceLabel);
+    setStatus('Tersimpan · dikirim ke overlay · ' + new Date().toLocaleTimeString());
+    return true;
+  }
+
+  function render(sourceLabel) {
+    $$('[data-key]').forEach(inp => {
+      if (document.activeElement !== inp) inp.value = state[inp.dataset.key] ?? '';
+    });
+    const bo = +state.bestOf || 3;
+    $$('#boSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bo === bo));
+    const s1 = $('#scoreP1'), s2 = $('#scoreP2');
+    if (document.activeElement !== s1) s1.value = +(state.score?.p1 || 0);
+    if (document.activeElement !== s2) s2.value = +(state.score?.p2 || 0);
+    $('#stTime').textContent = state.rev ? new Date().toLocaleTimeString() : '-';
+    $('#stSource').textContent = lastSource || '-';
+  }
+
+  function applyRemote(next, source) {
+    if (!next || typeof next !== 'object' || Array.isArray(next)) return;
+    if ((next.rev ?? 0) === state.rev) return;
+    const base = Object.assign(clone(DEFAULTS), next);
+    base.score = Object.assign({ p1: 0, p2: 0 }, next.score || {});
+    base.auto = Object.assign({ players: false, seed: false, items: false, splits: false, timer: false }, next.auto || {});
+    state = base;
+    lastSource = source || 'overlay lain';
+    render(lastSource);
+  }
+
+  /* ---- inputs teks ---- */
+  $$('[data-key]').forEach(inp => inp.addEventListener('input', () => {
+    const key = inp.dataset.key;
+    const patch = { [key]: inp.value };
+    if (key === 'p1' || key === 'p2') patch.auto = { players: false };
+    writeState(patch, 'panel');
+  }));
+
+  /* ---- swap ---- */
+  $('#btnSwap').addEventListener('click', () => {
+    writeState({
+      p1: state.p2, p2: state.p1,
+      p1Sub: state.p2Sub, p2Sub: state.p1Sub,
+      score: { p1: state.score?.p2 || 0, p2: state.score?.p1 || 0 },
+      auto: { players: false }
+    }, 'panel');
+  });
+
+  /* ---- best of ---- */
+  $$('#boSeg button').forEach(b => b.addEventListener('click', () => {
+    writeState({ bestOf: +b.dataset.bo }, 'panel');
+  }));
+
+  /* ---- skor ---- */
+  function setScore(p, value) {
+    writeState({ score: Object.assign({ p1: 0, p2: 0 }, state.score, { [p]: value }) }, 'panel');
+  }
+  $$('[data-score]').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.score;
+    setScore(p, (+state.score?.[p] || 0) + (+b.dataset.d));
+  }));
+  $('#scoreP1').addEventListener('input', e => { const v = parseInt(e.target.value, 10); setScore('p1', isNaN(v) ? 0 : v); });
+  $('#scoreP2').addEventListener('input', e => { const v = parseInt(e.target.value, 10); setScore('p2', isNaN(v) ? 0 : v); });
+  $('#scoreP1').addEventListener('blur', () => render());
+  $('#scoreP2').addEventListener('blur', () => render());
+
+  /* ---- reload manual ---- */
+  $('#btnReload').addEventListener('click', () => {
+    const fresh = readState();
+    state = fresh;
+    lastSource = 'muat ulang';
+    render(lastSource);
+    setStatus('State dimuat ulang dari localStorage.');
+  });
+
+  /* ---- sinkron dari tab / overlay lain ---- */
+  if (bc) bc.onmessage = e => { if (e.data && typeof e.data === 'object' && !e.data.live) applyRemote(e.data, 'BroadcastChannel'); };
+  addEventListener('storage', e => {
+    if (e.key !== KEY) return;
+    try { applyRemote(JSON.parse(e.newValue), 'storage event'); } catch {}
+  });
+  setInterval(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      if (raw && (raw.rev ?? 0) !== state.rev) applyRemote(raw, 'polling');
+    } catch {}
+  }, 700);
+
+  render();
+  setStatus('Siap. Perubahan tersimpan otomatis saat diketik.');
+})();
+</script>
+</body>
+</html>

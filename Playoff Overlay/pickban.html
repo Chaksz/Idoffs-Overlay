@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCSR Seed Ban &amp; Pick Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  SEED BAN & PICK — overlay + control panel dalam satu halaman (cara kerja sama dengan tournament.html).
+
+  - Browser Source OBS 1920 x 1080          -> overlay saja (bersih untuk siaran).
+  - Browser Source 1920 x 1500 (Crop Bottom 420) -> overlay di atas + panel kontrol di bawah (klik kanan -> Interact).
+  - Buka di browser biasa / Custom Browser Dock -> preview + panel kontrol.
+  OBS: buka lewat Local File / URL file:///... (tanpa server lokal)
+
+  Nama pemain, skor, BO, judul turnamen bisa otomatis diambil dari tournament.html (opsi "Ikuti tournament.html").
+  Semua jendela sinkron otomatis (BroadcastChannel + localStorage). Opsional: OBS WebSocket.
+-->
+<script>
+  const inOBS = typeof window.obsstudio !== 'undefined';
+  const isObsBottom = () => innerWidth === 1920 && innerHeight > 1080;
+  const isObsSide = () => !isObsBottom() && innerWidth > 1920 && (innerHeight === 1080 || (inOBS && innerHeight >= 1080));
+  const isOverlayOnly = () => !isObsBottom() && !isObsSide() && (
+    (innerWidth === 1920 && innerHeight === 1080) ||
+    (inOBS && innerHeight > 0 && Math.abs(innerWidth / innerHeight - 16 / 9) < 0.06));
+  document.documentElement.classList.toggle('obsbottom', isObsBottom());
+  document.documentElement.classList.toggle('obsside', isObsSide());
+  document.documentElement.classList.toggle('control', !isOverlayOnly() && !isObsSide() && !isObsBottom());
+</script>
+<style>
+  @font-face{font-family:'MinecraftTen';src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'Minecraft';src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --font:'Plus Jakarta Sans',system-ui,sans-serif;
+    --mc-ten:'MinecraftTen','Silkscreen',monospace;
+    --pixel:'Minecraft','Silkscreen',monospace;
+    --panel:rgba(12,4,6,.76);
+    --hairline:rgba(255,255,255,.10);
+    --grass:#d92027; --crimson-dark:#8f1116;
+    --gold:#ffb347; --text:#fff; --muted:#d7b8b6;
+    --p1:#f28c28; --p2:#e0312f; --ban:#ff4d4d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
+  body{font-family:var(--font);font-weight:600;color:var(--text)}
+
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    display:flex;flex-direction:column;
+    background-image:linear-gradient(rgba(12,4,6,.80),rgba(12,4,6,.88)), url('background.png'), radial-gradient(ellipse at 50% 30%,#3a0a10,#0d0204 70%);
+    background-size:auto,cover,cover;background-position:center;
+  }
+  .stage.clear{background:transparent}
+
+  /* ---------- Top bar (sama seperti tournament.html) ---------- */
+  .topbar{height:80px;flex:none;display:flex;flex-direction:column;border-bottom:2px solid var(--grass);background:rgba(0,0,0,.35)}
+  .top-strip{
+    height:22px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+    background:linear-gradient(90deg,var(--crimson-dark),var(--grass) 50%,var(--crimson-dark));
+    font-family:var(--pixel);font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-shadow:1px 1px 0 rgba(0,0,0,.7);
+  }
+  .top-main{flex:1;display:grid;grid-template-columns:1fr 360px 1fr;align-items:center;background:rgba(0,0,0,.45)}
+  .player-bar{display:flex;align-items:center;gap:14px;height:100%;padding:0 20px;min-width:0;position:relative;transition:background .25s}
+  .player-bar.p2{flex-direction:row-reverse}
+  .player-bar .headimg{width:40px;height:40px;flex:none;image-rendering:pixelated;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+  .pname{
+    font-family:var(--mc-ten);font-size:28px;letter-spacing:.03em;text-transform:uppercase;
+    text-shadow:2px 2px 0 rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .score-pips{display:flex;align-items:center;gap:7px;margin-left:auto}
+  .player-bar.p2 .score-pips{margin-left:0;margin-right:auto;flex-direction:row-reverse}
+  .pip{width:13px;height:13px;border:2px solid rgba(255,255,255,.55)}
+  .player-bar.p1 .pip.win{background:var(--p1);border-color:var(--p1);box-shadow:0 0 8px rgba(242,140,40,.65)}
+  .player-bar.p2 .pip.win{background:var(--p2);border-color:var(--p2);box-shadow:0 0 8px rgba(224,49,47,.65)}
+  .player-bar.turn.p1{background:linear-gradient(90deg,rgba(242,140,40,.28),transparent)}
+  .player-bar.turn.p2{background:linear-gradient(270deg,rgba(224,49,47,.30),transparent)}
+  .player-bar.turn::after{
+    content:"";position:absolute;bottom:0;height:3px;left:0;right:0;
+    background:var(--pc);box-shadow:0 0 10px var(--pc);animation:blink 1.2s ease-in-out infinite;
+  }
+  .player-bar.p1{--pc:var(--p1)} .player-bar.p2{--pc:var(--p2)}
+  .center-tag{
+    height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:rgba(0,0,0,.38);border-left:1px solid var(--hairline);border-right:1px solid var(--hairline);
+  }
+  .center-tag .ct-main{font-family:var(--mc-ten);font-size:26px;color:var(--gold);text-shadow:2px 2px 0 #000;letter-spacing:.05em}
+  .center-tag .ct-sub{font-family:var(--pixel);font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+
+  /* ---------- Judul ---------- */
+  .title-row{flex:none;height:112px;display:flex;align-items:center;justify-content:center;gap:28px}
+  .title-row .rule{flex:0 0 220px;height:2px;background:linear-gradient(90deg,transparent,var(--grass))}
+  .title-row .rule.r{background:linear-gradient(270deg,transparent,var(--grass))}
+  .title{
+    font-family:var(--mc-ten);font-size:58px;letter-spacing:.06em;line-height:1;text-transform:uppercase;
+    text-shadow:3px 3px 0 #000, 0 0 30px rgba(217,32,39,.45);
+  }
+  .title .acc{color:var(--grass)}
+  .title-sub{font-family:var(--pixel);font-size:13px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-top:8px}
+
+  /* ---------- Kartu seed ---------- */
+  .cards{flex:none;height:520px;display:flex;justify-content:center;align-items:stretch;gap:22px;padding:0 60px}
+  .card{
+    flex:1 1 0;max-width:290px;position:relative;display:flex;flex-direction:column;
+    background:rgba(0,0,0,.55);border:3px solid rgba(255,255,255,.14);
+    box-shadow:0 10px 30px rgba(0,0,0,.55);transition:transform .3s,border-color .3s,box-shadow .3s,opacity .3s;
+  }
+  .card .img{flex:1;position:relative;overflow:hidden;background:#1a0a0c center/cover no-repeat;transition:filter .4s}
+  .card .img::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.85))}
+  .card .num{
+    position:absolute;top:10px;left:10px;z-index:2;width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.7);border:2px solid rgba(255,255,255,.25);font-family:var(--pixel);font-size:16px;
+  }
+  .card .sname{
+    position:absolute;left:0;right:0;bottom:12px;z-index:2;padding:0 12px;text-align:center;
+    font-family:var(--mc-ten);font-size:27px;line-height:1.1;text-transform:uppercase;letter-spacing:.03em;text-shadow:2px 2px 0 #000;
+  }
+  .card .status{
+    flex:none;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    background:rgba(0,0,0,.6);border-top:2px solid rgba(255,255,255,.08);text-align:center;padding:0 10px;
+  }
+  .card .st-main{font-family:var(--mc-ten);font-size:24px;letter-spacing:.06em;text-transform:uppercase;text-shadow:2px 2px 0 #000;color:rgba(255,255,255,.35)}
+  .card .st-by{font-family:var(--pixel);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .badge{
+    position:absolute;top:10px;right:10px;z-index:3;padding:5px 10px;
+    font-family:var(--mc-ten);font-size:18px;letter-spacing:.05em;text-shadow:1px 1px 0 #000;background:var(--cc);
+    box-shadow:0 2px 8px rgba(0,0,0,.6);
+  }
+  .card .stamp{
+    position:absolute;left:50%;top:44%;z-index:3;transform:translate(-50%,-50%) rotate(-14deg);
+    padding:6px 18px;border:5px solid var(--ban);color:var(--ban);background:rgba(0,0,0,.55);
+    font-family:var(--mc-ten);font-size:44px;letter-spacing:.08em;text-shadow:2px 2px 0 #000;display:none;
+  }
+  .card .win{
+    position:absolute;left:10px;right:10px;top:54px;z-index:3;text-align:center;display:none;
+    padding:5px 8px;background:rgba(0,0,0,.75);border:2px solid var(--wc);
+    font-family:var(--pixel);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#fff;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .card.won .win{display:block}
+
+  /* status: ban */
+  .card.ban{border-color:rgba(255,77,77,.45);opacity:.9}
+  .card.ban .img{filter:grayscale(1) brightness(.4)}
+  .card.ban .stamp{display:block}
+  .card.ban .st-main{color:var(--ban)}
+  .card.ban .sname{color:rgba(255,255,255,.55);text-decoration:line-through;text-decoration-thickness:3px}
+  /* status: pick / decider */
+  .card.pick, .card.decider{border-color:var(--cc);box-shadow:0 0 0 1px var(--cc),0 0 28px color-mix(in srgb,var(--cc) 55%,transparent),0 10px 30px rgba(0,0,0,.55);transform:translateY(-10px)}
+  .card.pick .st-main, .card.decider .st-main{color:var(--cc)}
+  .card.by-p1{--cc:var(--p1)} .card.by-p2{--cc:var(--p2)} .card.decider{--cc:var(--gold)}
+  .card.decider .badge{color:#1a0a0c;text-shadow:none}
+  /* sedang dipilih: kartu bebas berdenyut halus */
+  .stage.choosing .card.free{border-color:rgba(255,255,255,.28)}
+  .stage.choosing .card.free .st-main{color:rgba(255,255,255,.55)}
+  /* slot "?" (belum dipilih) */
+  .card.mystery{--mc:rgba(255,255,255,.35);border-style:dashed;border-color:rgba(255,255,255,.18);background:rgba(0,0,0,.45)}
+  .card.mystery.who-p1{--mc:var(--p1)} .card.mystery.who-p2{--mc:var(--p2)} .card.mystery.who-x{--mc:var(--gold)}
+  .card.mystery .img{
+    display:flex;align-items:center;justify-content:center;
+    background:repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 18px,transparent 18px 36px),radial-gradient(circle at 50% 45%,rgba(217,32,39,.22),transparent 65%);
+  }
+  .card.mystery .img::after{display:none}
+  .card.mystery .q{
+    font-family:var(--mc-ten);font-size:210px;line-height:1;color:rgba(255,255,255,.16);
+    text-shadow:6px 6px 0 rgba(0,0,0,.6);transform:translateY(8px);
+  }
+  .card.mystery .st-main{color:color-mix(in srgb,var(--mc) 55%,transparent)}
+  .card.mystery.now{border-style:solid;border-color:var(--mc);box-shadow:0 0 0 1px var(--mc),0 0 32px color-mix(in srgb,var(--mc) 50%,transparent);transform:translateY(-10px)}
+  .card.mystery.now .q{color:var(--mc);text-shadow:6px 6px 0 #000,0 0 40px var(--mc);animation:qpulse 1.3s ease-in-out infinite}
+  .card.mystery.now .st-main{color:var(--mc)}
+  .card.mystery.now .st-by{animation:blink 1.2s ease-in-out infinite}
+  @keyframes qpulse{50%{transform:translateY(8px) scale(1.08);opacity:.75}}
+  /* sisa seed (tampilan slot) */
+  .pool-lbl{font-family:var(--pixel);font-size:13px;letter-spacing:.14em;color:var(--muted);margin-right:6px;white-space:nowrap}
+  .pool-chip{
+    display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 6px;min-width:0;
+    background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.12);
+    font-family:var(--mc-ten);font-size:20px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;
+  }
+  .pool-chip i{width:40px;height:40px;flex:none;background:#1a0a0c center/cover no-repeat;border:1px solid rgba(255,255,255,.2)}
+  .card.fresh{animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+  .card.ban.fresh .stamp{animation:stamp .45s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.05) translateY(-10px)}100%{}}
+  @keyframes stamp{0%{transform:translate(-50%,-50%) rotate(-14deg) scale(2.4);opacity:0}100%{transform:translate(-50%,-50%) rotate(-14deg) scale(1);opacity:1}}
+  @keyframes blink{50%{opacity:.35}}
+
+  /* ---------- Urutan langkah ---------- */
+  .seq{flex:none;height:96px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 60px;margin-top:22px}
+  .step{
+    min-width:0;flex:0 1 200px;height:64px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 12px;
+    background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.1);border-left:5px solid var(--sc);position:relative;
+  }
+  .step.who-p1{--sc:var(--p1)} .step.who-p2{--sc:var(--p2)} .step.who-x{--sc:var(--gold)}
+  .step .s-top{display:flex;align-items:center;gap:6px;font-family:var(--pixel);font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden}
+  .step .s-top b{color:var(--sc);font-weight:400}
+  .step .s-main{font-family:var(--mc-ten);font-size:19px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .step.t-ban .s-type{color:var(--ban)}
+  .step.t-pick .s-type{color:#5ee07a}
+  .step.t-decider .s-type{color:var(--gold)}
+  .step.todo .s-main{color:rgba(255,255,255,.3)}
+  .step.done{background:rgba(0,0,0,.62)}
+  .step.now{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 22%,rgba(0,0,0,.6));transform:scale(1.06);box-shadow:0 0 18px color-mix(in srgb,var(--sc) 45%,transparent)}
+  .step.now .s-main{color:#fff;animation:blink 1.2s ease-in-out infinite}
+  .step-arrow{color:rgba(255,255,255,.25);font-family:var(--pixel);font-size:14px;flex:none}
+
+  /* ---------- Bawah: logo | banner aksi | sponsor ---------- */
+  .bottom{flex:1;display:grid;grid-template-columns:340px 1fr 340px;align-items:center;gap:30px;padding:0 60px 26px}
+  .side-box{height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+  .side-box img{max-width:100%;max-height:120px;object-fit:contain}
+  .side-box .lbl{font-family:var(--pixel);font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .side-box .txt{font-family:var(--mc-ten);font-size:30px;text-shadow:2px 2px 0 #000}
+  .logo-text{font-family:var(--mc-ten);font-size:56px;line-height:1;letter-spacing:.05em;
+    text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 4px 0 #4a4a4a,0 6px 0 #000}
+  .logo-text .id-red{color:#e0312f}
+  .banner{
+    height:150px;display:flex;align-items:center;gap:24px;padding:0 30px;position:relative;
+    background:rgba(0,0,0,.6);border:2px solid var(--bc,rgba(255,255,255,.15));
+    box-shadow:0 0 30px color-mix(in srgb,var(--bc,transparent) 35%,transparent);
+  }
+  .banner.who-p1{--bc:var(--p1)} .banner.who-p2{--bc:var(--p2)} .banner.who-x{--bc:var(--gold)}
+  .banner .b-head{width:92px;height:92px;flex:none;image-rendering:pixelated;box-shadow:0 4px 12px rgba(0,0,0,.6)}
+  .banner .b-text{flex:1;min-width:0}
+  .banner .b-small{font-family:var(--pixel);font-size:13px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  .banner .b-big{font-family:var(--mc-ten);font-size:46px;line-height:1.1;text-transform:uppercase;text-shadow:3px 3px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .banner .b-big .who{color:var(--bc)}
+  .banner .b-big .act-ban{color:var(--ban)} .banner .b-big .act-pick{color:#5ee07a} .banner .b-big .act-decider{color:var(--gold)}
+  .banner .b-timer{
+    flex:none;width:130px;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.12);
+  }
+  .banner .b-timer .tv{font-family:var(--mc-ten);font-size:46px;color:#fff;text-shadow:2px 2px 0 #000;font-variant-numeric:tabular-nums}
+  .banner .b-timer .tl{font-family:var(--pixel);font-size:10px;letter-spacing:.1em;color:var(--muted)}
+  .banner .b-timer.low .tv{color:var(--ban);animation:blink .6s steps(2) infinite}
+  .banner .order{display:flex;gap:12px;margin-top:8px;flex-wrap:nowrap;overflow:hidden}
+  .banner .order .g{
+    flex:0 1 auto;min-width:0;padding:5px 12px;background:rgba(255,255,255,.06);border-left:4px solid var(--gc);
+    font-family:var(--pixel);font-size:15px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .banner .order .g b{color:var(--gc);font-weight:400;margin-right:6px}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{display:none}
+  html.control, html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control #cp{display:block}
+  html.control .preview-wrap{
+    position:relative;margin:16px 16px 0;max-width:1280px;overflow:hidden;border:1px solid #4a1a1f;border-radius:10px;
+    background:repeating-conic-gradient(#1c0a0c 0 25%, #0e0405 0 50%) 0 0/24px 24px;
+  }
+  html.control .preview-wrap .stage{position:absolute;left:0;top:0;transform-origin:0 0}
+  .preview-label{display:none;margin:12px 16px 0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#d7a7a3}
+  html.control .preview-label{display:block}
+  html.obsside, html.obsside body{width:100%;height:1080px;overflow:hidden;background:transparent}
+  html.obsside #cp{display:block;position:fixed;left:1920px;top:0;right:0;height:1080px;overflow-y:auto;background:#140607;border-left:4px solid #e0312f;padding:16px 18px 40px}
+  html.obsbottom, html.obsbottom body{width:1920px;height:100%;overflow:hidden;background:transparent}
+  html.obsbottom #cp{display:block;position:fixed;left:0;top:1080px;width:1920px;bottom:0;overflow-y:auto;background:#140607;border-top:4px solid #e0312f;padding:14px 18px 40px}
+  html.obsbottom #cp::before, html.obsside #cp::before{
+    content:"PANEL KONTROL — area ini di-crop di OBS, tidak tampil di siaran";
+    display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#d7a7a3;margin-bottom:8px
+  }
+  #cp{
+    --card:#21090c; --card-2:#2d0d11; --cline:#4a1a1f; --accent:#e0312f; --ok:#4cc46a;
+    font-size:14px;padding:16px;min-width:320px;color:var(--text)
+  }
+  #cp h1{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #cp .status{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--card-2);color:var(--muted)}
+  #cp .status.ok{color:var(--ok)} #cp .status.err{color:#ff7070}
+  #cp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px;align-items:start}
+  #cp .pcard{background:var(--card);border:1px solid var(--cline);border-radius:10px;padding:14px}
+  #cp .pcard.wide{grid-column:1 / -1}
+  #cp h2{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  #cp label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+  #cp input[type=text], #cp input[type=password], #cp input[type=number]{width:100%;background:var(--card-2);border:1px solid var(--cline);border-radius:6px;color:var(--text);padding:8px 10px;font:inherit;font-weight:600}
+  #cp input:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{font:inherit;font-weight:700;border:1px solid var(--cline);background:var(--card-2);color:var(--text);border-radius:6px;padding:8px 12px;cursor:pointer}
+  #cp button:hover:not(:disabled){border-color:var(--accent)}
+  #cp button:disabled{opacity:.35;cursor:default}
+  #cp button.primary, #cp button.on{background:var(--accent);border-color:var(--accent)}
+  #cp .seg{display:flex;gap:6px;flex-wrap:wrap} #cp .seg button{flex:1}
+  #cp .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  #cp .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #cp .check{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--text);cursor:pointer}
+  #cp .p1c{color:var(--p1)} #cp .p2c{color:var(--p2)}
+  #cp .now-step{font-size:20px;font-weight:800;padding:10px 14px;border-radius:8px;background:var(--card-2);border-left:6px solid var(--sc,#888)}
+  #cp .now-step.who-p1{--sc:var(--p1)} #cp .now-step.who-p2{--sc:var(--p2)} #cp .now-step.who-x{--sc:var(--gold)}
+  #cp .act-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+  #cp .act-row button{padding:14px 8px;font-size:16px;font-weight:800;border-width:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cp .act-row .p1b{border-color:var(--p1)} #cp .act-row .p2b{border-color:var(--p2)} #cp .act-row .xb{border-color:var(--gold)}
+  #cp .act-row .p1b.on{background:var(--p1);color:#1a0a0c} #cp .act-row .p2b.on{background:var(--p2)} #cp .act-row .xb.on{background:var(--gold);color:#1a0a0c}
+  #cp .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  #cp .pick-btn{position:relative;height:110px;padding:0;overflow:hidden;background:#000 center/cover no-repeat;border:2px solid var(--cline);display:flex;align-items:flex-end}
+  #cp .pick-btn span{width:100%;padding:18px 8px 8px;background:linear-gradient(transparent,rgba(0,0,0,.9));font-weight:800;text-align:left}
+  #cp .pick-btn small{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:800;background:rgba(0,0,0,.75)}
+  #cp .pick-btn.used{filter:grayscale(.85) brightness(.55)}
+  #cp .pick-btn:not(:disabled):hover{border-color:#fff}
+  #cp table{width:100%;border-collapse:collapse}
+  #cp td{padding:4px 3px;vertical-align:middle}
+  #cp .games td{border-top:1px solid var(--cline);padding:7px 3px}
+  #cp .games button{padding:5px 9px;font-size:12px}
+  #cp .seed-rows input{padding:6px 8px}
+</style>
+</head>
+<body>
+<div class="preview-label">PREVIEW OVERLAY (LIVE) — di OBS (1920×1080) hanya bagian ini yang tampil</div>
+<div class="preview-wrap" id="previewWrap">
+<div class="stage" id="stage">
+  <div class="topbar">
+    <div class="top-strip"><span data-bind="eventTitle"></span><span data-bind="matchInfo"></span></div>
+    <div class="top-main">
+      <div class="player-bar p1" id="barP1">
+        <img class="headimg" data-player="p1" alt="">
+        <span class="pname" data-bind="p1"></span>
+        <div class="score-pips" id="pipsP1"></div>
+      </div>
+      <div class="center-tag"><div class="ct-main">BAN &amp; PICK</div><div class="ct-sub" id="ctSub"></div></div>
+      <div class="player-bar p2" id="barP2">
+        <img class="headimg" data-player="p2" alt="">
+        <span class="pname" data-bind="p2"></span>
+        <div class="score-pips" id="pipsP2"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="title-row">
+    <div class="rule"></div>
+    <div><div class="title">SEED <span class="acc">BAN</span> &amp; <span class="acc">PICK</span></div><div class="title-sub" id="titleSub"></div></div>
+    <div class="rule r"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div class="seq" id="seq"></div>
+
+  <div class="bottom">
+    <div class="side-box" id="logoBox"></div>
+    <div class="banner" id="banner"></div>
+    <div class="side-box" id="sponsorBox"></div>
+  </div>
+</div>
+</div><!-- /preview-wrap -->
+
+<!-- ================= CONTROL PANEL ================= -->
+<div id="cp">
+  <h1>Seed Ban &amp; Pick — Control Panel <span class="status" id="cpStatus">lokal</span></h1>
+  <div class="grid">
+    <div class="pcard wide">
+      <h2>Giliran sekarang</h2>
+      <div class="seg" id="modeSeg" style="margin-bottom:10px">
+        <button data-mode="free">Mode Bebas (tombol)</button>
+        <button data-mode="seq">Mode Urutan (otomatis)</button>
+      </div>
+      <div class="seg" id="viewSeg" style="margin-bottom:10px">
+        <button data-view="slots">Kartu: Berurutan ( ? )</button>
+        <button data-view="pool">Kartu: Semua seed terlihat</button>
+      </div>
+      <div class="act-row" id="actRow">
+        <button data-act="p1:ban" class="p1b">P1 BAN</button>
+        <button data-act="p1:pick" class="p1b">P1 PICK</button>
+        <button data-act="decider" class="xb">DECIDER</button>
+        <button data-act="p2:pick" class="p2b">P2 PICK</button>
+        <button data-act="p2:ban" class="p2b">P2 BAN</button>
+      </div>
+      <div class="now-step" id="nowStep"></div>
+      <p class="note" id="nowNote"></p>
+      <div class="pick-grid" id="pickGrid"></div>
+      <div class="actions">
+        <button id="btnUndo">↶ Undo</button>
+        <button id="btnResetPB">Reset ban &amp; pick</button>
+        <span style="flex:1"></span>
+        <button class="primary" id="btnTurn">Mulai timer giliran</button>
+        <button id="btnTurnStop">Stop timer</button>
+      </div>
+    </div>
+
+    <div class="pcard">
+      <h2>Format (untuk Mode Urutan)</h2>
+      <div class="seg" id="presetSeg"></div>
+      <label>Urutan langkah (A = pemain yang mulai, B = lawannya)</label>
+      <input type="text" data-field="seq" placeholder="A-BAN B-BAN A-PICK B-PICK A-BAN DECIDER">
+      <p class="note" id="seqNote"></p>
+      <label>Yang mulai duluan (A)</label>
+      <div class="seg" id="firstSeg">
+        <button data-first="p1" class="p1c">Player 1</button>
+        <button data-first="p2" class="p2c">Player 2</button>
+      </div>
+      <label>Timer giliran (detik, 0 = sembunyikan)</label>
+      <input type="number" data-field="turnSec" min="0" max="600">
+    </div>
+
+    <div class="pcard">
+      <h2>Urutan Game &amp; Pemenang</h2>
+      <table class="games"><tbody id="gamesBody"></tbody></table>
+      <p class="note">Pemenang tampil di kartu seed. Kalau "Ikuti tournament.html" aktif, skor di bar atas ikut skor di tournament.html.</p>
+    </div>
+
+    <div class="pcard">
+      <h2>Pemain &amp; Turnamen</h2>
+      <label class="check"><input type="checkbox" id="linkChk"> Ikuti tournament.html (nama, skor, BO, judul, seed type)</label>
+      <p class="note" id="linkNote"></p>
+      <div class="row">
+        <div><label class="p1c">Player 1</label><input type="text" data-field="p1"></div>
+        <div><label class="p2c">Player 2</label><input type="text" data-field="p2"></div>
+      </div>
+      <div class="row">
+        <div><label>Judul (strip kiri)</label><input type="text" data-field="eventTitle"></div>
+        <div><label>Info match (strip kanan)</label><input type="text" data-field="matchInfo"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="clearChk"> Background transparan (pakai background scene OBS sendiri)</label>
+    </div>
+
+    <div class="pcard">
+      <h2>Pool Seed</h2>
+      <table class="seed-rows"><tbody id="seedRows"></tbody></table>
+      <div class="actions">
+        <button id="btnAddSeed">+ Tambah seed</button>
+        <button id="btnDefSeeds">Pool default</button>
+      </div>
+      <p class="note">Gambar: path di folder overlay, mis. <b>seeds/village.jpg</b>. Mengubah pool akan me-reset ban &amp; pick.</p>
+    </div>
+
+    <div class="pcard">
+      <h2>Logo &amp; Sponsor</h2>
+      <label>Gambar logo (kosongkan untuk teks)</label><input type="text" data-field="logoImg">
+      <label>Teks logo</label><input type="text" data-field="logoText">
+      <div class="row">
+        <div><label>Label sponsor</label><input type="text" data-field="sponsorLabel"></div>
+        <div><label>Teks sponsor</label><input type="text" data-field="sponsor"></div>
+      </div>
+      <label>Gambar sponsor (opsional)</label><input type="text" data-field="sponsorImg">
+    </div>
+
+    <div class="pcard">
+      <h2>OBS WebSocket (opsional)</h2>
+      <p class="note">Hanya kalau overlay di OBS tidak ikut berubah. Aktifkan di OBS: <b>Tools → WebSocket Server Settings</b>.</p>
+      <div class="row">
+        <div><label>Port</label><input type="text" id="wsPort" value="4455"></div>
+        <div><label>Password</label><input type="password" id="wsPass" placeholder="kosong jika tanpa auth"></div>
+      </div>
+      <div class="actions"><button id="btnWs">Hubungkan</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =================== STATE =================== */
+const KEY = 'mcPickBanState';
+const TOURNEY_KEY = 'mcTourneyState';
+const DEFAULT_SEEDS = [
+  { name: 'Village',         img: 'seeds/village.jpg' },
+  { name: 'Shipwreck',       img: 'seeds/shipwreck.jpg' },
+  { name: 'Desert Temple',   img: 'seeds/desert_temple.jpg' },
+  { name: 'Ruined Portal',   img: 'seeds/ruined_portal.jpg' },
+  { name: 'Jungle Temple',   img: 'seeds/jungle_temple.jpg' },
+  { name: 'Buried Treasure', img: 'seeds/buried_treasure.jpg' }
+];
+// Preset untuk pool 6 seed. Total langkah = jumlah seed.
+const PRESETS = [
+  { name: 'BO1', bo: 1, seq: 'A-BAN B-BAN A-BAN B-BAN A-BAN DECIDER' },
+  { name: 'BO3', bo: 3, seq: 'A-BAN B-BAN A-PICK B-PICK A-BAN DECIDER' },
+  { name: 'BO5', bo: 5, seq: 'A-BAN B-BAN A-PICK B-PICK A-PICK DECIDER' },
+  { name: 'BO5 (1 ban)', bo: 5, seq: 'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER' }
+];
+const DEFAULT = {
+  p1: 'Player 1', p2: 'Player 2', score: { p1: 0, p2: 0 }, bestOf: 3,
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+  linkTourney: true, clearBg: false,
+  seeds: DEFAULT_SEEDS, seq: PRESETS[1].seq, first: 'p1',
+  cardView: 'slots',      // 'slots' = kartu terisi berurutan (belum dipilih = "?"), 'pool' = semua seed terlihat
+  mode: 'free',           // 'free' = operator pilih aksi lewat tombol, 'seq' = ikut urutan langkah
+  pending: null,          // mode bebas: aksi yang sedang dipilih { type, by }
+  actions: [],            // [{ seed, type: 'ban'|'pick'|'decider', by: 'p1'|'p2'|null }]
+  winners: {},            // { seedIndex: 'p1'|'p2' }
+  turnSec: 30, turn: { running: false, end: 0 },
+  logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
+  sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: '',
+  rev: 0
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const merge = s => Object.assign(clone(DEFAULT), s && typeof s === 'object' ? s : {});
+let state = (() => { try { return merge(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); } })();
+const readTourney = () => { try { return JSON.parse(localStorage.getItem(TOURNEY_KEY)) || null; } catch { return null; } };
+let tourney = readTourney();
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(KEY) : null;
+const tbc = ('BroadcastChannel' in window) ? new BroadcastChannel(TOURNEY_KEY) : null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let renderPanel = () => {};
+
+// nilai yang dipakai: dari tournament.html kalau ditautkan, selain itu milik halaman ini
+// (mode "otomatis JSON" di tournament.html tidak ikut; yang dipakai nama manual di sana)
+function V(k){
+  if (state.linkTourney && tourney && ['p1','p2','eventTitle','matchInfo','bestOf','score'].includes(k) && tourney[k] != null && tourney[k] !== '') return tourney[k];
+  return state[k];
+}
+
+/* ---- logika ban & pick ---- */
+function parseSeq(str){
+  return String(str || '').toUpperCase().split(/[\s,>|]+/).filter(Boolean).map(tok => {
+    if (/DEC/.test(tok)) return { who: null, type: 'decider' };
+    const who = /^B/.test(tok) ? 'B' : /^A/.test(tok) ? 'A' : null;
+    const type = /PICK/.test(tok) ? 'pick' : /BAN/.test(tok) ? 'ban' : null;
+    return who && type ? { who, type } : null;
+  }).filter(Boolean);
+}
+const other = p => p === 'p1' ? 'p2' : 'p1';
+function steps(){
+  const a = state.first === 'p2' ? 'p2' : 'p1';
+  return parseSeq(state.seq).map(s => ({ ...s, by: s.who === 'A' ? a : s.who === 'B' ? other(a) : null }));
+}
+const usedSet = () => new Set(state.actions.map(x => x.seed));
+const freeSeeds = () => { const u = usedSet(); return state.seeds.map((_, i) => i).filter(i => !u.has(i)); };
+const isFree = () => state.mode !== 'seq';
+const currentStep = () => isFree() ? (state.pending && freeSeeds().length ? { ...state.pending } : null) : (steps()[state.actions.length] || null);
+function seedStatus(i){ return state.actions.find(x => x.seed === i) || null; }
+function gameOrder(){ return state.actions.filter(x => x.type !== 'ban'); }
+function autoDecider(){
+  // langkah DECIDER + tinggal 1 seed -> isi otomatis
+  const st = currentStep(), free = freeSeeds();
+  if (!isFree() && st && st.type === 'decider' && free.length === 1) state.actions.push({ seed: free[0], type: 'decider', by: null });
+}
+const pname = p => p ? (V(p) || p.toUpperCase()) : 'Decider';
+const typeLabel = { ban: 'BAN', pick: 'PICK', decider: 'DECIDER' };
+
+/* ---- sinkron seed type ke tournament.html ----
+   Seed yang di-pick (atau decider) untuk game yang sedang aktif otomatis ditulis ke state
+   tournament.html (`mcTourneyState`.seed). Game aktif = game pertama yang belum ada pemenangnya;
+   kalau semua sudah selesai = game terakhir. Saat pick di-undo/reset sampai habis, seed type
+   dikembalikan ke nilai sebelumnya. */
+function currentGameSeedName(){
+  const order = gameOrder();
+  if (!order.length) return '';
+  const w = state.winners || {};
+  const cur = order.find(a => !w[a.seed]) || order[order.length - 1];
+  return String(state.seeds[cur.seed]?.name || '').trim();
+}
+let autoSeedTracking = null;   // { applied, previous }
+function pushTourneySeed(seedName){
+  const base = readTourney();
+  if (!base || typeof base !== 'object') return null;
+  if (base.seed === seedName && base.auto?.seed === false) return null;
+  // auto.seed dimatikan supaya seed dari JSON tidak menimpa seed hasil pick
+  const next = { ...base, seed: seedName, auto: { ...(base.auto || {}), seed: false }, rev: Date.now() + Math.random() };
+  tourney = next;
+  try { localStorage.setItem(TOURNEY_KEY, JSON.stringify(next)); } catch {}
+  if (tbc) { try { tbc.postMessage(next); } catch {} }
+  return next;
+}
+function syncTourneySeed(){
+  if (!state.linkTourney) return null;
+  const name = currentGameSeedName();
+  const base = readTourney();
+  if (!base || typeof base !== 'object') return null;
+  if (!name) {
+    if (autoSeedTracking && base.seed === autoSeedTracking.applied) {
+      const prev = autoSeedTracking.previous || 'Random Seed';
+      autoSeedTracking = null;
+      return pushTourneySeed(prev);
+    }
+    return null;
+  }
+  if (base.seed === name && base.auto?.seed === false) {
+    if (!autoSeedTracking) autoSeedTracking = { applied: name, previous: base.seed };
+    return null;
+  }
+  const previous = autoSeedTracking && autoSeedTracking.applied === base.seed ? autoSeedTracking.previous : base.seed;
+  autoSeedTracking = { applied: name, previous };
+  return pushTourneySeed(name);
+}
+
+/* ---- mode tampilan ---- */
+function fitMode(){
+  const bottom = isObsBottom(), side = isObsSide() || bottom, control = !isOverlayOnly() && !side;
+  document.documentElement.classList.toggle('obsbottom', bottom);
+  document.documentElement.classList.toggle('obsside', isObsSide());
+  document.documentElement.classList.toggle('control', control);
+  const wrap = document.getElementById('previewWrap'), stage = document.getElementById('stage');
+  if (control) {
+    const s = wrap.clientWidth / 1920;
+    stage.style.transform = `scale(${s})`; wrap.style.height = Math.round(1080 * s) + 'px';
+  } else if (!side && (innerWidth !== 1920 || innerHeight !== 1080)) {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transformOrigin = '0 0'; stage.style.transform = `scale(${s})`; wrap.style.height = '';
+  } else { stage.style.transform = ''; wrap.style.height = ''; }
+}
+addEventListener('resize', fitMode);
+
+/* =================== OVERLAY =================== */
+{
+  const $ = s => document.querySelector(s);
+  const stage = $('#stage');
+  let lastHeads = '', lastCount = -1, lastFresh = Infinity;
+  const head = name => 'https://mc-heads.net/avatar/' + encodeURIComponent((name || 'MHF_Steve').trim()) + '/64';
+  function loadHeads(){
+    const key = V('p1') + '|' + V('p2'); if (key === lastHeads) return; lastHeads = key;
+    document.querySelectorAll('.headimg').forEach(img => {
+      img.onerror = () => { img.onerror = null; img.src = head('MHF_Steve'); };
+      img.src = head(V(img.dataset.player));
+    });
+  }
+  function turnLeft(){ const t = state.turn; return t && t.running ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : null; }
+
+  function render(){
+    const s = state, st = currentStep(), order = gameOrder(), all = steps();
+    const fresh = s.actions.length > lastCount && lastCount >= 0 ? s.actions[s.actions.length - 1]?.seed : null;
+    lastCount = s.actions.length;
+    stage.classList.toggle('clear', !!s.clearBg);
+    stage.classList.toggle('choosing', !!st);
+    for (const k of ['p1','p2','eventTitle','matchInfo'])
+      document.querySelectorAll(`[data-bind="${k}"]`).forEach(el => el.textContent = V(k) ?? '');
+
+    // skor
+    const bo = +V('bestOf') || 3, pips = Math.max(1, Math.ceil(bo / 2)), sc = V('score') || {};
+    for (const [id, p] of [['pipsP1','p1'],['pipsP2','p2']])
+      $('#' + id).innerHTML = Array.from({ length: pips }, (_, i) => `<span class="pip${i < +(sc[p] || 0) ? ' win' : ''}"></span>`).join('');
+    $('#ctSub').textContent = 'BEST OF ' + bo + ' · ' + s.seeds.length + ' SEEDS';
+    const nFree = freeSeeds().length;
+    $('#titleSub').textContent = isFree()
+      ? (nFree ? `${nFree} seed tersisa` : 'Ban & pick selesai')
+      : st ? `Langkah ${s.actions.length + 1} / ${all.length}` : (all.length ? 'Ban & pick selesai' : '');
+    $('#barP1').classList.toggle('turn', st?.by === 'p1');
+    $('#barP2').classList.toggle('turn', st?.by === 'p2');
+
+    // kartu seed yang sudah/akan diisi
+    const seedCard = (i, a, numLabel, isFresh) => {
+      const seed = s.seeds[i], gi = a && a.type !== 'ban' ? order.indexOf(a) + 1 : 0, w = a ? s.winners?.[i] : null;
+      const cls = ['card', a ? a.type : 'free', a?.by ? 'by-' + a.by : '', w && a.type !== 'ban' ? 'won' : '', isFresh ? 'fresh' : ''].join(' ');
+      const main = !a ? (st ? 'Tersedia' : '—') : typeLabel[a.type];
+      const by = !a ? '' : a.type === 'decider' ? 'Seed penentu' : (a.type === 'ban' ? 'Di-ban ' : 'Dipilih ') + pname(a.by);
+      return `<div class="${cls}" style="${w ? `--wc:var(--${w})` : ''}">
+        <div class="img" style="background-image:url('${esc(encodeURI(seed.img || ''))}')"><div class="sname">${esc(seed.name)}</div></div>
+        <div class="num">${numLabel}</div>
+        ${gi ? `<div class="badge">GAME ${gi}</div>` : ''}
+        <div class="stamp">BANNED</div>
+        <div class="win">✔ WIN · ${esc(pname(w))}</div>
+        <div class="status"><div class="st-main">${esc(main)}</div>${by ? `<div class="st-by">${esc(by)}</div>` : ''}</div>
+      </div>`;
+    };
+    const slots = s.cardView !== 'pool';
+    stage.classList.toggle('slots', slots);
+    if (slots) {
+      // slot berurutan: slot ke-n = aksi ke-n. Belum diisi = kartu "?"
+      $('#cards').innerHTML = s.seeds.map((_, n) => {
+        const a = s.actions[n];
+        if (a) return seedCard(a.seed, a, n + 1, n === s.actions.length - 1 && s.actions.length > lastFresh);
+        const isNow = n === s.actions.length && st;
+        const exp = isNow ? st : (!isFree() ? all[n] : null);   // mode urutan: slot sudah tahu siapa & apa
+        const who = exp ? (exp.by || 'x') : 'none';
+        return `<div class="card mystery who-${who}${isNow ? ' now' : ''}">
+          <div class="img"><div class="q">?</div></div>
+          <div class="num">${n + 1}</div>
+          <div class="status"><div class="st-main">${exp ? esc(typeLabel[exp.type]) : '?'}</div>${exp ? `<div class="st-by">${exp.by ? esc(pname(exp.by)) : 'Seed penentu'}${isNow ? ' · memilih…' : ''}</div>` : ''}</div>
+        </div>`;
+      }).join('');
+    } else {
+      $('#cards').innerHTML = s.seeds.map((_, i) => seedCard(i, seedStatus(i), i + 1, fresh === i)).join('');
+    }
+    lastFresh = s.actions.length;
+
+    // bawah kartu: tampilan slot -> sisa seed; tampilan pool -> urutan langkah
+    if (slots) {
+      const rest = freeSeeds();
+      $('#seq').innerHTML = rest.length
+        ? `<span class="pool-lbl">SISA SEED</span>` + rest.map(i => `<div class="pool-chip"><i style="background-image:url('${esc(encodeURI(s.seeds[i].img || ''))}')"></i>${esc(s.seeds[i].name)}</div>`).join('')
+        : `<span class="pool-lbl">SEMUA SEED SUDAH DIPILIH</span>`;
+    } else {
+    // mode bebas: riwayat aksi (+ aksi yang sedang dipilih); mode urutan: semua langkah
+    const list = isFree() ? [...s.actions, ...(st ? [st] : [])] : all;
+    $('#seq').innerHTML = list.map((x, i) => {
+      const done = s.actions[i], who = x.by || 'x', state_ = done ? 'done' : i === s.actions.length ? 'now' : 'todo';
+      const main = done ? s.seeds[done.seed]?.name : state_ === 'now' ? 'Memilih…' : '—';
+      return (i ? '<span class="step-arrow">›</span>' : '') +
+        `<div class="step who-${who} t-${x.type} ${state_}">
+          <div class="s-top">${x.by ? `<b>${esc(pname(x.by))}</b>` : '<b>—</b>'}<span class="s-type">${typeLabel[x.type]}</span></div>
+          <div class="s-main">${esc(main || '—')}</div></div>`;
+    }).join('');
+    }
+
+    // banner
+    const bn = $('#banner'), left = turnLeft();
+    if (st) {
+      bn.className = 'banner who-' + (st.by || 'x');
+      const timer = left != null && +s.turnSec > 0 ? `<div class="b-timer${left <= 5 ? ' low' : ''}"><div class="tv" id="turnVal">${left}</div><div class="tl">DETIK</div></div>` : '';
+      bn.innerHTML = st.by
+        ? `<img class="b-head headimg" data-player="${st.by}" alt="" src="${head(V(st.by))}">
+           <div class="b-text"><div class="b-small">Sekarang giliran</div>
+           <div class="b-big"><span class="who">${esc(pname(st.by))}</span> · <span class="act-${st.type}">${st.type === 'ban' ? 'BAN' : 'PICK'} SEED</span></div></div>${timer}`
+        : `<div class="b-text"><div class="b-small">Langkah terakhir</div><div class="b-big"><span class="act-decider">DECIDER SEED</span></div></div>${timer}`;
+    } else if (isFree() ? order.length > 0 : (all.length && s.actions.length >= all.length)) {
+      bn.className = 'banner who-x';
+      bn.innerHTML = `<div class="b-text"><div class="b-small">Urutan game</div><div class="order">${order.map((a, i) =>
+        `<div class="g" style="--gc:${a.by ? `var(--${a.by})` : 'var(--gold)'}"><b>G${i + 1}</b>${esc(s.seeds[a.seed]?.name)}</div>`).join('') || '<div class="g">—</div>'}</div></div>`;
+    } else {
+      bn.className = 'banner';
+      const last = s.actions[s.actions.length - 1];
+      bn.innerHTML = last
+        ? `<div class="b-text"><div class="b-small">Aksi terakhir</div><div class="b-big"><span class="who" style="color:var(--${last.by || 'gold'})">${esc(pname(last.by))}</span> · <span class="act-${last.type}">${typeLabel[last.type]}</span> ${esc(s.seeds[last.seed]?.name)}</div></div>`
+        : `<div class="b-text"><div class="b-small">Bersiap</div><div class="b-big">Ban &amp; pick segera dimulai</div></div>`;
+    }
+
+    // logo & sponsor
+    const lt = (s.logoText || '').trim();
+    $('#logoBox').innerHTML = s.logoImg ? `<img src="${esc(encodeURI(s.logoImg))}" alt="">`
+      : `<div class="logo-text">${lt.toUpperCase() === 'IDOFFS' ? '<span class="id-red">ID</span>OFFS' : esc(lt)}</div>`;
+    $('#sponsorBox').innerHTML = (s.sponsorImg || s.sponsor)
+      ? `${s.sponsorLabel ? `<div class="lbl">${esc(s.sponsorLabel)}</div>` : ''}${s.sponsorImg ? `<img src="${esc(encodeURI(s.sponsorImg))}" alt="">` : `<div class="txt">${esc(s.sponsor)}</div>`}`
+      : '';
+    lastHeads = ''; loadHeads();
+  }
+  window.renderOverlay = render;
+
+  function apply(s){ if (s && typeof s === 'object' && (s.rev ?? 0) !== state.rev) { state = merge(s); render(); renderPanel(); } }
+  function applyTourney(t){
+    if (!t || typeof t !== 'object') return;
+    if (JSON.stringify(t) === JSON.stringify(tourney)) return;
+    tourney = t; render(); renderPanel();
+  }
+  if (bc) bc.onmessage = e => apply(e.data);
+  if (tbc) tbc.onmessage = e => { if (!e.data?.live) applyTourney(e.data); };
+  addEventListener('storage', e => { try { if (e.key === KEY) apply(JSON.parse(e.newValue)); if (e.key === TOURNEY_KEY) applyTourney(JSON.parse(e.newValue)); } catch {} });
+  setInterval(() => { try { apply(JSON.parse(localStorage.getItem(KEY))); applyTourney(JSON.parse(localStorage.getItem(TOURNEY_KEY))); } catch {} }, 500);
+  addEventListener('mcPickBanState', e => {
+    let d = e.detail; try { if (typeof d === 'string') d = JSON.parse(d); } catch {}
+    apply(d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {}
+  });
+
+  render();
+  // timer giliran: update angka saja tiap 200 ms
+  setInterval(() => {
+    const el = document.getElementById('turnVal'), left = turnLeft();
+    if (!el || left == null) return;
+    if (+el.textContent !== left) { el.textContent = left; el.parentElement.classList.toggle('low', left <= 5); }
+  }, 200);
+}
+
+/* =================== CONTROL PANEL =================== */
+{
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  let ws = null, wsReady = false, wsId = 0;
+
+  function save(){
+    state.rev = Date.now() + Math.random();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    if (bc) bc.postMessage(state);
+    syncTourneySeed();   // seed yang sedang di-pick -> seed type di tournament.html
+    window.renderOverlay();
+    if (wsReady) {
+      ws.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId: 'r' + (++wsId),
+        requestData: { vendorName: 'obs-browser', requestType: 'emit_event', requestData: { event_name: 'mcPickBanState', event_data: state } } } }));
+      const t = readTourney();
+      if (t && typeof t === 'object') ws.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId: 'r' + (++wsId),
+        requestData: { vendorName: 'obs-browser', requestType: 'emit_event', requestData: { event_name: 'mcTourneyState', event_data: t } } } }));
+    }
+  }
+  const commit = () => { save(); renderAll(); };
+
+  // ---- field teks ----
+  $$('[data-field]').forEach(inp => inp.addEventListener('input', () => {
+    const k = inp.dataset.field;
+    state[k] = inp.type === 'number' ? Math.max(0, +inp.value || 0) : inp.value;
+    if (k === 'seq' && !isFree()) { state.actions = state.actions.slice(0, steps().length); }
+    save(); if (k !== 'seq') renderAll(); else { renderNow(); renderPresets(); renderSeqNote(); renderGrid(); }
+  }));
+  function renderFields(){ $$('[data-field]').forEach(inp => { if (document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? ''; }); }
+
+  // ---- format ----
+  $('#presetSeg').innerHTML = PRESETS.map((p, i) => `<button data-preset="${i}">${p.name}</button>`).join('');
+  $('#presetSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-preset]'); if (!b) return;
+    const p = PRESETS[+b.dataset.preset];
+    if (state.actions.length && !confirm('Ganti format akan me-reset ban & pick. Lanjut?')) return;
+    state.seq = p.seq; state.bestOf = p.bo; state.mode = 'seq'; state.pending = null; state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; commit();
+  });
+  function renderPresets(){ $$('[data-preset]').forEach(b => b.classList.toggle('on', !isFree() && PRESETS[+b.dataset.preset].seq === state.seq)); }
+  function renderSeqNote(){
+    const n = steps().length, m = state.seeds.length, picks = steps().filter(s => s.type !== 'ban').length;
+    $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan.` +
+      (n !== m ? ` <span style="color:#ffb347">Jumlah langkah sebaiknya sama dengan jumlah seed (${m}).</span>` : '');
+  }
+  $$('#firstSeg button').forEach(b => b.addEventListener('click', () => { state.first = b.dataset.first; commit(); }));
+
+  // ---- pilih seed ----
+  // ---- mode & tombol aksi ----
+  $$('#modeSeg button').forEach(b => b.addEventListener('click', () => {
+    if (state.mode === b.dataset.mode) return;
+    if (state.actions.length && !confirm('Ganti mode akan me-reset ban & pick. Lanjut?')) return;
+    state.mode = b.dataset.mode; state.pending = null; state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; commit();
+  }));
+  $$('#viewSeg button').forEach(b => b.addEventListener('click', () => { state.cardView = b.dataset.view; commit(); }));
+  $('#actRow').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const [x, t] = b.dataset.act.split(':');
+    const p = t ? { type: t, by: x } : { type: 'decider', by: null };
+    const same = state.pending && state.pending.type === p.type && state.pending.by === p.by;
+    state.pending = same ? null : p;     // klik lagi = batal
+    state.turn = state.pending && +state.turnSec > 0 && state.turn.running ? { running: true, end: Date.now() + state.turnSec * 1000 } : state.turn;
+    commit();
+  });
+  function renderNow(){
+    const st = currentStep(), el = $('#nowStep'), free = isFree();
+    $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === (free ? 'free' : 'seq')));
+    $('#actRow').style.display = free ? '' : 'none';
+    $$('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.view === (state.cardView === 'pool' ? 'pool' : 'slots')));
+    $$('#actRow [data-act]').forEach(b => {
+      const [x, t] = b.dataset.act.split(':');
+      b.textContent = t ? `${pname(x)} ${typeLabel[t]}` : 'DECIDER';
+      b.classList.toggle('on', !!state.pending && (t ? state.pending.by === x && state.pending.type === t : state.pending.type === 'decider'));
+      b.disabled = !freeSeeds().length;
+    });
+    el.className = 'now-step who-' + (st ? (st.by || 'x') : 'x');
+    if (free) {
+      el.innerHTML = !freeSeeds().length ? '✔ Semua seed sudah terisi'
+        : st ? `<span class="${st.by ? st.by + 'c' : ''}">${esc(pname(st.by))}</span> — ${typeLabel[st.type]} → klik seed-nya`
+        : 'Pilih aksi dulu (tombol di atas)';
+      $('#nowNote').textContent = 'Klik tombol aksi (tampil di overlay sebagai giliran), lalu klik seed. Urutan bebas — P1 pick lalu P2 pick, dst.';
+    } else {
+      el.innerHTML = st
+        ? `Langkah ${state.actions.length + 1}/${steps().length}: <span class="${st.by ? st.by + 'c' : ''}">${esc(pname(st.by))}</span> — ${typeLabel[st.type]}`
+        : steps().length ? '✔ Ban & pick selesai' : 'Isi urutan langkah di kartu Format';
+      $('#nowNote').textContent = 'Klik seed untuk menerapkan langkah sekarang. Decider terisi otomatis saat tinggal 1 seed. Urutan diatur di kartu Format.';
+    }
+  }
+  function renderGrid(){
+    const st = currentStep();
+    $('#pickGrid').innerHTML = state.seeds.map((seed, i) => {
+      const a = seedStatus(i);
+      const tag = a ? `${typeLabel[a.type]}${a.by ? ' · ' + esc(pname(a.by)) : ''}` : '';
+      return `<button class="pick-btn${a ? ' used' : ''}" data-seed="${i}" ${a || !st ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
+        ${tag ? `<small>${tag}</small>` : ''}<span>${i + 1}. ${esc(seed.name)}</span></button>`;
+    }).join('');
+    $('#btnUndo').disabled = !state.actions.length;
+  }
+  $('#pickGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-seed]'); if (!b || b.disabled) return;
+    const st = currentStep(); if (!st) return;
+    state.actions.push({ seed: +b.dataset.seed, type: st.type, by: st.by });
+    if (isFree()) { state.pending = null; state.turn = { running: false, end: 0 }; commit(); return; }
+    autoDecider();
+    // timer giliran otomatis lanjut ke giliran berikutnya kalau sedang jalan
+    if (state.turn.running) state.turn = currentStep() && +state.turnSec > 0 ? { running: true, end: Date.now() + state.turnSec * 1000 } : { running: false, end: 0 };
+    commit();
+  });
+  $('#btnUndo').addEventListener('click', () => {
+    const a = state.actions.pop();
+    if (!isFree() && a && a.type === 'decider' && state.actions.length) state.actions.pop();   // decider otomatis ikut langkah sebelumnya
+    if (a) delete state.winners[a.seed];
+    commit();
+  });
+  $('#btnResetPB').addEventListener('click', () => {
+    if (!confirm('Reset semua ban, pick, dan pemenang?')) return;
+    state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; state.pending = null; state.turn = { running: false, end: 0 }; commit();
+  });
+  $('#btnTurn').addEventListener('click', () => { if (+state.turnSec > 0) { state.turn = { running: true, end: Date.now() + state.turnSec * 1000 }; commit(); } });
+  $('#btnTurnStop').addEventListener('click', () => { state.turn = { running: false, end: 0 }; commit(); });
+
+  // ---- urutan game & pemenang ----
+  function renderGames(){
+    const order = gameOrder();
+    $('#gamesBody').innerHTML = order.length ? order.map((a, i) => {
+      const w = state.winners?.[a.seed];
+      return `<tr><td><b>Game ${i + 1}</b></td><td>${esc(state.seeds[a.seed]?.name)}<br><small style="color:var(--muted)">${a.type === 'decider' ? 'Decider' : 'Pick ' + esc(pname(a.by))}</small></td>
+        <td style="text-align:right;white-space:nowrap">
+          <button data-win="p1" data-s="${a.seed}" class="${w === 'p1' ? 'on' : ''}">${esc(pname('p1'))}</button>
+          <button data-win="p2" data-s="${a.seed}" class="${w === 'p2' ? 'on' : ''}">${esc(pname('p2'))}</button></td></tr>`;
+    }).join('') : '<tr><td class="note">Belum ada seed yang dipilih.</td></tr>';
+  }
+  $('#gamesBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-win]'); if (!b) return;
+    state.winners = state.winners || {};
+    if (state.winners[b.dataset.s] === b.dataset.win) delete state.winners[b.dataset.s]; else state.winners[b.dataset.s] = b.dataset.win;
+    // skor lokal mengikuti jumlah kemenangan (dipakai kalau tidak ditautkan ke tournament.html)
+    const ws_ = Object.values(state.winners);
+    state.score = { p1: ws_.filter(x => x === 'p1').length, p2: ws_.filter(x => x === 'p2').length };
+    commit();
+  });
+
+  // ---- pemain / link ----
+  $('#linkChk').addEventListener('change', e => { state.linkTourney = e.target.checked; commit(); });
+  $('#clearChk').addEventListener('change', e => { state.clearBg = e.target.checked; commit(); });
+  function renderLink(){
+    $('#linkChk').checked = !!state.linkTourney; $('#clearChk').checked = !!state.clearBg;
+    const on = state.linkTourney && tourney;
+    const nextSeed = currentGameSeedName();
+    $('#linkNote').innerHTML = !state.linkTourney ? 'Nama di bawah dipakai.'
+      : tourney
+        ? `Dari tournament.html: <b>${esc(V('p1'))}</b> vs <b>${esc(V('p2'))}</b> · BO${esc(V('bestOf'))}. Kolom di bawah diabaikan.` +
+          (nextSeed ? ` Seed game aktif: <b>${esc(nextSeed)}</b> → otomatis mengubah seed type di tournament.html.` : '')
+        : 'Belum ada data tournament.html di browser ini — sementara pakai nama di bawah.';
+    $$('[data-field="p1"],[data-field="p2"],[data-field="eventTitle"],[data-field="matchInfo"]').forEach(i => i.style.opacity = on ? .45 : 1);
+    $$('#firstSeg button').forEach(b => { b.classList.toggle('on', b.dataset.first === state.first); b.textContent = pname(b.dataset.first); });
+  }
+
+  // ---- pool seed ----
+  function renderSeeds(){
+    $('#seedRows').innerHTML = state.seeds.map((s, i) => `<tr>
+      <td style="width:28px;color:var(--muted)">${i + 1}</td>
+      <td><input type="text" data-si="${i}" data-sk="name" value="${esc(s.name)}"></td>
+      <td><input type="text" data-si="${i}" data-sk="img" value="${esc(s.img)}" placeholder="seeds/....jpg"></td>
+      <td><button data-sdel="${i}" title="Hapus">✕</button></td></tr>`).join('');
+  }
+  $('#seedRows').addEventListener('input', e => {
+    const t = e.target; if (t.dataset.si == null) return;
+    state.seeds[t.dataset.si][t.dataset.sk] = t.value; save(); renderGrid(); renderGames();
+  });
+  const resetPool = () => { state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; state.pending = null; };
+  $('#seedRows').addEventListener('click', e => {
+    const b = e.target.closest('[data-sdel]'); if (!b) return;
+    if (state.actions.length && !confirm('Menghapus seed akan me-reset ban & pick. Lanjut?')) return;
+    state.seeds.splice(+b.dataset.sdel, 1); resetPool(); commit();
+  });
+  $('#btnAddSeed').addEventListener('click', () => { state.seeds.push({ name: 'Seed', img: '' }); resetPool(); commit(); });
+  $('#btnDefSeeds').addEventListener('click', () => {
+    if (state.actions.length && !confirm('Kembalikan pool default? Ban & pick akan di-reset.')) return;
+    state.seeds = clone(DEFAULT_SEEDS); resetPool(); commit();
+  });
+
+  // ---- OBS WebSocket (v5) ----
+  const status = $('#cpStatus');
+  const sha256b64 = async str => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))));
+  const setStatus = (t, c) => { status.textContent = t; status.className = 'status ' + (c || ''); };
+  $('#btnWs').addEventListener('click', () => {
+    if (ws) { ws.close(); return; }
+    const port = $('#wsPort').value.trim() || '4455', pass = $('#wsPass').value;
+    localStorage.setItem(KEY + ':wsPort', port);
+    setStatus('menghubungkan OBS…');
+    ws = new WebSocket('ws://127.0.0.1:' + port);
+    ws.onmessage = async ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.op === 0) {
+        const d = { rpcVersion: 1 };
+        if (msg.d.authentication) {
+          if (!crypto.subtle) { setStatus('auth tidak didukung di sini — matikan password OBS', 'err'); ws.close(); return; }
+          const { challenge, salt } = msg.d.authentication;
+          d.authentication = await sha256b64(await sha256b64(pass + salt) + challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d }));
+      } else if (msg.op === 2) { wsReady = true; setStatus('OBS terhubung ✓', 'ok'); $('#btnWs').textContent = 'Putuskan'; save(); }
+      else if (msg.op === 7 && msg.d.requestStatus && !msg.d.requestStatus.result) setStatus('OBS menolak: ' + (msg.d.requestStatus.comment || msg.d.requestStatus.code), 'err');
+    };
+    ws.onclose = e => { wsReady = false; ws = null; $('#btnWs').textContent = 'Hubungkan'; setStatus(e.code === 4009 ? 'password OBS salah' : 'lokal', e.code === 4009 ? 'err' : ''); };
+    ws.onerror = () => setStatus('OBS WebSocket tidak bisa dihubungi', 'err');
+  });
+  $('#wsPort').value = localStorage.getItem(KEY + ':wsPort') || '4455';
+
+  // shortcut: Ctrl+Z = undo
+  document.addEventListener('keydown', e => { if (e.target.matches('input')) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('#btnUndo').click(); } });
+
+  function renderAll(){ renderFields(); renderNow(); renderGrid(); renderGames(); renderLink(); renderPresets(); renderSeqNote(); if (!$('#seedRows').contains(document.activeElement)) renderSeeds(); }
+  renderPanel = renderAll;
+  renderAll();
+}
+fitMode();
+</script>
+</body>
+</html>

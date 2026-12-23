@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Playoff Bracket Overlay</title>
+<script>
+  // Deteksi mode SEBELUM render supaya tidak ada kedipan kontrol di OBS.
+  // overlay  : 1920x1080 persis / ?overlay / Browser Source OBS  -> hanya overlay
+  // stacked  : Browser Source OBS 1920x1500 (atau >1080) -> overlay di atas 1920x1080, panel kontrol di sisa tinggi (mis. 420px)
+  // control  : ukuran lain (browser biasa / Custom Browser Dock) -> preview + panel kontrol
+  (function(){
+    var q=new URLSearchParams(location.search),w=innerWidth,h=innerHeight,m;
+    if(q.has('overlay'))m='overlay';
+    else if(q.has('control'))m='control';
+    else if(q.has('stack')||q.has('stacked'))m='stacked';
+    else if(window.obsstudio&&h>1080)m='stacked';
+    else if(w===1920&&h===1080)m='overlay';
+    else if(window.obsstudio)m='overlay';
+    else m='control';
+    var c=document.documentElement.classList;
+    c.toggle('overlay-only',m==='overlay');c.toggle('stacked',m==='stacked');c.toggle('control',m==='control');
+  })();
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{
+    --ink:#f7f5f2;
+    --muted:#b8adab;
+    --red:#d92027;
+    --red-dark:#781317;
+    --gold:#ffb347;
+    --line:rgba(255,255,255,.14);
+    --panel:rgba(10,12,13,.88);
+    --pixel:Minecraft,monospace;
+    --display:MinecraftTen,Impact,sans-serif;
+    --stage-background:linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%),url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{width:100%;height:100%;margin:0}
+  body{overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+  img{display:block}
+
+  /* ================= OVERLAY 1920x1080 ================= */
+  .pv{width:100%;height:100%;overflow:hidden;background:transparent}
+  .stage{
+    position:relative;width:1920px;height:1080px;overflow:hidden;
+    padding:34px 56px 30px;background:var(--stage-background);
+    transform-origin:top left;
+  }
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:108px minmax(0,1fr) 84px;gap:18px}
+
+  /* Header */
+  .event-bar{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;
+    padding:0 24px;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--red);
+  }
+  .event-kicker{display:flex;align-items:center;gap:10px;font:12px var(--pixel);letter-spacing:.09em;color:#d9d4d0;text-transform:uppercase}
+  .kicker-dot{width:9px;height:9px;flex:none;display:inline-block;background:var(--red);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .heading{margin-top:5px;min-width:0}
+  .heading h1{display:flex;align-items:baseline;gap:14px;font:400 42px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  .heading .title-sep{color:rgba(255,255,255,.45)}
+  .heading .accent-word{color:var(--red)}
+  .header-right{display:flex;align-items:center;gap:22px;min-width:0}
+  .header-note{max-width:380px;font:11px/1.45 var(--pixel);letter-spacing:.07em;color:var(--muted);text-align:right;text-transform:uppercase}
+  .brand-logo{flex:none;width:200px;height:auto;max-height:58px;object-fit:contain}
+
+  /* ================= BRACKET ================= */
+  .bracket{position:relative;width:1808px;height:788px}
+  .bracket-lines{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:visible}
+  .bracket-lines path{fill:none;stroke:rgba(255,255,255,.2);stroke-width:2;stroke-linejoin:round;stroke-linecap:square;transition:stroke .2s,opacity .2s}
+  .bracket-lines path.active{stroke:var(--red);stroke-width:3}
+  .bracket-lines path.loser{stroke-dasharray:7 7;stroke:rgba(255,255,255,.16)}
+  .bracket-lines path.loser.active{stroke:#ff8a8d;stroke-dasharray:7 7;stroke-width:2}
+  .bracket-lines path.gold.active{stroke:var(--gold)}
+
+  .match-card{
+    position:absolute;z-index:1;height:140px;display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(90deg,rgba(9,10,12,.94),rgba(17,6,9,.89));
+    border:1px solid var(--line);border-left:4px solid rgba(255,255,255,.2);
+    box-shadow:0 10px 24px rgba(0,0,0,.32);
+  }
+  .match-card.ready{border-left-color:#ff5a5f;box-shadow:0 0 0 1px rgba(217,32,39,.22),0 10px 24px rgba(0,0,0,.34)}
+  .match-card.done{border-left-color:var(--red);background:linear-gradient(90deg,rgba(20,8,10,.95),rgba(13,7,10,.9))}
+  .match-card[data-match="final"].ready,.match-card[data-match="final"].done{border-left-color:var(--red);box-shadow:0 0 0 1px rgba(217,32,39,.4),0 14px 32px rgba(0,0,0,.45)}
+  .match-card[data-match="final"] .match-head .m-label{color:#fff}
+  .match-head{
+    height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:0 12px;background:rgba(0,0,0,.42);border-bottom:1px solid var(--line);
+    font:10px var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;
+  }
+  .match-head .m-label{overflow:hidden;text-overflow:ellipsis;color:#e7ddda}
+  .match-head .m-status{flex:none;font-size:9px;color:#948583}
+  .match-card.ready .m-status{color:#ff7a7d}
+  .match-card.done .m-status{color:var(--gold)}
+  .match-body{flex:1;display:grid;grid-template-rows:1fr 1fr;min-height:0}
+  .slot{
+    position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) 14px;align-items:center;gap:11px;
+    padding:0 12px;min-width:0;min-height:0;border-top:1px solid rgba(255,255,255,.06);
+  }
+  .slot:first-child{border-top:0}
+  .slot .ava{position:relative;width:38px;height:38px;flex:none;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.2)}
+  .slot .ava img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+  .slot .ava-fb{display:none;position:absolute;inset:0;place-items:center;font:400 20px/1 var(--display);color:#c9a3a1;background:rgba(255,255,255,.05)}
+  .slot.empty .ava img{display:none}
+  .slot.empty .ava-fb{display:grid}
+  .slot .pname{overflow:hidden;font:400 25px/1 var(--display);letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#d8cfcc;text-shadow:1px 1px 0 rgba(0,0,0,.6)}
+  .slot .pname.len-m{font-size:20px}
+  .slot .pname.len-s{font-size:17px}
+  .slot .win-mark{width:0;height:0;justify-self:end;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid var(--red);opacity:0}
+  .slot.winner{background:linear-gradient(90deg,rgba(217,32,39,.45),rgba(217,32,39,.05))}
+  .slot.winner:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--red)}
+  .slot.winner .pname{color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.7)}
+  .slot.winner .ava{border-color:#ff5a5f}
+  .slot.winner .win-mark{opacity:1}
+  .slot.loser .pname{color:#a99d9b;opacity:.7}
+  .slot.loser .ava{opacity:.5;filter:saturate(.65)}
+  .slot.empty .pname{color:#8f807e;letter-spacing:.04em}
+
+  /* 3rd Place Match: frame lebih kecil & redup supaya Grand Final tetap paling menonjol */
+  .match-card.compact{height:112px;background:linear-gradient(90deg,rgba(9,10,12,.86),rgba(17,6,9,.8));border-left-color:rgba(255,255,255,.28);box-shadow:0 6px 16px rgba(0,0,0,.26)}
+  .match-card.compact.ready{border-left-color:rgba(255,255,255,.45);box-shadow:0 6px 16px rgba(0,0,0,.26)}
+  .match-card.compact.done{border-left-color:#b98282;background:linear-gradient(90deg,rgba(16,8,10,.9),rgba(12,7,10,.84));box-shadow:0 6px 16px rgba(0,0,0,.26)}
+  .match-card.compact .match-head{height:24px;padding:0 10px;font-size:9px}
+  .match-card.compact .match-head .m-label{color:#c9bbb8}
+  .match-card.compact .match-head .m-status{font-size:8px}
+  .match-card.compact .slot{grid-template-columns:30px minmax(0,1fr) 12px;gap:8px;padding:0 10px}
+  .match-card.compact .slot .ava{width:30px;height:30px}
+  .match-card.compact .slot .ava-fb{font-size:16px}
+  .match-card.compact .slot .pname{font-size:20px}
+  .match-card.compact .slot .pname.len-m{font-size:16px}
+  .match-card.compact .slot .pname.len-s{font-size:14px}
+  .match-card.compact .slot .win-mark{border-top-width:5px;border-bottom-width:5px;border-left-width:8px}
+  .match-card.compact .slot.winner{background:linear-gradient(90deg,rgba(217,32,39,.3),rgba(217,32,39,.03))}
+  .match-card.compact .slot.winner .ava{border-color:#c96a6d}
+  .match-card.compact .slot.loser .pname{color:#948886}
+  .match-card.compact .slot.empty .pname{color:#7d7070}
+
+  /* Champion showcase */
+  .champion-card{
+    position:absolute;z-index:1;left:1428px;top:252px;width:380px;height:284px;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;
+    background:radial-gradient(circle at 50% 0%,rgba(255,179,71,.24),transparent 62%),linear-gradient(150deg,rgba(21,11,9,.95),rgba(12,7,9,.92));
+    border:1px solid rgba(255,179,71,.42);border-top:4px solid var(--gold);box-shadow:0 12px 30px rgba(0,0,0,.42);
+  }
+  .champion-card.decided{box-shadow:0 0 0 1px rgba(255,179,71,.28),0 14px 36px rgba(0,0,0,.5)}
+  .champ-tag{font:12px var(--pixel);letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+  .champ-avatar-wrap{position:relative;width:114px;height:114px;padding:5px;background:rgba(0,0,0,.45);border:2px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .champ-avatar{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+  .champ-fallback{display:none;position:absolute;inset:5px;place-items:center;font:400 54px/1 var(--display);color:var(--gold);background:rgba(255,255,255,.05)}
+  .champion-card.empty .champ-avatar{display:none}
+  .champion-card.empty .champ-fallback{display:grid}
+  .champ-name{max-width:336px;overflow:hidden;font:400 40px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.75)}
+  .champ-name.len-m{font-size:32px}
+  .champ-name.len-s{font-size:27px}
+  .champion-card.empty .champ-name{color:#8f807e;text-shadow:none}
+  .champ-sub{font:10px var(--pixel);letter-spacing:.1em;color:#c7b09a;text-transform:uppercase}
+
+  /* Footer */
+  .footer{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 22px;
+    background:linear-gradient(90deg,var(--red-dark),var(--red) 50%,var(--red-dark));
+    border:1px solid rgba(255,255,255,.1);font-family:var(--pixel);text-transform:uppercase;
+  }
+  .footer-side span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
+  .footer-side strong{display:block;font-size:15px;font-weight:400;letter-spacing:.03em;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+  .footer-right{text-align:right}
+  .footer-right strong{text-transform:none}
+  .footer-sponsor{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;max-width:820px}
+  .sponsor-lbl{font:10px var(--pixel);letter-spacing:.08em;color:rgba(255,255,255,.74);white-space:nowrap}
+  .sponsor-name{max-width:470px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
+  .sponsor-logo{max-width:360px;max-height:56px;object-fit:contain}
+
+  /* ================= MODE TAMPILAN ================= */
+  .preview-label{display:none}
+  html.overlay-only #cp,html.overlay-only .preview-label{display:none}
+
+  /* OBS Interact (1920x1500): overlay tetap 1920x1080 di atas, kontrol mengisi sisa tinggi (420px, scroll internal)
+     di luar canvas OBS 1920x1080. Halaman utama tidak ikut scroll agar siaran tidak bergeser. */
+  html.stacked,html.stacked body{width:1920px;height:100vh;overflow:hidden;background:transparent}
+  html.stacked #pv{width:1920px;height:1080px}
+  html.stacked #cp{display:block;width:100%;height:calc(100vh - 1080px);min-height:0;overflow-y:auto;overflow-x:hidden;padding:20px 30px 22px;background:#140607;border-top:3px solid var(--red);font-size:15px}
+
+  /* Mode browser / OBS Custom Browser Dock: preview diskalakan + panel kontrol */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#140607}
+  html.control body{display:block}
+  html.control .preview-label{display:block;width:min(calc(100vw - 32px),1280px);margin:14px auto 0;font:800 11px Arial,sans-serif;letter-spacing:.06em;color:#d7a7a3;text-transform:uppercase}
+  html.control #pv{position:relative;width:min(calc(100vw - 32px),1280px);height:auto;aspect-ratio:16/9;margin:10px auto 0;overflow:hidden;border:1px solid #4a1a1f;border-radius:10px;background:repeating-conic-gradient(#1c0a0c 0 25%,#0e0405 0 50%) 0 0/24px 24px}
+  html.control #pv .stage{position:absolute;left:0;top:0}
+  html.control #cp{display:block;min-height:calc(100vh - 60px);padding:22px 16px 36px;background:#140607}
+
+  /* ================= CONTROL PANEL ================= */
+  #cp{
+    --card:#21090c;--card-2:#2d0d11;--cline:#4a1a1f;--accent:#e0312f;--accent-2:#ffb347;--ok:#4cc46a;
+    display:none;color:#f4f4f4;font:14px/1.45 Arial,Helvetica,sans-serif;
+  }
+  .cp-inner{max-width:1280px;margin:0 auto}
+  html.stacked .cp-inner{max-width:none}
+  #cp h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:20px}
+  .cp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:12px}
+  .cp-intro{margin:4px 0 0;max-width:1180px;font-size:12.5px;line-height:1.55;color:#bda9a7}
+  html.stacked #cp h1{font-size:20px}
+  html.stacked .cp-intro{font-size:13px;margin-top:3px}
+  .status{padding:3px 10px;border-radius:99px;background:var(--card-2);color:#ffb347;font:600 11px Arial,sans-serif;letter-spacing:0;text-transform:none}
+  .status.ok{color:var(--ok)} .status.err{color:#ff8585}
+  .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  html.stacked .control-grid{grid-template-columns:1.02fr 1.14fr 1fr .9fr;gap:14px}
+  #cp .card{min-width:0;padding:14px 16px;border:1px solid var(--cline);border-radius:10px;background:var(--card)}
+  html.stacked #cp .card{padding:16px 16px}
+  #cp .card h2{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#d9b8b5}
+  html.stacked #cp .card h2{font-size:13px;margin-bottom:12px}
+  #cp label{display:block;margin:8px 0 4px;font-size:11.5px;font-weight:600;color:#c2a5a2}
+  html.stacked #cp label{margin:8px 0 4px;font-size:12px}
+  #cp input[type=text]{width:100%;min-width:0;padding:7px 10px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:600 13px Arial,sans-serif}
+  html.stacked #cp input[type=text]{padding:8px 10px;font-size:13.5px}
+  #cp input[type=text]:focus{outline:2px solid var(--accent);border-color:transparent}
+  #cp input[type=file]{width:100%;color:#b9a7a5;font:11px Arial,sans-serif}
+  #cp input[type=color]{width:52px;height:32px;padding:2px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp button{padding:7px 11px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp .note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#a58f8d}
+  #cp code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.32);color:#ffcf9e;font:11px Consolas,monospace}
+  .mode-seg{display:flex;gap:8px;margin-bottom:10px}
+  .mode-seg button{flex:1;padding:9px 11px}
+  .mode-seg button.on{border-color:var(--accent);background:var(--accent)}
+  .bracket-sub{margin:0 0 10px;font-size:11.5px;color:#b79c99}
+  .qf-edit-list{display:flex;flex-direction:column;gap:9px}
+  .qf-edit{min-width:0}
+  .qf-edit-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;font:700 11px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#d9b8b5}
+  .qf-edit-head span:last-child{font-weight:600;letter-spacing:0;text-transform:none;font-size:10.5px;color:#a58f8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qf-edit-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:7px}
+  .qf-edit-row .vs{font:700 10px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#b79c99}
+  .qf-edit-row input{min-width:0}
+  .img-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .img-preview{flex:none;width:76px;height:42px;object-fit:contain;background:rgba(0,0,0,.3);border:1px solid var(--cline);border-radius:4px}
+  .cp-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .cp-actions .hint{font-size:11.5px;color:#8f7a78}
+  html.stacked .cp-actions{margin-top:10px}
+  .card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+  /* Match result controls */
+  .round-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:10px 0 6px;padding-top:9px;border-top:1px solid var(--cline);font:800 11px Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#e4c9c6}
+  .round-title:first-of-type{margin-top:4px;padding-top:0;border-top:0}
+  .round-title span{font:600 10px Arial,sans-serif;letter-spacing:0;text-transform:none;color:#a58f8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-ctrl{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 28px;gap:6px;align-items:center;margin-bottom:6px}
+  .m-tag{font:700 10px var(--pixel);letter-spacing:.03em;color:#c79a97;white-space:nowrap;text-align:center}
+  #cp button.pick{min-width:0;padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12px;font-weight:700}
+  #cp button.pick.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  #cp button.pick:disabled{opacity:.36;cursor:not-allowed;border-style:dashed}
+  #cp button.pick:disabled:hover{border-color:var(--cline)}
+  #cp button.mini{min-width:0;padding:5px 0;font-size:14px;line-height:1;color:#c9a09e}
+  @media(max-width:700px){#cp .row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="pv" id="pv">
+  <main class="stage" id="stage">
+    <div class="frame">
+      <header class="event-bar">
+        <div class="header-copy">
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="heading">
+            <h1><span data-text="title">PLAYOFFS BRACKET</span><span class="title-sep">|</span><span class="accent-word" data-bracket-label>DIAMOND BRACKET</span></h1>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="header-note" data-text="headerNote">SINGLE ELIMINATION</div>
+          <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
+        </div>
+      </header>
+
+      <section class="bracket" id="bracket" aria-label="Bracket playoff single elimination"></section>
+
+      <footer class="footer">
+        <div class="footer-side footer-left">
+          <span data-text="footerLabel">PLAYOFFS START</span>
+          <strong data-bracket-text="dateValue">27-28 DECEMBER · 16:00 WIB</strong>
+        </div>
+        <div class="footer-sponsor">
+          <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
+          <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
+          <strong class="sponsor-name" id="sponsorName" hidden>Minecraft Speedrunning</strong>
+        </div>
+        <div class="footer-side footer-right">
+          <span data-text="footerRightLabel">DISCORD</span>
+          <strong data-text="footerRightValue">discord.gg/kQ3zNdpZHw</strong>
+        </div>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<div class="preview-label">Preview overlay (live) — di OBS 1920×1080 hanya overlay yang tampil</div>
+
+<section id="cp" aria-label="Kontrol panel Playoff Bracket">
+  <div class="cp-inner">
+    <div class="cp-head">
+      <div>
+        <h1>Playoff Bracket · Control Panel <span class="status ok" id="cpStatus" role="status" aria-live="polite">Tersimpan otomatis</span></h1>
+        <p class="cp-intro">Bracket knockout 8 pemain (single elimination, tanpa lower bracket) + <b>3rd Place Match</b>. Pilih mode <b>Iron Bracket</b> atau <b>Diamond Bracket</b> — masing-masing punya 8 pemain (pasangan Quarterfinal diatur manual), jadwal, dan hasil pertandingan sendiri. Klik nama pemain di Hasil Pertandingan untuk menandai pemenang; pemenang otomatis maju ke babak berikutnya, dan yang kalah di semifinal otomatis masuk 3rd Place Match. OBS 1920×1080 = overlay saja · OBS 1920×1500 (klik kanan source → Interact) = overlay 1920×1080 di atas + panel ini di sisa 420px (scroll di dalam panel) · browser/dock = preview + panel.</p>
+      </div>
+    </div>
+
+    <div class="control-grid">
+      <!-- 1. Bracket & players -->
+      <section class="card">
+        <h2>Bracket &amp; Pemain</h2>
+        <div class="mode-seg" id="bracketSeg" role="tablist" aria-label="Pilih bracket">
+          <button type="button" data-bracket="iron" role="tab">Iron Bracket</button>
+          <button type="button" data-bracket="diamond" role="tab">Diamond Bracket</button>
+        </div>
+        <p class="bracket-sub" id="bracketSub">Mode aktif: <b>DIAMOND BRACKET</b> · jadwal 27-28 DECEMBER · 16:00 WIB</p>
+        <label style="margin-top:0">Pemain Quarterfinal · Manual IGN</label>
+        <div class="qf-edit-list" id="playerInputs"></div>
+        <p class="note">Penempatan Quarterfinal diatur manual lewat pasangan di atas: <b>Player 1 vs Player 2</b> (QF 1), <b>Player 3 vs Player 4</b> (QF 2), <b>Player 5 vs Player 6</b> (QF 3), <b>Player 7 vs Player 8</b> (QF 4). Data tiap bracket tersimpan terpisah. Isi <code>TBD</code> atau <code>???</code> untuk ikon tanda tanya.</p>
+      </section>
+
+      <!-- 2. Match results -->
+      <section class="card results-card">
+        <h2>Hasil Pertandingan</h2>
+        <p class="note" style="margin-top:0">Klik nama pemain untuk menandai pemenang (klik lagi untuk membatalkan). Pemenang otomatis lanjut ke babak berikutnya; kalah semifinal otomatis masuk <b>3rd Place Match</b>.</p>
+
+        <div class="round-title">Quarterfinal <span>Player 1 vs 2 · 3 vs 4 · 5 vs 6 · 7 vs 8</span></div>
+        <div class="m-ctrl"><span class="m-tag">QF 1</span><button type="button" class="pick" data-pick="qf0" data-side="0">TBD</button><button type="button" class="pick" data-pick="qf0" data-side="1">TBD</button><button type="button" class="mini" data-clear="qf0" title="Reset hasil QF 1">&times;</button></div>
+        <div class="m-ctrl"><span class="m-tag">QF 2</span><button type="button" class="pick" data-pick="qf1" data-side="0">TBD</button><button type="button" class="pick" data-pick="qf1" data-side="1">TBD</button><button type="button" class="mini" data-clear="qf1" title="Reset hasil QF 2">&times;</button></div>
+        <div class="m-ctrl"><span class="m-tag">QF 3</span><button type="button" class="pick" data-pick="qf2" data-side="0">TBD</button><button type="button" class="pick" data-pick="qf2" data-side="1">TBD</button><button type="button" class="mini" data-clear="qf2" title="Reset hasil QF 3">&times;</button></div>
+        <div class="m-ctrl"><span class="m-tag">QF 4</span><button type="button" class="pick" data-pick="qf3" data-side="0">TBD</button><button type="button" class="pick" data-pick="qf3" data-side="1">TBD</button><button type="button" class="mini" data-clear="qf3" title="Reset hasil QF 4">&times;</button></div>
+
+        <div class="round-title">Semifinal <span>Pemenang Quarterfinal</span></div>
+        <div class="m-ctrl"><span class="m-tag">SF 1</span><button type="button" class="pick" data-pick="sf0" data-side="0">TBD</button><button type="button" class="pick" data-pick="sf0" data-side="1">TBD</button><button type="button" class="mini" data-clear="sf0" title="Reset hasil SF 1">&times;</button></div>
+        <div class="m-ctrl"><span class="m-tag">SF 2</span><button type="button" class="pick" data-pick="sf1" data-side="0">TBD</button><button type="button" class="pick" data-pick="sf1" data-side="1">TBD</button><button type="button" class="mini" data-clear="sf1" title="Reset hasil SF 2">&times;</button></div>
+
+        <div class="round-title">Final &amp; 3rd Place <span>Kalah semifinal otomatis ke 3rd Place</span></div>
+        <div class="m-ctrl"><span class="m-tag">FINAL</span><button type="button" class="pick" data-pick="final" data-side="0">TBD</button><button type="button" class="pick" data-pick="final" data-side="1">TBD</button><button type="button" class="mini" data-clear="final" title="Reset hasil Final">&times;</button></div>
+        <div class="m-ctrl"><span class="m-tag">3RD</span><button type="button" class="pick" data-pick="third" data-side="0">TBD</button><button type="button" class="pick" data-pick="third" data-side="1">TBD</button><button type="button" class="mini" data-clear="third" title="Reset hasil 3rd Place">&times;</button></div>
+
+        <div class="card-actions"><button type="button" id="resetResults">Reset hasil bracket aktif</button></div>
+      </section>
+
+      <!-- 3. Texts -->
+      <section class="card">
+        <h2>Teks Overlay</h2>
+        <label for="fEventKicker">Label event (kicker)</label>
+        <input id="fEventKicker" type="text" data-field="eventKicker" autocomplete="off">
+        <label for="fTitle">Judul utama (tanpa nama bracket)</label>
+        <input id="fTitle" type="text" data-field="title" autocomplete="off">
+        <p class="note">Nama bracket aktif (<code>IRON BRACKET</code> / <code>DIAMOND BRACKET</code>) otomatis ditambahkan di belakang judul dengan pemisah <code>|</code>.</p>
+        <label for="fHeaderNote">Catatan kanan header</label>
+        <input id="fHeaderNote" type="text" data-field="headerNote" autocomplete="off">
+        <div class="row">
+          <div><label for="fFooterLabel">Label kiri footer</label><input id="fFooterLabel" type="text" data-field="footerLabel" autocomplete="off"></div>
+          <div><label for="fFooterValue">Jadwal playoff (bracket aktif)</label><input id="fFooterValue" type="text" data-bracket-field="dateValue" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fFooterRightLabel">Label kanan footer</label><input id="fFooterRightLabel" type="text" data-field="footerRightLabel" autocomplete="off"></div>
+          <div><label for="fFooterRightValue">Isi kanan footer</label><input id="fFooterRightValue" type="text" data-field="footerRightValue" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="fSponsorLabel">Label sponsor</label><input id="fSponsorLabel" type="text" data-field="sponsorLabel" autocomplete="off"></div>
+          <div><label for="fSponsorName">Nama sponsor (tanpa logo)</label><input id="fSponsorName" type="text" data-field="sponsorName" autocomplete="off"></div>
+        </div>
+      </section>
+
+      <!-- 4. Appearance -->
+      <section class="card">
+        <h2>Tampilan, Logo &amp; Sponsor</h2>
+        <div class="row">
+          <div><label for="accentInput">Warna aksen</label><input id="accentInput" type="color" data-field="accent" value="#d92027"></div>
+          <div><label for="logoInput">Logo brand (maks 512 KB)</label><input id="logoInput" type="file" accept="image/*"></div>
+        </div>
+        <div class="img-field"><img class="img-preview" id="logoPreview" alt="Preview logo" hidden><button type="button" id="logoClear">Pakai logo default</button></div>
+        <label for="backgroundInput">Gambar latar (maks 512 KB)</label>
+        <input id="backgroundInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="backgroundPreview" alt="Preview latar" hidden><button type="button" id="backgroundClear">Pakai latar default</button></div>
+        <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
+        <input id="sponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>../Leaderboard Qualifiers/Background.png</code>.</p>
+      </section>
+    </div>
+
+    <div class="cp-actions">
+      <button type="button" id="resetAll">Pulihkan semua default</button>
+      <span class="hint">Tersimpan di localStorage browser ini dan disinkronkan ke sumber OBS lain (Browser Source / Custom Browser Dock) yang membuka file yang sama.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= STATE & BRACKET LOGIC ================= */
+  const KEY = 'idoffsPlayoffBracket';
+  const CHANNEL = 'idoffsPlayoffBracketChannel';
+  const VERSION = 3;
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  const BRACKETS = {
+    iron: { label: 'IRON BRACKET', dateValue: '19-20 DECEMBER · 16:00 WIB' },
+    diamond: { label: 'DIAMOND BRACKET', dateValue: '27-28 DECEMBER · 16:00 WIB' }
+  };
+  const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
+  const MATCH_IDS = ['qf0', 'qf1', 'qf2', 'qf3', 'sf0', 'sf1', 'final', 'third'];
+  const MATCH_LABEL = {
+    qf0: 'Quarterfinal 1', qf1: 'Quarterfinal 2', qf2: 'Quarterfinal 3', qf3: 'Quarterfinal 4',
+    sf0: 'Semifinal 1', sf1: 'Semifinal 2', final: 'Grand Final', third: '3rd Place Match'
+  };
+  // Penempatan Quarterfinal diatur manual dari 8 input berurutan:
+  // QF1 = Player 1 vs Player 2, QF2 = Player 3 vs Player 4, QF3 = Player 5 vs Player 6, QF4 = Player 7 vs Player 8.
+  const QF_PAIRS = { qf0: [0, 1], qf1: [2, 3], qf2: [4, 5], qf3: [6, 7] };
+  const placeholderPlayers = () => ['PLAYER 1', 'PLAYER 2', 'PLAYER 3', 'PLAYER 4', 'PLAYER 5', 'PLAYER 6', 'PLAYER 7', 'PLAYER 8'];
+  const emptyResults = () => ({ qf0: null, qf1: null, qf2: null, qf3: null, sf0: null, sf1: null, final: null, third: null });
+
+  // Turunan bracket dari 8 slot pemain (index 0..7 = Player 1..Player 8) dan hasil pemenang (disimpan sebagai index pemain).
+  // Pemenang QF -> SF, pemenang SF -> Final, kalah SF -> 3rd Place Match, pemenang Final -> Champion.
+  function resolveBracket(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    const r = emptyResults();
+    const pick = (id, a, b) => (a != null && raw[id] === a) ? a : (b != null && raw[id] === b) ? b : null;
+    const loserOf = (a, b, w) => (w == null ? null : (w === a ? b : a));
+
+    r.qf0 = pick('qf0', QF_PAIRS.qf0[0], QF_PAIRS.qf0[1]);
+    r.qf1 = pick('qf1', QF_PAIRS.qf1[0], QF_PAIRS.qf1[1]);
+    r.qf2 = pick('qf2', QF_PAIRS.qf2[0], QF_PAIRS.qf2[1]);
+    r.qf3 = pick('qf3', QF_PAIRS.qf3[0], QF_PAIRS.qf3[1]);
+
+    r.sf0 = pick('sf0', r.qf0, r.qf1);
+    r.sf1 = pick('sf1', r.qf2, r.qf3);
+
+    const thirdA = loserOf(r.qf0, r.qf1, r.sf0);
+    const thirdB = loserOf(r.qf2, r.qf3, r.sf1);
+
+    r.final = pick('final', r.sf0, r.sf1);
+    r.third = pick('third', thirdA, thirdB);
+
+    return {
+      results: r,
+      participants: {
+        qf0: [QF_PAIRS.qf0[0], QF_PAIRS.qf0[1]],
+        qf1: [QF_PAIRS.qf1[0], QF_PAIRS.qf1[1]],
+        qf2: [QF_PAIRS.qf2[0], QF_PAIRS.qf2[1]],
+        qf3: [QF_PAIRS.qf3[0], QF_PAIRS.qf3[1]],
+        sf0: [r.qf0, r.qf1],
+        sf1: [r.qf2, r.qf3],
+        final: [r.sf0, r.sf1],
+        third: [thirdA, thirdB]
+      },
+      champion: r.final
+    };
+  }
+
+  const DEFAULT = {
+    version: VERSION,
+    mode: 'diamond',
+    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    title: 'PLAYOFFS BRACKET',
+    headerNote: 'SINGLE ELIMINATION',
+    brackets: {
+      iron: { players: placeholderPlayers(), dateValue: BRACKETS.iron.dateValue, results: emptyResults() },
+      diamond: { players: placeholderPlayers(), dateValue: BRACKETS.diamond.dateValue, results: emptyResults() }
+    },
+    footerLabel: 'PLAYOFFS START',
+    footerRightLabel: 'DISCORD',
+    footerRightValue: 'discord.gg/kQ3zNdpZHw',
+    sponsorLabel: 'SUPPORTED BY',
+    sponsorName: 'Minecraft Speedrunning',
+    sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    accent: '#d92027',
+    logo: '',
+    background: '',
+    rev: 0
+  };
+
+  function bracketOf(s) { return s.mode === 'iron' ? 'iron' : 'diamond'; }
+
+  function normalize(s) {
+    const base = clone(DEFAULT);
+    if (!s || typeof s !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      if (k === 'brackets' || k === 'mode' || k === 'rev' || k === 'version') continue;
+      if (s[k] !== undefined) base[k] = s[k];
+    }
+    if ((+s.version || 0) < VERSION && (!s.headerNote || s.headerNote === 'SINGLE ELIMINATION · 3RD PLACE MATCH')) {
+      base.headerNote = DEFAULT.headerNote;
+    }
+    const legacyPairing = (+s.version || 0) < 3; // sebelum v3: pasangan QF memakai seeding otomatis
+    base.version = VERSION;
+    base.mode = s.mode === 'iron' ? 'iron' : 'diamond';
+    for (const key of ['iron', 'diamond']) {
+      const src = s.brackets && typeof s.brackets === 'object' ? s.brackets[key] : null;
+      if (src && typeof src === 'object') {
+        if (Array.isArray(src.players)) {
+          for (let i = 0; i < 8; i++) base.brackets[key].players[i] = typeof src.players[i] === 'string' ? src.players[i] : '';
+        }
+        if (typeof src.dateValue === 'string') base.brackets[key].dateValue = src.dateValue;
+        if (!legacyPairing) base.brackets[key].results = resolveBracket(src.results).results;
+      }
+    }
+    base.rev = +s.rev || 0;
+    return base;
+  }
+  function readStored() {
+    try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return clone(DEFAULT); }
+  }
+  let state = readStored();
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(CHANNEL); } catch {}
+
+  /* ================= MODE ================= */
+  const params = new URLSearchParams(location.search);
+  function detectMode() {
+    if (params.has('overlay')) return 'overlay';
+    if (params.has('control')) return 'control';
+    if (params.has('stack') || params.has('stacked')) return 'stacked';
+    const w = innerWidth, h = innerHeight;
+    if (window.obsstudio && h > 1080) return 'stacked';
+    if (w === 1920 && h === 1080) return 'overlay';
+    if (window.obsstudio) return 'overlay';
+    return 'control';
+  }
+  let currentMode = 'control';
+
+  function fit() {
+    const stage = $('#stage'), pv = $('#pv');
+    if (currentMode === 'control') {
+      pv.style.height = '';
+      stage.style.transform = '';
+      const s = pv.clientWidth / 1920;
+      stage.style.transform = `scale(${s})`;
+      pv.style.height = Math.round(1080 * s) + 'px';
+    } else if (currentMode === 'overlay') {
+      pv.style.height = '';
+      const w = innerWidth, h = innerHeight, s = Math.min(w / 1920, h / 1080);
+      stage.style.transform = (s === 1) ? '' : `translate(${(w - 1920 * s) / 2}px,${(h - 1080 * s) / 2}px) scale(${s})`;
+    } else {
+      pv.style.height = '';
+      stage.style.transform = '';
+    }
+  }
+  function applyMode() {
+    currentMode = detectMode();
+    const cl = document.documentElement.classList;
+    cl.toggle('overlay-only', currentMode === 'overlay');
+    cl.toggle('stacked', currentMode === 'stacked');
+    cl.toggle('control', currentMode === 'control');
+    fit();
+  }
+  addEventListener('resize', applyMode);
+
+  /* ================= OVERLAY BUILD & RENDER ================= */
+  const MATCH_DEFS = [
+    { id: 'qf0', label: 'QUARTERFINAL 1', x: 0, y: 69, w: 430 },
+    { id: 'qf1', label: 'QUARTERFINAL 2', x: 0, y: 239, w: 430 },
+    { id: 'qf2', label: 'QUARTERFINAL 3', x: 0, y: 409, w: 430 },
+    { id: 'qf3', label: 'QUARTERFINAL 4', x: 0, y: 579, w: 430 },
+    { id: 'sf0', label: 'SEMIFINAL 1', x: 462, y: 154, w: 400 },
+    { id: 'sf1', label: 'SEMIFINAL 2', x: 462, y: 494, w: 400 },
+    { id: 'final', label: 'GRAND FINAL', x: 996, y: 324, w: 400 },
+    { id: 'third', label: '3RD PLACE MATCH', x: 1036, y: 548, w: 320, cls: 'compact' }
+  ];
+  const LINE_DEFS = [
+    { from: 'qf0', d: 'M430 139 H446 V224 H462' },
+    { from: 'qf1', d: 'M430 309 H446 V224 H462' },
+    { from: 'qf2', d: 'M430 479 H446 V564 H462' },
+    { from: 'qf3', d: 'M430 649 H446 V564 H462' },
+    { from: 'sf0', d: 'M862 224 H929 V394 H996' },
+    { from: 'sf1', d: 'M862 564 H929 V394 H996' },
+    { from: 'final', d: 'M1396 394 H1428', cls: 'gold' },
+    // jalur kalah semifinal -> 3rd place match (di bawah Grand Final, garis putus-putus)
+    { from: 'sf0', d: 'M662 294 V700 H1018 V604 H1036', cls: 'loser' },
+    { from: 'sf1', d: 'M662 634 V700 H1018 V604 H1036', cls: 'loser' }
+  ];
+
+  function buildBracket() {
+    const svg = `<svg class="bracket-lines" viewBox="0 0 1808 788" width="1808" height="788" aria-hidden="true">` +
+      LINE_DEFS.map(l => `<path data-from="${l.from}"${l.cls ? ` class="${l.cls}"` : ''} d="${l.d}"/>`).join('') + `</svg>`;
+    const slotHtml = side => `<div class="slot" data-slot="${side}">
+        <span class="ava"><img class="avatar" alt=""><span class="ava-fb">?</span></span>
+        <span class="pname">TBD</span>
+        <span class="win-mark"></span>
+      </div>`;
+    const cards = MATCH_DEFS.map(m => `<article class="match-card${m.cls ? ' ' + m.cls : ''}" data-match="${m.id}" style="left:${m.x}px;top:${m.y}px;width:${m.w}px">
+        <div class="match-head"><span class="m-label">${m.label}</span><span class="m-status" data-status>WAITING</span></div>
+        <div class="match-body">${slotHtml(0)}${slotHtml(1)}</div>
+      </article>`).join('');
+    const champion = `<aside class="champion-card empty" id="championCard">
+        <div class="champ-tag">CHAMPION</div>
+        <div class="champ-avatar-wrap"><img class="champ-avatar" id="champAvatar" alt=""><span class="champ-fallback">?</span></div>
+        <div class="champ-name" id="champName">TBD</div>
+        <div class="champ-sub">1ST PLACE · <span data-bracket-label>DIAMOND BRACKET</span></div>
+      </aside>`;
+    $('#bracket').innerHTML = svg + cards + champion;
+  }
+
+  const avatarCache = new Map();
+  function setAvatar(img, key, name) {
+    if (avatarCache.get(key) === name) return;
+    avatarCache.set(key, name);
+    img.onerror = () => { img.onerror = null; img.src = 'https://mc-heads.net/avatar/MHF_Steve/128'; };
+    img.src = 'https://mc-heads.net/avatar/' + encodeURIComponent(name) + '/128';
+  }
+  function clearAvatar(img, key) {
+    avatarCache.delete(key);
+    img.removeAttribute('src');
+  }
+  const isMystery = raw => !raw || /^(\?{2,}|tbd|tba|unknown)$/i.test(raw);
+  function sizeClass(text) {
+    const n = text.length;
+    if (n <= 11) return '';
+    if (n <= 16) return 'len-m';
+    return 'len-s';
+  }
+  function applyAccent(hex) {
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#d92027';
+    const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = '#' + [r, g, b].map(v => Math.round(v * .48).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--red', c);
+    document.documentElement.style.setProperty('--red-dark', dark);
+  }
+
+  function applyOverlay() {
+    const s = state;
+    const br = bracketOf(s);
+    const b = s.brackets[br];
+    const d = resolveBracket(b.results);
+
+    applyAccent(s.accent);
+    $$('[data-text]').forEach(el => { el.textContent = s[el.dataset.text] ?? ''; });
+    $$('[data-bracket-label]').forEach(el => { el.textContent = BRACKETS[br].label; });
+    $$('[data-bracket-text]').forEach(el => { el.textContent = b[el.dataset.bracketText] ?? ''; });
+
+    for (const id of MATCH_IDS) {
+      const card = document.querySelector(`[data-match="${id}"]`);
+      const parts = d.participants[id];
+      const winner = d.results[id];
+      const hasWinner = winner != null;
+      const bothKnown = parts[0] != null && parts[1] != null;
+      card.classList.toggle('done', hasWinner);
+      card.classList.toggle('ready', !hasWinner && bothKnown);
+      const statusEl = card.querySelector('[data-status]');
+      statusEl.textContent = hasWinner ? 'WINNER' : bothKnown ? 'READY' : 'WAITING';
+      for (let idx = 0; idx < 2; idx++) {
+        const seed = parts[idx];
+        const slot = card.querySelector(`[data-slot="${idx}"]`);
+        const slotKey = `${id}-${idx}`;
+        const raw = seed == null ? '' : String(b.players[seed] ?? '').trim();
+        const mystery = seed == null || isMystery(raw);
+        const display = mystery ? 'TBD' : raw;
+        slot.classList.toggle('empty', mystery);
+        slot.classList.toggle('winner', hasWinner && winner === seed);
+        slot.classList.toggle('loser', hasWinner && winner !== seed);
+        const nameEl = slot.querySelector('.pname');
+        nameEl.textContent = display;
+        nameEl.className = 'pname ' + sizeClass(display);
+        const img = slot.querySelector('.avatar');
+        img.alt = mystery ? '' : 'Avatar ' + display;
+        if (mystery) clearAvatar(img, slotKey); else setAvatar(img, slotKey, raw);
+      }
+    }
+
+    // Champion showcase
+    const champSeed = d.champion;
+    const champRaw = champSeed == null ? '' : String(b.players[champSeed] ?? '').trim();
+    const champMystery = champSeed == null || isMystery(champRaw);
+    const champDisplay = champMystery ? 'TBD' : champRaw;
+    const champCard = $('#championCard');
+    champCard.classList.toggle('empty', champMystery);
+    champCard.classList.toggle('decided', !champMystery);
+    const champName = $('#champName');
+    champName.textContent = champDisplay;
+    champName.className = 'champ-name ' + sizeClass(champDisplay);
+    const cimg = $('#champAvatar');
+    cimg.alt = champMystery ? '' : 'Avatar ' + champDisplay;
+    if (champMystery) clearAvatar(cimg, 'champion'); else setAvatar(cimg, 'champion', champRaw);
+
+    // Connectors menyala mengikuti pemenang yang sudah ditentukan
+    const srcDone = {
+      qf0: d.results.qf0 != null, qf1: d.results.qf1 != null, qf2: d.results.qf2 != null, qf3: d.results.qf3 != null,
+      sf0: d.results.sf0 != null, sf1: d.results.sf1 != null, final: d.results.final != null
+    };
+    $$('.bracket-lines path').forEach(p => { p.classList.toggle('active', !!srcDone[p.dataset.from]); });
+
+    // Brand & sponsor
+    const logo = $('#brandLogo');
+    const logoSrc = s.logo || 'Logo/IDoffs Logo.png';
+    if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
+
+    const sp = $('#sponsorLogo');
+    const hasSp = !!s.sponsorLogo;
+    sp.hidden = !hasSp;
+    if (hasSp) { if (sp.getAttribute('src') !== s.sponsorLogo) sp.src = s.sponsorLogo; }
+    else sp.removeAttribute('src');
+    const spName = $('#sponsorName');
+    spName.hidden = hasSp;
+    spName.textContent = s.sponsorName || '';
+
+    const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
+    const bg = s.background
+      ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
+      : `${baseGrad},url("../Leaderboard Qualifiers/Background.png") center/cover no-repeat #0a0506`;
+    $('#stage').style.setProperty('--stage-background', bg);
+  }
+
+  /* ================= CONTROL PANEL ================= */
+  function setStatus(msg, cls) {
+    const el = $('#cpStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function playerNameOf(b, seed) {
+    if (seed == null) return '';
+    return String(b.players[seed] ?? '').trim();
+  }
+  function renderPanel(force) {
+    const br = bracketOf(state);
+    const b = state.brackets[br];
+    const d = resolveBracket(b.results);
+    $$('#cp [data-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = state[inp.dataset.field] ?? '';
+    });
+    $$('#cp [data-bracket-field]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = b[inp.dataset.bracketField] ?? '';
+    });
+    $$('#cp [data-player]').forEach(inp => {
+      if (force || document.activeElement !== inp) inp.value = b.players[+inp.dataset.player] ?? '';
+    });
+    $$('#bracketSeg [data-bracket]').forEach(btn => {
+      const on = btn.dataset.bracket === br;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const sub = $('#bracketSub');
+    if (sub) sub.innerHTML = `Mode aktif: <b>${BRACKETS[br].label}</b> · jadwal ${b.dateValue || '-'}`;
+
+    // tombol pilih pemenang
+    $$('#cp [data-pick]').forEach(btn => {
+      const id = btn.dataset.pick, side = +btn.dataset.side;
+      const seed = d.participants[id][side];
+      const raw = playerNameOf(b, seed);
+      const usable = seed != null && !isMystery(raw);
+      const label = seed == null ? 'TBD' : (raw || 'TBD');
+      btn.textContent = label;
+      btn.disabled = !usable;
+      const won = seed != null && d.results[id] === seed && usable;
+      btn.classList.toggle('on', won);
+      btn.title = !usable ? 'Menunggu pemenang babak sebelumnya / nama pemain belum diisi'
+        : won ? `Klik lagi untuk membatalkan pemenang ${label}` : `Tandai ${label} menang`;
+    });
+
+    const accent = $('#accentInput');
+    if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
+    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+      const p = document.getElementById(k + 'Preview');
+      if (!p) return;
+      const src = state[k];
+      p.hidden = !src;
+      if (src) { if (p.getAttribute('src') !== src) p.src = src; }
+      else p.removeAttribute('src');
+    });
+  }
+  function applyRemote(next) {
+    if (!next || typeof next !== 'object') return;
+    next = normalize(next);
+    if (next.rev === state.rev) return;
+    if (JSON.stringify({ ...next, rev: 0 }) === JSON.stringify({ ...state, rev: 0 })) { state.rev = next.rev; return; }
+    const modeChanged = bracketOf(next) !== bracketOf(state);
+    state = next;
+    applyOverlay();
+    renderPanel(modeChanged);
+  }
+  function save() {
+    state.rev = Date.now() + Math.random();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setStatus('Tersimpan · sinkron ke overlay', 'ok');
+    } catch (e) {
+      setStatus('Gagal menyimpan: ' + (e.message || e), 'err');
+    }
+    if (bc) { try { bc.postMessage({ state }); } catch {} }
+    applyOverlay();
+    renderPanel();
+  }
+  if (bc) bc.onmessage = e => { if (e.data && e.data.state) applyRemote(e.data.state); };
+  addEventListener('storage', e => {
+    if (e.key === KEY) { try { applyRemote(JSON.parse(e.newValue)); } catch {} }
+  });
+  let lastRaw = '';
+  setInterval(() => {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch {}
+    if (raw && raw !== lastRaw) {
+      lastRaw = raw;
+      try { applyRemote(JSON.parse(raw)); } catch {}
+    }
+  }, 400);
+
+  function buildPlayerInputs() {
+    $('#playerInputs').innerHTML = Array.from({ length: 4 }, (_, q) => {
+      const a = q * 2, b = a + 1;
+      return `<div class="qf-edit">
+        <div class="qf-edit-head"><span>Quarterfinal ${q + 1}</span><span>Player ${a + 1} vs Player ${b + 1}</span></div>
+        <div class="qf-edit-row">
+          <input type="text" data-player="${a}" placeholder="Player ${a + 1}" aria-label="Quarterfinal ${q + 1} — Player ${a + 1}" autocomplete="off" spellcheck="false">
+          <span class="vs">vs</span>
+          <input type="text" data-player="${b}" placeholder="Player ${b + 1}" aria-label="Quarterfinal ${q + 1} — Player ${b + 1}" autocomplete="off" spellcheck="false">
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function bindImages(key, inputId, clearId, label, clearStatus) {
+    const input = document.getElementById(inputId);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { input.value = ''; setStatus('Pilih file gambar yang valid.', 'err'); return; }
+      if (file.size > 512 * 1024) { input.value = ''; setStatus('Ukuran ' + label + ' maksimal 512 KB.', 'err'); return; }
+      const reader = new FileReader();
+      reader.onerror = () => { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); };
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') { input.value = ''; setStatus('Gagal membaca ' + label + '.', 'err'); return; }
+        state[key] = reader.result;
+        save();
+        setStatus(label + ' diperbarui.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById(clearId).addEventListener('click', () => {
+      state[key] = '';
+      input.value = '';
+      save();
+      setStatus(clearStatus || (label + ' dikembalikan ke default.'), 'ok');
+    });
+  }
+  function bindPanel() {
+    // mode bracket
+    $('#bracketSeg').addEventListener('click', e => {
+      const btn = e.target.closest('[data-bracket]');
+      if (!btn) return;
+      const next = btn.dataset.bracket === 'iron' ? 'iron' : 'diamond';
+      if (state.mode === next) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      state.mode = next;
+      save();
+      renderPanel(true);
+      setStatus(BRACKETS[next].label + ' aktif · data pemain, jadwal & hasil dimuat', 'ok');
+    });
+    // input seed pemain
+    $('#playerInputs').addEventListener('input', e => {
+      const inp = e.target.closest('[data-player]');
+      if (!inp) return;
+      state.brackets[bracketOf(state)].players[+inp.dataset.player] = inp.value;
+      save();
+    });
+    // input teks umum & teks bracket
+    $('#cp').addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-field]')) {
+        state[t.dataset.field] = t.value;
+        save();
+      } else if (t.matches('[data-bracket-field]')) {
+        state.brackets[bracketOf(state)][t.dataset.bracketField] = t.value;
+        save();
+      }
+    });
+    // klik pemenang / reset match
+    $('#cp').addEventListener('click', e => {
+      const br = bracketOf(state), b = state.brackets[br];
+      const pickBtn = e.target.closest('[data-pick]');
+      if (pickBtn && !pickBtn.disabled) {
+        const d = resolveBracket(b.results);
+        const id = pickBtn.dataset.pick;
+        const seed = d.participants[id][+pickBtn.dataset.side];
+        if (seed == null || isMystery(playerNameOf(b, seed))) return;
+        const name = playerNameOf(b, seed);
+        const toggledOff = d.results[id] === seed;
+        const next = { ...d.results };
+        next[id] = toggledOff ? null : seed;
+        b.results = resolveBracket(next).results;
+        save();
+        renderPanel(true);
+        if (toggledOff) setStatus(`${MATCH_LABEL[id]}: pemenang dibatalkan`, 'ok');
+        else if (id === 'sf0' || id === 'sf1') setStatus(`${MATCH_LABEL[id]}: ${name} menang → lanjut Final · yang kalah masuk 3rd Place Match`, 'ok');
+        else if (id === 'final') setStatus(`Grand Final: ${name} menang → CHAMPION`, 'ok');
+        else if (id === 'third') setStatus(`3rd Place Match: ${name} menang`, 'ok');
+        else setStatus(`${MATCH_LABEL[id]}: ${name} menang → lanjut Semifinal`, 'ok');
+        return;
+      }
+      const clearBtn = e.target.closest('[data-clear]');
+      if (clearBtn) {
+        const id = clearBtn.dataset.clear;
+        const d = resolveBracket(b.results);
+        const next = { ...d.results };
+        next[id] = null;
+        b.results = resolveBracket(next).results;
+        save();
+        renderPanel(true);
+        setStatus(`${MATCH_LABEL[id]}: hasil direset (hasil turunan yang tidak valid ikut dibersihkan)`, 'ok');
+      }
+    });
+    $('#resetResults').addEventListener('click', () => {
+      const br = bracketOf(state);
+      if (!confirm('Reset semua hasil pertandingan ' + BRACKETS[br].label + '?')) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      state.brackets[br].results = emptyResults();
+      save();
+      renderPanel(true);
+      setStatus('Hasil pertandingan ' + BRACKETS[br].label + ' direset.', 'ok');
+    });
+    $('#resetAll').addEventListener('click', () => {
+      if (!confirm('Pulihkan semua pengaturan Playoff Bracket ke default?')) return;
+      const rev = state.rev;
+      state = clone(DEFAULT);
+      state.rev = rev;
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      save();
+      renderPanel(true);
+      setStatus('Semua pengaturan dikembalikan ke default.', 'ok');
+    });
+    bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
+    bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · memakai teks sponsor');
+    $('#sponsorLogoDefault').addEventListener('click', () => {
+      state.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+      $('#sponsorLogoInput').value = '';
+      save();
+      setStatus('Logo sponsor dikembalikan ke default (Logo/vertical.w.png).', 'ok');
+    });
+  }
+
+  /* ================= INIT ================= */
+  buildBracket();
+  buildPlayerInputs();
+  bindPanel();
+  applyMode();
+  applyOverlay();
+  renderPanel(true);
+  try {
+    const raw = localStorage.getItem(KEY);
+    let saveMigrated = !raw;
+    if (raw) { try { const parsed = JSON.parse(raw); saveMigrated = !parsed || (+parsed.version || 0) < VERSION; } catch { saveMigrated = true; } }
+    if (saveMigrated) { state.rev = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); }
+    lastRaw = localStorage.getItem(KEY) || '';
+  } catch {}
+})();
+</script>
+</body>
+</html>
