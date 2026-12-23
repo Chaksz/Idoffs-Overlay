@@ -165,8 +165,8 @@
   <div class="frame">
     <header class="event-bar">
       <div>
-        <div class="event-kicker" data-setting="eventKicker">MCSR Ranked · Season 12 Playoffs</div>
-        <h1 class="event-name" data-setting="eventName">Midseason Showdown</h1>
+        <div class="event-kicker" data-setting="eventKicker">IDOFFS | Indonesian MCSR Tournament</div>
+        <h1 class="event-name" data-setting="eventName">Playoffs | Diamond Bracket</h1>
       </div>
       <img class="broadcast-logo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
     </header>
@@ -211,9 +211,9 @@
     </section>
 
     <footer class="footer">
-      <div class="footer-date"><span data-setting="dateLabel">512 LCQ Date</span><strong data-setting="dateValue">Jan 9th 2027</strong></div>
+      <div class="footer-date"><span data-setting="dateLabel">Event Date</span><strong data-setting="dateValue">27-28 DECEMBER · 16:00 WIB</strong></div>
       <div class="sponsor-slots" id="sponsorSlots"></div>
-      <div class="footer-link"><span data-setting="standingsLabel">Current standings</span><strong data-setting="standingsUrl">MCSRRANKED.COM</strong></div>
+      <div class="footer-link"><span data-setting="standingsLabel">Standings</span><strong data-setting="standingsUrl">S.id/Idoffs-qual</strong></div>
     </footer>
   </div>
 </main>
@@ -313,16 +313,16 @@
 </section>
 <script>
   const casterDefaults={
-    eventKicker:'MCSR Ranked · Season 12',eventName:'Midseason Showdown',
+    eventKicker:'IDOFFS | Indonesian MCSR Tournament',eventName:'Playoffs | Diamond Bracket',
     brandTitle:'IDOFFS',brandSubtitle:'QUALIFIERS',brandPlayoffsSubtitle:'PLAYOFFS',roundLabel:'Round',roundNumber:'1',roundTotal:'10',
     eventSubtitle:'Live match coverage',
     caster1Name:'Couriway',caster1Role:'CASTER 01',caster1Pronouns:'HE / HIM',
     caster2Name:'Rosebeams',caster2Role:'CASTER 02',caster2Pronouns:'SHE / HER',
-    dateLabel:'512 LCQ Date',dateValue:'Jan 9th 2027',standingsLabel:'Current standings',standingsUrl:'MCSRRANKED.COM'
+    dateLabel:'Event Date',dateValue:'27-28 DECEMBER · 16:00 WIB',standingsLabel:'Standings',standingsUrl:'S.id/Idoffs-qual'
   };
   const casterKey='idoffsCasterPanel';
   const defaultSponsor=()=>({text:'',image:'',scale:100});
-  const casterState=()=>({version:2,fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
+  const casterState=()=>({version:3,fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
     sponsors:[{text:'',image:'Logo/vertical.w.png',scale:100},defaultSponsor()]});
   const tournamentKey='mcTourneyState',tournamentLiveKey=tournamentKey+':live';
   let casterData=casterState();
@@ -348,12 +348,19 @@
       casterData.fields=Object.assign({...casterDefaults},parsed.fields||{});
       casterData.sponsors=[0,1].map(i=>Object.assign(defaultSponsor(),parsed.sponsors&&parsed.sponsors[i]||{}));
       casterData.sponsorCount=Number(parsed.sponsorCount)===2?2:1;
-      if((+parsed.version||0)<2){
+      if((+parsed.version||0)<3){
         if(casterData.sponsors[0]&&!casterData.sponsors[0].image&&/^minecraft speedrunning$/i.test(String(casterData.sponsors[0].text||'').trim())){
           casterData.sponsors[0].image='Logo/vertical.w.png';
           casterData.sponsors[0].text='';
         }
-        casterData.version=2;
+        const f=casterData.fields;
+        if(!f.eventKicker||/^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker='IDOFFS | Indonesian MCSR Tournament';
+        if(!f.eventName||/^Midseason Showdown$/i.test(f.eventName)) f.eventName='Playoffs | Diamond Bracket';
+        if(!f.dateLabel||/^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel='Event Date';
+        if(!f.dateValue||/^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue='27-28 DECEMBER · 16:00 WIB';
+        if(!f.standingsLabel||/^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel='Standings';
+        if(!f.standingsUrl||/^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl='S.id/Idoffs-qual';
+        casterData.version=3;
         const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
         try{localStorage.setItem(casterKey,migrated);}catch{}
       }

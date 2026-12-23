@@ -398,10 +398,10 @@
       brb: { badge: 'INTERMISSION', line1: 'BE RIGHT', line2: 'BACK', timerLabel: 'RETURNING IN', noteTitle: 'PLEASE STAND BY', noteBody: 'Broadcast akan segera dilanjutkan' }
     },
     fields: {
-      eventKicker: 'MCSR Ranked · Season 12 Playoffs', eventName: 'Midseason Showdown', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
-      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'Event Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
+      eventKicker: 'IDOFFS | Indonesian MCSR Tournament', eventName: 'Playoffs | Diamond Bracket', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
+      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'Event Date', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'Standings', standingsUrl: 'S.id/Idoffs-qual'
     },
-    version: 2, accent: '#d92027', brandImage: '', backgroundImage: '',
+    version: 3, accent: '#d92027', brandImage: '', backgroundImage: '',
     showSchedule: true, matchCount: 4,
     smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     matches: [
@@ -495,14 +495,14 @@
   };
   const CASTER_DEFAULT = {
     fields: {
-      eventKicker: 'MCSR Ranked · Season 12', eventName: 'Midseason Showdown',
+      eventKicker: 'IDOFFS | Indonesian MCSR Tournament', eventName: 'Playoffs | Diamond Bracket',
       brandTitle: 'IDOFFS', brandSubtitle: 'QUALIFIERS', brandPlayoffsSubtitle: 'PLAYOFFS',
       roundLabel: 'Round', roundNumber: '1', roundTotal: '10', eventSubtitle: 'Live match coverage',
       caster1Name: 'Couriway', caster1Role: 'CASTER 01', caster1Pronouns: 'HE / HIM',
       caster2Name: 'Rosebeams', caster2Role: 'CASTER 02', caster2Pronouns: 'SHE / HER',
-      dateLabel: '512 LCQ Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
+      dateLabel: 'Event Date', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'Standings', standingsUrl: 'S.id/Idoffs-qual'
     },
-    version: 2, mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
+    version: 3, mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
     sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }]
   };
   const INTERVIEW_DEFAULT = {
@@ -537,13 +537,20 @@
     });
     base.timer = Object.assign(clone(BRB_DEFAULT.timer), raw?.timer || {});
     base.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
-    if (raw && (+raw.version || 0) < 2) {
+    if (raw && (+raw.version || 0) < 3) {
       if (!base.smallSponsorLogo) base.smallSponsorLogo = 'Logo/Hotsauce.png';
       if (base.sponsors[0] && !base.sponsors[0].image && /^minecraft speedrunning$/i.test(String(base.sponsors[0].text || '').trim())) {
         base.sponsors[0].image = 'Logo/vertical.w.png';
         base.sponsors[0].text = '';
       }
-      base.version = 2;
+      const f = base.fields;
+      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12 Playoffs$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS | Indonesian MCSR Tournament';
+      if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
+      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'Event Date';
+      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
+      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'Standings';
+      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'S.id/Idoffs-qual';
+      base.version = 3;
     }
     base.matchCount = 4;
     return base;
@@ -608,12 +615,19 @@
     const s = Object.assign(clone(CASTER_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.fields = Object.assign(clone(CASTER_DEFAULT.fields), raw?.fields || {});
     s.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
-    if (raw && (+raw.version || 0) < 2) {
+    if (raw && (+raw.version || 0) < 3) {
       if (s.sponsors[0] && !s.sponsors[0].image && /^minecraft speedrunning$/i.test(String(s.sponsors[0].text || '').trim())) {
         s.sponsors[0].image = 'Logo/vertical.w.png';
         s.sponsors[0].text = '';
       }
-      s.version = 2;
+      const f = s.fields;
+      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS | Indonesian MCSR Tournament';
+      if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
+      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'Event Date';
+      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
+      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'Standings';
+      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'S.id/Idoffs-qual';
+      s.version = 3;
     }
     return s;
   }
