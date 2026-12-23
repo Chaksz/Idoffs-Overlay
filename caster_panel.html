@@ -51,7 +51,10 @@
   #playoffsInfo{padding:30px 0}
   .playoff-match{margin-top:14px;font:32px/1.2 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
   .playoff-round{display:flex;align-items:baseline;gap:10px;margin:20px 0}
-  .playoff-round strong{font:76px/.95 var(--display);color:var(--red)}
+  .playoff-round strong{font:76px/.95 var(--display);color:var(--red);min-width:0;overflow-wrap:anywhere}
+  .playoff-round.win{align-items:center;gap:8px}
+  .playoff-round.win strong{font:400 34px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase}
+  .playoff-round.win .eyebrow{flex:none;font-size:18px;letter-spacing:.05em;color:var(--red)}
   .playoff-format{font:14px var(--pixel);color:var(--muted)}
   .playoff-scoreboard{display:grid;gap:12px;margin-top:20px}
   .playoff-score{display:grid;grid-template-columns:60px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px;background:rgba(255,255,255,.06);border-left:4px solid var(--red)}
@@ -185,7 +188,7 @@
         <div class="event-details" id="playoffsInfo" hidden>
           <div class="eyebrow">Last match</div>
           <div class="playoff-match" id="playoffMatch">Menunggu data tournament.html</div>
-          <div class="playoff-round"><strong id="playoffRound">—</strong><span class="eyebrow">Round</span></div>
+          <div class="playoff-round" id="playoffRoundWrap"><strong id="playoffRound">—</strong><span class="eyebrow" id="playoffRoundLabel">Round</span></div>
           <div class="playoff-format" id="playoffFormat">BO—</div>
           <div class="playoff-scoreboard">
             <div class="playoff-score"><img class="playoff-head" id="playoffHead1" alt=""><span class="playoff-player" id="playoffPlayer1">—</span><strong class="playoff-points" id="playoffScore1">—</strong></div>
@@ -388,8 +391,19 @@
     const player1=liveNames[swap?1:0]||data.p1||'—';
     const player2=liveNames[swap?0:1]||data.p2||'—';
     const round=data.round??(score1+score2+1);
+    const winsNeeded=Math.max(1,Math.ceil((Number(data.bestOf)||3)/2));
+    const winnerName=tournamentData?(score1>=winsNeeded?player1:(score2>=winsNeeded?player2:'')):'';
     $('#playoffMatch').textContent=data.matchInfo||'Match belum diatur';
-    $('#playoffRound').textContent=tournamentData?String(round):'—';
+    const roundWrap=$('#playoffRoundWrap'),roundEl=$('#playoffRound'),roundLabel=$('#playoffRoundLabel');
+    if(tournamentData&&winnerName){
+      roundWrap.classList.add('win');
+      roundEl.textContent=winnerName;
+      roundLabel.textContent='Win';
+    }else{
+      roundWrap.classList.remove('win');
+      roundEl.textContent=tournamentData?String(round):'—';
+      roundLabel.textContent='Round';
+    }
     $('#playoffFormat').textContent=data.bestOf?'BEST OF '+data.bestOf:'BEST OF —';
     $('#playoffPlayer1').textContent=player1;
     $('#playoffPlayer2').textContent=player2;

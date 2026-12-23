@@ -825,9 +825,16 @@
   function setScheduleScore(i, p, value) {
     if (i < 0 || i > 3) return;
     const brb = readBrb();
-    const maxWins = Math.ceil(boOf(brb.matches[i]) / 2);
-    const clean = value === '' ? '' : String(Math.max(0, Math.min(maxWins, scoreNum(value))));
-    brb.matches[i][p + 'Score'] = clean;
+    const m = brb.matches[i];
+    const maxWins = Math.ceil(boOf(m) / 2);
+    const cur1 = scoreNum(m.p1Score), cur2 = scoreNum(m.p2Score);
+    let clean = value === '' ? '' : String(Math.max(0, Math.min(maxWins, scoreNum(value))));
+    // Kalau salah satu pemain sudah mencapai batas kemenangan BO, skor pemain lain tidak bisa ditambah lagi
+    if (clean !== '' && (cur1 >= maxWins || cur2 >= maxWins)) {
+      const cur = p === 'p1' ? cur1 : cur2;
+      if (scoreNum(clean) > cur) clean = String(cur);
+    }
+    m[p + 'Score'] = clean;
     writeBrb(brb);
     if (i === aio.activeMatch) syncTournamentFromActiveMatch();
     setGlobal('Skor tersimpan');
@@ -836,6 +843,12 @@
     const brb = readBrb();
     const cur = scoreNum(brb.matches[i][p + 'Score']);
     setScheduleScore(i, p, cur + d);
+    const afterBrb = readBrb();
+    const after = scoreNum(afterBrb.matches[i][p + 'Score']);
+    if (d > 0 && after === cur) {
+      const bo = boOf(afterBrb.matches[i]);
+      setGlobal(`Skor tidak bisa ditambah — BO${bo} sudah mencapai batas kemenangan`, true);
+    }
   }
 
   $('#schedulePicker').addEventListener('click', e => {
@@ -945,7 +958,8 @@
     if (document.activeElement !== s1) s1.value = activeSnap.score.p1;
     if (document.activeElement !== s2) s2.value = activeSnap.score.p2;
     const maxWins = Math.ceil(activeSnap.bo / 2);
-    s1.max = maxWins; s2.max = maxWins;
+    s1.max = activeSnap.score.p2 >= maxWins ? activeSnap.score.p1 : maxWins;
+    s2.max = activeSnap.score.p1 >= maxWins ? activeSnap.score.p2 : maxWins;
     // tab1 active card badge & seed? renderSchedule handles active
   }
 
