@@ -777,7 +777,7 @@
       picker.innerHTML = [0, 1, 2, 3].map(i => {
         const m = S.brb.matches[i];
         const bo = boOf(m);
-        const sc = (String(m.p1Score ?? '') === '' && String(m.p2Score ?? '') === '') ? '' : ` · ${scoreNum(m.p1Score)}-${scoreNum(m.p2Score)}`;
+        const sc = (scoreNum(m.p1Score) === 0 && scoreNum(m.p2Score) === 0) ? '' : ` · ${scoreNum(m.p1Score)}-${scoreNum(m.p2Score)}`;
         return `<button type="button" class="sched-pick${i === aio.editMatch ? ' on' : ''}${i === aio.activeMatch ? ' is-active' : ''}" data-sched-pick="${i}">
           <span class="sp-active" title="Match aktif"></span>
           <b>Match ${i + 1}${i === aio.activeMatch ? ' · AKTIF' : ''}</b>
@@ -932,7 +932,7 @@
     host.innerHTML = [0, 1, 2, 3].map(i => {
       const m = S.brb.matches[i];
       const s = activeMatchSnapshot(m);
-      const sc = (String(m.p1Score ?? '') === '' && String(m.p2Score ?? '') === '') ? '' : `${scoreNum(m.p1Score)} - ${scoreNum(m.p2Score)}`;
+      const sc = (scoreNum(m.p1Score) === 0 && scoreNum(m.p2Score) === 0) ? '' : `${scoreNum(m.p1Score)} - ${scoreNum(m.p2Score)}`;
       return `<button type="button" class="match-btn${i === aio.activeMatch ? ' on' : ''}" data-match-select="${i}">
         <b>Match ${i + 1}</b> · ${esc(s.stage)} · BO${s.bo}${sc ? ' · ' + esc(sc) : ''}
         <small>${esc(s.p1)} vs ${esc(s.p2)} · ${esc(s.time || '—')}</small>

@@ -563,7 +563,8 @@
     grid.style.gridTemplateColumns=`repeat(${state.matchCount},minmax(0,1fr))`;
     grid.innerHTML=state.matches.slice(0,state.matchCount).map(m=>{
       const s1=String(m.p1Score??'').trim(),s2=String(m.p2Score??'').trim();
-      const hasScore=s1!==''||s2!=='';
+      // Skor 0-0 (atau kosong) tetap tampil VS
+      const hasScore=(s1!==''||s2!=='')&&((parseInt(s1,10)||0)!==0||(parseInt(s2,10)||0)!==0);
       const center=hasScore
         ? `<div class="match-score"><span>${escapeHtml(s1||'0')}</span><span class="score-sep">-</span><span>${escapeHtml(s2||'0')}</span></div>`
         : `<div class="match-vs">VS</div>`;
