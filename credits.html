@@ -128,6 +128,11 @@
   .footer-right{text-align:right}
   .footer-right strong{text-transform:none}
   .footer-center{font:400 28px/1 var(--display);letter-spacing:.09em;color:#fff;text-align:center;text-shadow:2px 2px 0 rgba(0,0,0,.45);white-space:nowrap}
+  .footer-left-wrap{display:flex;align-items:center;gap:16px;min-width:0}
+  .footer-left-wrap .footer-left{flex:none}
+  .small-sponsor{flex:none;width:170px;height:38px;display:flex;align-items:center;min-width:0;overflow:hidden}
+  .small-sponsor img{display:block;max-width:170px;max-height:34px;object-fit:contain}
+  .small-sponsor-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
 
   /* ================= MODE TAMPILAN ================= */
   .preview-label{display:none}
@@ -237,9 +242,12 @@
       </section>
 
       <footer class="footer">
-        <div class="footer-side footer-left">
-          <span data-text="footerLeftLabel">IDOFFS</span>
-          <strong data-text="footerLeftValue">CREDITS</strong>
+        <div class="footer-left-wrap">
+          <div class="footer-side footer-left">
+            <span data-text="footerLeftLabel">IDOFFS</span>
+            <strong data-text="footerLeftValue">CREDITS</strong>
+          </div>
+          <div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div>
         </div>
         <div class="footer-center" data-text="footerCenter">THANK YOU FOR WATCHING</div>
         <div class="footer-side footer-right">
@@ -322,7 +330,13 @@
         <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
         <input id="sponsorLogoInput" type="file" accept="image/*">
         <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Hapus logo (teks saja)</button></div>
-        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>background.png</code>.</p>
+        <div class="subhead" style="margin:16px 0 2px;padding-top:12px;border-top:1px solid var(--cline);color:#e4e9e9;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase">Sponsor kecil · kiri footer</div>
+        <label for="fSmallSponsorName">Nama sponsor kecil</label>
+        <input id="fSmallSponsorName" type="text" data-field="smallSponsorName" autocomplete="off">
+        <label for="smallSponsorLogoInput">Logo sponsor kecil (maks 512 KB)</label>
+        <input id="smallSponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="smallSponsorLogoPreview" alt="Preview logo sponsor kecil" hidden><button type="button" id="smallSponsorLogoClear">Hapus logo sponsor kecil</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>background.png</code>. Sponsor kecil tampil lebih kecil dari sponsor utama.</p>
       </section>
     </div>
 
@@ -344,6 +358,7 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
   const CREDIT_COUNT = 13;
@@ -373,6 +388,8 @@
     sponsorLabel: 'OUR SPONSOR',
     sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    smallSponsorName: '',
+    smallSponsorLogo: '',
     donationTitle: 'TOP DONATION',
     donationSub: 'THANK YOU FOR YOUR SUPPORT',
     donations: ['', '', '', '', '', '', '', '', '', ''],
@@ -555,6 +572,13 @@
     if (hasSp) { if (sp.getAttribute('src') !== s.sponsorLogo) sp.src = s.sponsorLogo; }
     else sp.removeAttribute('src');
 
+    const smallSlot = $('#smallSponsorSlot');
+    if (smallSlot) {
+      smallSlot.innerHTML = s.smallSponsorLogo
+        ? `<img src="${esc(s.smallSponsorLogo)}" alt="Sponsor">`
+        : (s.smallSponsorName ? `<span class="small-sponsor-name">${esc(s.smallSponsorName)}</span>` : '');
+    }
+
     const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
     const bg = s.background
       ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
@@ -581,7 +605,7 @@
     });
     const accent = $('#accentInput');
     if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
-    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+    ['logo', 'background', 'sponsorLogo', 'smallSponsorLogo'].forEach(k => {
       const p = document.getElementById(k + 'Preview');
       if (!p) return;
       const src = state[k];
@@ -685,7 +709,7 @@
       const rev = state.rev;
       state = clone(DEFAULT);
       state.rev = rev;
-      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput', 'smallSponsorLogoInput'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
@@ -696,6 +720,7 @@
     });
     bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
     bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('smallSponsorLogo', 'smallSponsorLogoInput', 'smallSponsorLogoClear', 'Logo sponsor kecil', 'Logo sponsor kecil dihapus.');
     bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · teks sponsor tetap tampil');
     $('#sponsorLogoDefault').addEventListener('click', () => {
       state.sponsorLogo = DEFAULT_SPONSOR_LOGO;

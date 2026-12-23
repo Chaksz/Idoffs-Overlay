@@ -110,6 +110,11 @@
   .footer-date span,.footer-link span{display:block;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:#e0c3c1}
   .footer-date strong,.footer-link strong{font-size:14px;font-weight:400;letter-spacing:.03em}
   .footer-link{text-align:right}
+  .footer-left-wrap{display:flex;align-items:center;gap:18px;min-width:0}
+  .footer-left-wrap .footer-date{flex:none}
+  .small-sponsor{flex:none;width:190px;height:42px;display:flex;align-items:center;justify-content:flex-start;min-width:0;overflow:hidden}
+  .small-sponsor img{display:block;max-width:190px;max-height:38px;object-fit:contain}
+  .small-sponsor-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
 
   .sponsor-slots{width:100%;height:100%;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;gap:10px}
   .sponsor-slot{flex:1;min-width:0;min-height:0;max-width:440px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px}
@@ -232,7 +237,10 @@
     </section>
 
     <footer class="footer">
-      <div class="footer-date"><span data-setting="dateLabel">Event Date</span><strong data-setting="dateValue">Jan 9th 2027</strong></div>
+      <div class="footer-left-wrap">
+        <div class="footer-date"><span data-setting="dateLabel">Event Date</span><strong data-setting="dateValue">Jan 9th 2027</strong></div>
+        <div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div>
+      </div>
       <div class="sponsor-slots" id="sponsorSlots"></div>
       <div class="footer-link"><span data-setting="standingsLabel">Current standings</span><strong data-setting="standingsUrl">MCSRRANKED.COM</strong></div>
     </footer>
@@ -347,6 +355,12 @@
             <label>Skala logo: <output data-sponsor-scale-label="1">100%</output></label><input type="range" data-sponsor-scale="1" min="50" max="200" step="5" value="100">
             <div class="preview-image"><img data-sponsor-preview="1" alt="Preview sponsor 2" hidden><button type="button" data-sponsor-clear="1">Hapus logo</button></div>
           </div>
+          <div class="sponsor-editor">
+            <div class="match-editor-head"><span>Sponsor Kecil · Kiri Footer</span></div>
+            <label>Nama sponsor kecil</label><input type="text" id="smallSponsorNameInput" placeholder="Nama sponsor kecil">
+            <label>Logo sponsor kecil (maks 512 KB)</label><input type="file" id="smallSponsorImageInput" accept="image/*">
+            <div class="preview-image"><img id="smallSponsorPreview" alt="Preview sponsor kecil" hidden><button type="button" id="smallSponsorClear">Hapus logo</button></div>
+          </div>
         </div>
         <p class="note">Gambar maksimal 512 KB per file. Untuk OBS: buat Browser Source 1920×1500 (source tidak di-scale, posisi 0,0), lalu klik kanan source → <code>Interact</code> untuk mengontrol panel di bagian bawah. Area atas 1920×1080 hanya menampilkan overlay. Tambahkan <code>?overlay</code> bila ingin mode overlay murni tanpa panel, atau <code>?control</code> untuk halaman kontrol penuh di browser.</p>
       </section>
@@ -410,6 +424,8 @@
     backgroundImage:'',
     showSchedule:true,
     matchCount:4,
+    smallSponsorName:'',
+    smallSponsorLogo:'',
     matches:defaultMatches(),
     sponsorCount:1,
     sponsors:[{text:'Minecraft Speedrunning',image:'',scale:100},defaultSponsor()],
@@ -643,6 +659,21 @@
     setAccent(state.accent);
     $('#accentInput').value=state.accent;
 
+    // Sponsor kecil (kiri footer)
+    const smallSlot=$('#smallSponsorSlot');
+    if(smallSlot){
+      smallSlot.innerHTML=state.smallSponsorLogo
+        ?`<img src="${escapeHtml(state.smallSponsorLogo)}" alt="Sponsor">`
+        :(state.smallSponsorName?`<span class="small-sponsor-name">${escapeHtml(state.smallSponsorName)}</span>`:'');
+    }
+    const smallNameInp=$('#smallSponsorNameInput');
+    if(smallNameInp&&document.activeElement!==smallNameInp)smallNameInp.value=state.smallSponsorName||'';
+    const smallPrev=$('#smallSponsorPreview');
+    if(smallPrev){
+      smallPrev.hidden=!state.smallSponsorLogo;
+      if(state.smallSponsorLogo)smallPrev.src=state.smallSponsorLogo;else smallPrev.removeAttribute('src');
+    }
+
     // Timer UI
     $('#timerVisibleInput').checked=!!state.timer.visible;
     renderTimer();
@@ -823,6 +854,18 @@
     $(`[data-sponsor-image="${idx}"]`).value='';
     saveState();renderAll();
   }));
+
+  // Sponsor kecil (kiri footer)
+  $('#smallSponsorNameInput').addEventListener('input',e=>{
+    state.smallSponsorName=e.target.value;
+    saveState();renderAll();
+  });
+  $('#smallSponsorImageInput').addEventListener('change',e=>readImage(e.target.files&&e.target.files[0],img=>state.smallSponsorLogo=img,e.target));
+  $('#smallSponsorClear').addEventListener('click',()=>{
+    state.smallSponsorLogo='';
+    $('#smallSponsorImageInput').value='';
+    saveState();renderAll();
+  });
 
   // Brand, bg, accent, reset
   $('#brandImageInput').addEventListener('change',e=>readImage(e.target.files&&e.target.files[0],img=>state.brandImage=img,e.target));

@@ -172,6 +172,11 @@
   .sponsor-lbl{font:10px var(--pixel);letter-spacing:.08em;color:rgba(255,255,255,.74);white-space:nowrap}
   .sponsor-name{max-width:470px;overflow:hidden;font:22px/1.1 var(--display);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
   .sponsor-logo{max-width:360px;max-height:56px;object-fit:contain}
+  .footer-left-wrap{display:flex;align-items:center;gap:16px;min-width:0}
+  .footer-left-wrap .footer-left{flex:none}
+  .small-sponsor{flex:none;width:170px;height:38px;display:flex;align-items:center;min-width:0;overflow:hidden}
+  .small-sponsor img{display:block;max-width:170px;max-height:34px;object-fit:contain}
+  .small-sponsor-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
 
   /* ================= MODE TAMPILAN ================= */
   .preview-label{display:none}
@@ -222,6 +227,7 @@
   #cp button{padding:7px 11px;border:1px solid var(--cline);border-radius:6px;background:var(--card-2);color:#fff;font:700 12px Arial,sans-serif;cursor:pointer}
   #cp button:hover{border-color:var(--accent)}
   #cp .note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#a58f8d}
+  #cp .subhead{margin:16px 0 2px;padding-top:12px;border-top:1px solid var(--cline);color:#e4e9e9;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
   #cp code{padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.32);color:#ffcf9e;font:11px Consolas,monospace}
   .mode-seg{display:flex;gap:8px;margin-bottom:10px}
   .mode-seg button{flex:1;padding:9px 11px}
@@ -311,9 +317,12 @@
       </section>
 
       <footer class="footer">
-        <div class="footer-side footer-left">
-          <span data-text="footerLeftLabel">IDOFFS</span>
-          <strong data-text="footerLeftValue">PLAYOFFS</strong>
+        <div class="footer-left-wrap">
+          <div class="footer-side footer-left">
+            <span data-text="footerLeftLabel">IDOFFS</span>
+            <strong data-text="footerLeftValue">PLAYOFFS</strong>
+          </div>
+          <div class="small-sponsor" id="smallSponsorSlot" aria-label="Sponsor kecil"></div>
         </div>
         <div class="footer-sponsor">
           <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
@@ -443,7 +452,13 @@
         <label for="sponsorLogoInput">Logo sponsor (maks 512 KB)</label>
         <input id="sponsorLogoInput" type="file" accept="image/*">
         <div class="img-field"><img class="img-preview" id="sponsorLogoPreview" alt="Preview logo sponsor"><button type="button" id="sponsorLogoDefault">Pakai logo default</button><button type="button" id="sponsorLogoClear">Pakai teks sponsor</button></div>
-        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>background.png</code>.</p>
+        <div class="subhead">Sponsor kecil · kiri footer</div>
+        <label for="fSmallSponsorName">Nama sponsor kecil</label>
+        <input id="fSmallSponsorName" type="text" data-field="smallSponsorName" autocomplete="off">
+        <label for="smallSponsorLogoInput">Logo sponsor kecil (maks 512 KB)</label>
+        <input id="smallSponsorLogoInput" type="file" accept="image/*">
+        <div class="img-field"><img class="img-preview" id="smallSponsorLogoPreview" alt="Preview logo sponsor kecil" hidden><button type="button" id="smallSponsorLogoClear">Hapus logo sponsor kecil</button></div>
+        <p class="note">Logo brand default: <code>Logo/IDoffs Logo.png</code>. Logo sponsor default: <code>Logo/vertical.w.png</code>. Latar default: <code>background.png</code>. Sponsor kecil tampil lebih kecil dari sponsor utama.</p>
       </section>
     </div>
 
@@ -501,6 +516,8 @@
     sponsorLabel: 'SUPPORTED BY',
     sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
+    smallSponsorName: '',
+    smallSponsorLogo: '',
     footerRightLabel: 'DISCORD',
     footerRightValue: 'discord.gg/kQ3zNdpZHw',
     accent: '#d92027',
@@ -720,6 +737,13 @@
     spName.hidden = hasSp;
     spName.textContent = s.sponsorName || '';
 
+    const smallSlot = $('#smallSponsorSlot');
+    if (smallSlot) {
+      smallSlot.innerHTML = s.smallSponsorLogo
+        ? `<img src="${esc(s.smallSponsorLogo)}" alt="Sponsor">`
+        : (s.smallSponsorName ? `<span class="small-sponsor-name">${esc(s.smallSponsorName)}</span>` : '');
+    }
+
     const baseGrad = 'linear-gradient(112deg,rgba(5,6,8,.95) 0%,rgba(22,4,7,.86) 48%,rgba(5,6,8,.95) 100%)';
     const bg = s.background
       ? `${baseGrad},url("${s.background}") center/cover no-repeat #0a0506`
@@ -771,7 +795,7 @@
     if (infoEl) infoEl.innerHTML = schedInfoHtml();
     const accent = $('#accentInput');
     if (force || document.activeElement !== accent) accent.value = /^#[0-9a-f]{6}$/i.test(state.accent) ? state.accent : '#d92027';
-    ['logo', 'background', 'sponsorLogo'].forEach(k => {
+    ['logo', 'background', 'sponsorLogo', 'smallSponsorLogo'].forEach(k => {
       const p = document.getElementById(k + 'Preview');
       if (!p) return;
       const src = state[k];
@@ -869,7 +893,7 @@
       const rev = state.rev;
       state = clone(DEFAULT);
       state.rev = rev;
-      ['logoInput', 'backgroundInput', 'sponsorLogoInput'].forEach(id => {
+      ['logoInput', 'backgroundInput', 'sponsorLogoInput', 'smallSponsorLogoInput'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
@@ -880,6 +904,7 @@
     });
     bindImages('logo', 'logoInput', 'logoClear', 'Logo brand');
     bindImages('background', 'backgroundInput', 'backgroundClear', 'Gambar latar');
+    bindImages('smallSponsorLogo', 'smallSponsorLogoInput', 'smallSponsorLogoClear', 'Logo sponsor kecil', 'Logo sponsor kecil dihapus.');
     bindImages('sponsorLogo', 'sponsorLogoInput', 'sponsorLogoClear', 'Logo sponsor', 'Logo sponsor dihapus · memakai teks sponsor');
     $('#sponsorLogoDefault').addEventListener('click', () => {
       state.sponsorLogo = DEFAULT_SPONSOR_LOGO;
