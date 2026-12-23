@@ -1049,6 +1049,26 @@
     renderTab2();
     renderTab3();
   }
+  function stageLabelForActive() {
+    const snap = activeMatchSnapshot(getActiveMatch());
+    return `${snap.stage.toUpperCase()} · BO${snap.bo}`;
+  }
+  // Round/Stage & BO dari jadwal aktif juga diterapkan ke playoff-stats & last-seed
+  function syncStageToStatsAndLast() {
+    const snap = activeMatchSnapshot(getActiveMatch());
+    const label = `${snap.stage.toUpperCase()} · BO${snap.bo}`;
+    const st = readStats();
+    let changed = false;
+    if (st.stageText !== label) { st.stageText = label; changed = true; }
+    const f1 = String(st.footer1 || '').trim();
+    if (!f1 || /^UP NEXT\s*·\s*BEST OF \d+$/i.test(f1)) {
+      const nf = `UP NEXT · BEST OF ${snap.bo}`;
+      if (st.footer1 !== nf) { st.footer1 = nf; changed = true; }
+    }
+    if (changed) writeStats(st);
+    const ls = readLast();
+    if (ls.stageText !== label) { ls.stageText = label; writeLast(ls); }
+  }
   function syncTournamentFromActiveMatch() {
     const brb = readBrb();
     const rawMatch = brb.matches[aio.activeMatch];
@@ -1069,6 +1089,7 @@
     t.seed = seedName;
     t.auto = Object.assign({}, t.auto, { seed: false });
     writeTourney(t);
+    syncStageToStatsAndLast();
   }
 
   function selectActiveMatch(i) {
@@ -1234,9 +1255,14 @@
     const names = activeMatchNames();
     btn.disabled = true;
     setLocalStatus('#statsStatus', 'Mengambil data P1 & P2…', 'muted');
+    syncStageToStatsAndLast();
     const base = readStats();
     const scope = base.scope === 'total' ? 'total' : 'season';
     base.p1 = names.p1; base.p2 = names.p2;
+    base.stageText = stageLabelForActive();
+    if (/^UP NEXT\s*·\s*BEST OF \d+$/i.test(String(base.footer1 || '').trim())) {
+      base.footer1 = `UP NEXT · BEST OF ${activeMatchSnapshot(getActiveMatch()).bo}`;
+    }
     const ok = [], err = [];
     for (const p of ['p1', 'p2']) {
       const name = names[p];
@@ -1323,6 +1349,7 @@
     if (d.id) ls.matchId = String(d.id);
     ls.winner = 'auto';
     ls.anim = (ls.anim || 0) + 1;
+    ls.stageText = stageLabelForActive();
     writeLast(ls);
     return (a?.nickname || '?') + ' vs ' + (b?.nickname || '?');
   }
@@ -1331,6 +1358,7 @@
     const names = activeMatchNames();
     btn.disabled = true;
     setLocalStatus('#lastStatus', 'Mengambil last match P1 vs P2…', 'muted');
+    syncStageToStatsAndLast();
     try {
       if (!names.p1 || !names.p2 || /^player\s*\d+$/i.test(names.p1) || /^player\s*\d+$/i.test(names.p2)) throw new Error('nama pemain belum diisi di jadwal');
       const list = await apiGet(`/users/${encodeURIComponent(names.p1)}/versus/${encodeURIComponent(names.p2)}/matches?count=1`);
