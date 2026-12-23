@@ -699,7 +699,7 @@
 
   function buildScheduleUI() {
     $('#scheduleEditor').innerHTML = `
-      <div class="sched-editor-head"><b id="seTitle">Match 1</b><span class="note" style="margin:0">editing jadwal</span></div>
+      <div class="sched-editor-head"><b id="seTitle">Match 1</b><span style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0" id="seState"></span><button type="button" id="seMakeActive" style="padding:3px 7px;font-size:10px;display:none">Jadikan Aktif</button></span></div>
       <div class="row">
         <div><label>Round / Stage</label><input type="text" data-sched-field="stage" autocomplete="off" placeholder="SEMIFINALS"></div>
         <div><label>Waktu</label><input type="text" data-sched-field="time" autocomplete="off" placeholder="19:00 WIB"></div>
@@ -748,7 +748,10 @@
     }
     const m = S.brb.matches[aio.editMatch];
     if (!m) return;
-    $('#seTitle').textContent = 'Match ' + (aio.editMatch + 1);
+    const isActive = aio.editMatch === aio.activeMatch;
+    $('#seTitle').textContent = 'Match ' + (aio.editMatch + 1) + (isActive ? ' · AKTIF' : '');
+    $('#seState').textContent = isActive ? 'match aktif · sinkron ke overlay' : 'bukan match aktif';
+    $('#seMakeActive').style.display = isActive ? 'none' : '';
     $$('[data-sched-field]').forEach(inp => {
       if (document.activeElement !== inp) inp.value = m[inp.dataset.schedField] ?? '';
     });
@@ -811,6 +814,7 @@
     }
   });
   $('#scheduleEditor').addEventListener('click', e => {
+    if (e.target.closest('#seMakeActive')) { selectActiveMatch(aio.editMatch); return; }
     const bo = e.target.closest('#seBoSeg [data-bo]');
     if (bo) { updateScheduleField(aio.editMatch, 'format', bo.dataset.bo); return; }
     const sc = e.target.closest('[data-sched-score]');
@@ -1105,6 +1109,7 @@
     }
     aio.drafts[aio.activeMatch] = clone(S.pb);
     aio.activeMatch = i;
+    aio.editMatch = i;
     saveAio();
     // highlight pindah
     const brb = readBrb();
@@ -1543,6 +1548,8 @@
     setTimerInputs(Math.floor(dur / 60), dur % 60);
   }
   renderAll();
+  // Samakan Round/Stage & BO di playoff-stats dan last-seed dengan match aktif saat AIO dibuka
+  try { syncStageToStatsAndLast(); } catch {}
   setGlobal('Siap · perubahan tersimpan otomatis');
 })();
 </script>
