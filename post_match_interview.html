@@ -272,6 +272,7 @@
   const $=selector=>document.querySelector(selector);
   const $$=selector=>[...document.querySelectorAll(selector)];
   let settings={...defaults,accent:'#d92027',logo:'',sponsorLogo:''};
+  let lastSavedRaw='';
   const params=new URLSearchParams(location.search);
   function detectMode(){
     if(params.has('overlay'))return 'overlay';
@@ -296,7 +297,7 @@
     const status=$('#saveStatus');status.textContent=message;status.classList.toggle('error',error);
   }
   function save(){
-    try{localStorage.setItem(storageKey,JSON.stringify(settings));setStatus('Pengaturan tersimpan di browser ini.')}
+    try{const raw=JSON.stringify(settings);lastSavedRaw=raw;localStorage.setItem(storageKey,raw);setStatus('Pengaturan tersimpan di browser ini.')}
     catch(error){setStatus('Gagal menyimpan pengaturan: '+(error.message||String(error)),true)}
   }
   /* ================= PLAYER CAM 3D SKIN ================= */
@@ -453,6 +454,7 @@
   function load(){
     try{
       const saved=localStorage.getItem(storageKey);
+      lastSavedRaw=saved||'';
       if(saved){
         const parsed=JSON.parse(saved);
         if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('format pengaturan tidak valid');
@@ -523,6 +525,10 @@
     save();render();
   });
   addEventListener('resize',applyMode);
+  // Sinkron dari AIO / jendela lain yang menulis state interview
+  if('BroadcastChannel' in window){try{const interviewChannel=new BroadcastChannel(storageKey);interviewChannel.onmessage=()=>{load();render();};}catch{}}
+  addEventListener('storage',event=>{if(event.key===storageKey){load();render();}});
+  setInterval(()=>{try{const raw=localStorage.getItem(storageKey)||'';if(raw!==lastSavedRaw){load();render();}}catch{}},500);
   load();
   applyMode();
   render();

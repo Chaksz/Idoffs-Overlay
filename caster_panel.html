@@ -329,6 +329,7 @@
   let casterStatus='';
   let casterStatusError=false;
   let tournamentData=null,tournamentLive=null,tournamentError='';
+  let lastCasterRaw='';
   const $=selector=>document.querySelector(selector);
   const $$=selector=>[...document.querySelectorAll(selector)];
   function setStatus(message,isError=false){
@@ -338,6 +339,7 @@
   function loadCasterData(){
     try{
       const saved=localStorage.getItem(casterKey);
+      lastCasterRaw=saved||'';
       if(!saved)return;
       const parsed=JSON.parse(saved);
       if(!parsed||typeof parsed!=='object')throw Error('format pengaturan tidak valid');
@@ -349,7 +351,7 @@
     }catch(error){setStatus('Gagal memuat pengaturan: '+(error.message||String(error)),true)}
   }
   function saveCasterData(){
-    try{localStorage.setItem(casterKey,JSON.stringify(casterData));setStatus('Pengaturan tersimpan di browser ini.')}
+    try{const raw=JSON.stringify(casterData);lastCasterRaw=raw;localStorage.setItem(casterKey,raw);setStatus('Pengaturan tersimpan di browser ini.')}
     catch(error){setStatus('Gagal menyimpan pengaturan: '+(error.message||String(error)),true)}
   }
   function setAccent(hex){
@@ -558,6 +560,10 @@
     casterData=casterState();saveCasterData();renderCaster();
   });
   addEventListener('resize',()=>{fitCasterPreview();syncCameraCutouts()});
+  // Sinkron dari AIO / jendela lain yang menulis state caster panel
+  if('BroadcastChannel' in window){try{const casterChannel=new BroadcastChannel(casterKey);casterChannel.onmessage=()=>{loadCasterData();renderCaster();};}catch{}}
+  addEventListener('storage',event=>{if(event.key===casterKey){loadCasterData();renderCaster();}});
+  setInterval(()=>{try{const raw=localStorage.getItem(casterKey)||'';if(raw!==lastCasterRaw){loadCasterData();renderCaster();}}catch{}},500);
   renderCaster();
   syncCameraCutouts();
 </script>

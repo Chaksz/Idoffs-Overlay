@@ -19,7 +19,7 @@
   h1 span{color:var(--accent)}
   .pill{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:var(--card2);border:1px solid var(--edge);color:var(--muted);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
   .tabs{position:sticky;top:0;z-index:30;display:flex;gap:4px;flex-wrap:nowrap;margin:0 -10px 10px;padding:6px 10px;background:#101414;border-bottom:1px solid var(--edge)}
-  .tabs button{flex:1;min-width:0;padding:7px 3px;border:1px solid var(--edge);border-radius:7px;background:var(--card);color:var(--muted);font:700 11px Arial,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs button{flex:1;min-width:0;padding:7px 2px;border:1px solid var(--edge);border-radius:7px;background:var(--card);color:var(--muted);font:700 10.5px Arial,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tabs button:hover{border-color:var(--accent);color:#fff}
   .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .tab{display:none}
@@ -30,9 +30,11 @@
   h2{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#e4e9e9}
   h3{margin:0 0 6px;font-size:12px;color:#e4e9e9}
   label{display:block;margin:6px 0 3px;color:#b8c0c0;font-size:11px;font-weight:600}
-  input[type=text],input[type=number]{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 12.5px Arial,sans-serif}
-  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  input[type=text],input[type=number],select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--card2);color:#fff;font:600 12.5px Arial,sans-serif}
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
   input:disabled{opacity:.6}
+  .desk-sub{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#e4e9e9;margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--edge)}
+  .desk-sub:first-of-type{margin-top:2px;padding-top:0;border-top:0}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .row3{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:8px}
   .seg{display:flex;gap:5px;flex-wrap:wrap}
@@ -151,6 +153,7 @@
     <button type="button" data-tab="pickban">Pick/Ban</button>
     <button type="button" data-tab="stats">Stats</button>
     <button type="button" data-tab="help">Info</button>
+    <button type="button" data-tab="desk">Desk</button>
   </nav>
 
   <!-- ============ TAB 1: JADWAL MATCH ============ -->
@@ -284,8 +287,51 @@
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
+        <li><b>Tab Desk:</b> atur nama/role/pronouns Caster 1 &amp; 2 (global, dipakai di <code>tournament.html</code> c1/c2, <code>caster_panel.html</code>, dan host <code>post_match_interview.html</code> dengan role yang sama), tombol tukar caster, serta nama &amp; scenery interviewee.</li>
         <li><b>Catatan sinkron:</b> semua state dibagikan via localStorage + BroadcastChannel. Kalau overlay OBS belum berubah, klik kanan source → <b>Refresh cache of current page</b>.</li>
       </ol>
+    </div>
+  </section>
+
+  <!-- ============ TAB 6: DESK ============ -->
+  <section class="tab" id="tab-desk">
+    <div class="grid">
+      <div class="card wide">
+        <h2>Desk · Komentator / Caster (Global)</h2>
+        <div class="desk-sub">Caster 1</div>
+        <div class="row3">
+          <div><label for="deskC1Name">Nama</label><input type="text" id="deskC1Name" data-desk="caster1Name" autocomplete="off" spellcheck="false"></div>
+          <div><label for="deskC1Role">Role</label><input type="text" id="deskC1Role" data-desk="caster1Role" autocomplete="off"></div>
+          <div><label for="deskC1Pronouns">Pronouns</label><input type="text" id="deskC1Pronouns" data-desk="caster1Pronouns" autocomplete="off"></div>
+        </div>
+        <div class="desk-sub">Caster 2</div>
+        <div class="row3">
+          <div><label for="deskC2Name">Nama</label><input type="text" id="deskC2Name" data-desk="caster2Name" autocomplete="off" spellcheck="false"></div>
+          <div><label for="deskC2Role">Role</label><input type="text" id="deskC2Role" data-desk="caster2Role" autocomplete="off"></div>
+          <div><label for="deskC2Pronouns">Pronouns</label><input type="text" id="deskC2Pronouns" data-desk="caster2Pronouns" autocomplete="off"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="deskSwap">⇄ Tukar Caster 1 / 2</button>
+        </div>
+        <p class="note">Berlaku global untuk semua match. Nama → <code>tournament.html</code> (c1/c2) + <code>caster_panel.html</code> + host <code>post_match_interview.html</code>; Role &amp; Pronouns → caster panel; role interview memakai role caster yang sama.</p>
+      </div>
+
+      <div class="card wide">
+        <h2>Interviewee · Post Match Interview</h2>
+        <div class="row">
+          <div><label for="deskIntervieweeName">Nama Interviewee</label><input type="text" id="deskIntervieweeName" data-desk-interview="intervieweeName" autocomplete="off" spellcheck="false"></div>
+          <div><label for="deskScenery">Scenery Player Cam</label>
+            <select id="deskScenery" data-desk-interview="playerScenery">
+              <option value="taiga">Taiga Sunset</option>
+              <option value="cherry">Cherry Grove</option>
+              <option value="meadow">Meadow / Plains</option>
+              <option value="mountains">Snowy Mountains</option>
+              <option value="custom">Custom (diatur di panel interview)</option>
+            </select>
+          </div>
+        </div>
+        <p class="note">Hanya nama &amp; scenery interviewee yang diatur di sini; role, skin, dan scenery custom tetap dari panel <code>post_match_interview.html</code>.</p>
+      </div>
     </div>
   </section>
 </div>
@@ -301,6 +347,8 @@
     pickban: 'mcPickBanState',
     stats: 'mcPlayoffStats',
     last: 'mcLastSeed',
+    caster: 'idoffsCasterPanel',
+    interview: 'idoffsPostMatchInterview',
     aio: 'idoffsAioPanel'
   };
   const CHANNEL_NAMES = {
@@ -308,7 +356,9 @@
     tourney: 'mcTourneyState',
     pickban: 'mcPickBanState',
     stats: 'mcPlayoffStats',
-    last: 'mcLastSeed'
+    last: 'mcLastSeed',
+    caster: 'idoffsCasterPanel',
+    interview: 'idoffsPostMatchInterview'
   };
   const clone = o => JSON.parse(JSON.stringify(o));
   const $ = s => document.querySelector(s);
@@ -442,6 +492,26 @@
     },
     autoPose: true, anim: 0, rev: 0
   };
+  const CASTER_DEFAULT = {
+    fields: {
+      eventKicker: 'MCSR Ranked · Season 12', eventName: 'Midseason Showdown',
+      brandTitle: 'IDOFFS', brandSubtitle: 'QUALIFIERS', brandPlayoffsSubtitle: 'PLAYOFFS',
+      roundLabel: 'Round', roundNumber: '1', roundTotal: '10', eventSubtitle: 'Live match coverage',
+      caster1Name: 'Couriway', caster1Role: 'CASTER 01', caster1Pronouns: 'HE / HIM',
+      caster2Name: 'Rosebeams', caster2Role: 'CASTER 02', caster2Pronouns: 'SHE / HER',
+      dateLabel: '512 LCQ Date', dateValue: 'Jan 9th 2027', standingsLabel: 'Current standings', standingsUrl: 'MCSRRANKED.COM'
+    },
+    mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
+    sponsors: [{ text: 'Minecraft Speedrunning', image: '', scale: 100 }, { text: '', image: '', scale: 100 }]
+  };
+  const INTERVIEW_DEFAULT = {
+    eventLabel: 'IDOFFS · PLAYOFFS', eventDetail: 'POST GAME COVERAGE', matchState: 'MATCH COMPLETE', title: 'Post Match Interview',
+    intervieweeName: 'DooGile', intervieweeRole: 'MATCH WINNER · INTERVIEWEE',
+    intervieweeSkin: '', playerAvatar: true, playerScenery: 'taiga', playerSceneryImage: '',
+    hostOneName: 'Couriway', hostOneRole: 'INTERVIEWER', hostTwoName: 'Rosebeams', hostTwoRole: 'CO-HOST',
+    sponsorLabel: 'SUPPORTED BY', sponsorName: 'Sponsor',
+    accent: '#d92027', logo: '', sponsorLogo: ''
+  };
   const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {} };
 
   /* =================== READERS =================== */
@@ -520,12 +590,23 @@
     s.skin = Object.assign(clone(LAST_DEFAULT.skin), raw?.skin || {});
     return s;
   }
+  function readCaster() {
+    const raw = parseJSON(readRaw(KEYS.caster));
+    const s = Object.assign(clone(CASTER_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+    s.fields = Object.assign(clone(CASTER_DEFAULT.fields), raw?.fields || {});
+    s.sponsors = [0, 1].map(i => Object.assign({ text: '', image: '', scale: 100 }, raw?.sponsors?.[i] || {}));
+    return s;
+  }
+  function readInterview() {
+    const raw = parseJSON(readRaw(KEYS.interview));
+    return Object.assign(clone(INTERVIEW_DEFAULT), raw && typeof raw === 'object' ? raw : {});
+  }
   function readAio() {
     const raw = parseJSON(readRaw(KEYS.aio));
     const s = Object.assign(clone(AIO_DEFAULT), raw && typeof raw === 'object' ? raw : {});
     s.activeMatch = Math.max(0, Math.min(3, +s.activeMatch || 0));
     s.editMatch = Math.max(0, Math.min(3, +s.editMatch || 0));
-    s.activeTab = ['schedule', 'match', 'pickban', 'stats', 'help'].includes(s.activeTab) ? s.activeTab : 'schedule';
+    s.activeTab = ['schedule', 'match', 'pickban', 'stats', 'help', 'desk'].includes(s.activeTab) ? s.activeTab : 'schedule';
     if (!s.drafts || typeof s.drafts !== 'object') s.drafts = {};
     if (!s.seedBackup || typeof s.seedBackup !== 'object') s.seedBackup = {};
     return s;
@@ -534,9 +615,10 @@
   /* =================== INITIAL STATE =================== */
   let aio = readAio();
   const S = {
-    brb: readBrb(), tourney: readTourney(), pb: readPickBan(), stats: readStats(), last: readLast()
+    brb: readBrb(), tourney: readTourney(), pb: readPickBan(), stats: readStats(), last: readLast(),
+    caster: readCaster(), interview: readInterview()
   };
-  ['brb', 'tourney', 'pickban', 'stats', 'last'].forEach(kind => { RAW[KEYS[kind]] = readRaw(KEYS[kind]); });
+  ['brb', 'tourney', 'pickban', 'stats', 'last', 'caster', 'interview'].forEach(kind => { RAW[KEYS[kind]] = readRaw(KEYS[kind]); });
 
   function saveAio() { try { localStorage.setItem(KEYS.aio, JSON.stringify(aio)); } catch {} }
 
@@ -549,6 +631,14 @@
     if (kind === 'pickban') S.pb = obj; else S[kind] = obj;
     broadcast(kind, obj);
     return obj;
+  }
+  function writeCaster(obj) {
+    writeState('caster', KEYS.caster, obj);
+    renderDesk();
+  }
+  function writeInterview(obj) {
+    writeState('interview', KEYS.interview, obj);
+    renderDesk();
   }
   function writeBrb(obj) {
     writeState('brb', KEYS.brb, obj);
@@ -586,6 +676,7 @@
     aio.activeTab = b.dataset.tab; saveAio(); renderTabs();
     if (aio.activeTab === 'pickban') renderTab3();
     if (aio.activeTab === 'stats') renderTab4();
+    if (aio.activeTab === 'desk') renderDesk();
   });
 
   /* =================== TAB 1: JADWAL + TIMER =================== */
@@ -1261,6 +1352,63 @@
     btn.disabled = false;
   });
 
+  /* =================== TAB 6: DESK =================== */
+  function renderDesk() {
+    const f = S.caster.fields || {};
+    $$('[data-desk]').forEach(inp => {
+      if (document.activeElement !== inp) inp.value = f[inp.dataset.desk] ?? '';
+    });
+    const iv = S.interview || {};
+    $$('[data-desk-interview]').forEach(inp => {
+      const v = iv[inp.dataset.deskInterview] ?? '';
+      if (inp.tagName === 'SELECT') {
+        const customOpt = inp.querySelector('option[value="custom"]');
+        if (customOpt) customOpt.disabled = v !== 'custom';
+        if (document.activeElement !== inp) inp.value = [...inp.options].some(o => o.value === v) ? v : (v ? 'custom' : 'taiga');
+      } else if (document.activeElement !== inp) inp.value = v;
+    });
+  }
+  function applyDeskCaster(patch) {
+    const caster = readCaster();
+    Object.assign(caster.fields, patch);
+    writeCaster(caster);
+    const t = readTourney();
+    t.c1 = caster.fields.caster1Name || '';
+    t.c2 = caster.fields.caster2Name || '';
+    writeTourney(t);
+    const iv = readInterview();
+    iv.hostOneName = t.c1;
+    iv.hostOneRole = caster.fields.caster1Role || '';
+    iv.hostTwoName = t.c2;
+    iv.hostTwoRole = caster.fields.caster2Role || '';
+    writeInterview(iv);
+    setGlobal('Desk tersimpan');
+  }
+  function applyDeskInterview(patch) {
+    const iv = readInterview();
+    Object.assign(iv, patch);
+    writeInterview(iv);
+    setGlobal('Interviewee tersimpan');
+  }
+  $$('[data-desk]').forEach(inp => inp.addEventListener('input', () => {
+    applyDeskCaster({ [inp.dataset.desk]: inp.value });
+  }));
+  $('#deskSwap').addEventListener('click', () => {
+    const f = readCaster().fields;
+    applyDeskCaster({
+      caster1Name: f.caster2Name || '', caster2Name: f.caster1Name || '',
+      caster1Role: f.caster2Role || '', caster2Role: f.caster1Role || '',
+      caster1Pronouns: f.caster2Pronouns || '', caster2Pronouns: f.caster1Pronouns || ''
+    });
+  });
+  $$('[data-desk-interview]').forEach(inp => inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = inp.dataset.deskInterview;
+    if (k === 'playerScenery' && inp.value === 'custom') return;
+    const patch = { [k]: inp.value };
+    if (k === 'intervieweeName') patch.intervieweeSkin = '';
+    applyDeskInterview(patch);
+  }));
+
   /* =================== EXTERNAL SYNC (polling) =================== */
   function activeMatchDiffersFromTourney() {
     const snap = activeMatchSnapshot(getActiveMatch());
@@ -1311,9 +1459,23 @@
       RAW[KEYS.last] = raw;
       S.last = readLast();
     }
+    // caster panel
+    raw = readRaw(KEYS.caster);
+    if (raw !== RAW[KEYS.caster]) {
+      RAW[KEYS.caster] = raw;
+      S.caster = readCaster();
+      renderDesk();
+    }
+    // post match interview
+    raw = readRaw(KEYS.interview);
+    if (raw !== RAW[KEYS.interview]) {
+      RAW[KEYS.interview] = raw;
+      S.interview = readInterview();
+      renderDesk();
+    }
   }
   setInterval(pollExternal, 450);
-  ['brb', 'tourney', 'pickban', 'stats', 'last'].forEach(kind => {
+  ['brb', 'tourney', 'pickban', 'stats', 'last', 'caster', 'interview'].forEach(kind => {
     const bc = CHANNELS[kind];
     if (bc) bc.onmessage = () => pollExternal();
   });
@@ -1326,6 +1488,7 @@
     renderTab2();
     renderTab3();
     renderTab4();
+    renderDesk();
     renderTimerPanel();
   }
   buildScheduleUI();
