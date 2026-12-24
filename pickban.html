@@ -486,7 +486,8 @@ const DEFAULT = {
   mode: 'seq',            // 'free' = operator pilih aksi lewat tombol, 'seq' = ikut urutan langkah
   pending: null,          // mode bebas: aksi yang sedang dipilih { type, by }
   actions: [],            // [{ seed, type: 'ban'|'pick'|'decider', by: 'p1'|'p2'|null }]
-  winners: {},            // { seedIndex: 'p1'|'p2' }
+  winners: {},            // { seedIndex: 'p1'|'p2' } (legacy/kompatibilitas)
+  gameWinners: {},        // { gameIndex: 'p1'|'p2' } — pemenang per game (aman untuk seed berulang)
   turnSec: 30, turn: { running: false, end: 0 },
   logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
   sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png',
@@ -517,6 +518,13 @@ function loadPickBan(){
       };
       if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
       s.version = PB_VERSION;
+    }
+    if (!s.gameWinners || typeof s.gameWinners !== 'object') s.gameWinners = {};
+    if (!Object.keys(s.gameWinners).length && s.winners && typeof s.winners === 'object') {
+      (s.actions || []).filter(a => a.type !== 'ban').forEach((a, gi) => {
+        const w = s.winners[a.seed];
+        if (w === 'p1' || w === 'p2') s.gameWinners[gi] = w;
+      });
     }
     return s;
   } catch { return clone(DEFAULT); }
@@ -549,9 +557,27 @@ function parseSeq(str){
 const other = p => p === 'p1' ? 'p2' : 'p1';
 const usesLoserSeq = () => /LOSER/i.test(String(state.seq || ''));
 const bansUnlocked = () => usesLoserSeq() && gameOrder().length >= 3;
+function gameWinnerOf(gi){
+  const gw = state.gameWinners || {};
+  const w = gw[gi] ?? gw[String(gi)];
+  if (w === 'p1' || w === 'p2') return w;
+  const order = gameOrder();
+  const a = order[gi];
+  if (!a) return null;
+  const lw = state.winners?.[a.seed];
+  return lw === 'p1' || lw === 'p2' ? lw : null;
+}
+function syncLegacyWinners(){
+  const map = {};
+  const gw = state.gameWinners || {};
+  gameOrder().forEach((a, gi) => {
+    const w = gw[gi] ?? gw[String(gi)];
+    if (w === 'p1' || w === 'p2') map[a.seed] = w;
+  });
+  state.winners = map;
+}
 function steps(){
   const a = state.first === 'p2' ? 'p2' : 'p1';
-  const order = gameOrder();
   let gameIdx = -1;
   return parseSeq(state.seq).map(s => {
     const isGame = s.type !== 'ban';
@@ -561,30 +587,34 @@ function steps(){
     else if (s.who === 'B') by = other(a);
     else if (s.who === 'LOSER') {
       loserOf = gameIdx - 1;
-      const prev = order[loserOf];
-      const w = prev ? state.winners?.[prev.seed] : null;
+      const w = loserOf >= 0 ? gameWinnerOf(loserOf) : null;
       if (w === 'p1' || w === 'p2') by = other(w); else waiting = true;
     }
     return { ...s, by, waiting, gameIdx: isGame ? gameIdx : -1, loserOf };
   });
 }
 const freeSeeds = () => {
-  const picked = new Set(state.actions.filter(x => x.type !== 'ban').map(x => x.seed));
-  const banned = new Set(state.actions.filter(x => x.type === 'ban').map(x => x.seed));
-  const unlocked = bansUnlocked();
-  return state.seeds.map((_, i) => i).filter(i => {
-    if (picked.has(i)) return false;
-    if (!unlocked && banned.has(i)) return false;
-    if (state.winners?.[i] != null) return false;   // winner tidak boleh memainkan ulang seed yang sudah dimenanginya
-    return true;
-  });
+  if (usesLoserSeq()) {
+    // BO5: pick tidak menghanguskan seed; hanya 2 seed yang di-ban terkunci sampai bans unlock (setelah 3 game)
+    const banned = new Set(state.actions.filter(x => x.type === 'ban').map(x => x.seed));
+    const unlocked = bansUnlocked();
+    return state.seeds.map((_, i) => i).filter(i => unlocked || !banned.has(i));
+  }
+  const used = new Set(state.actions.map(x => x.seed));
+  return state.seeds.map((_, i) => i).filter(i => !used.has(i));
 };
 const isFree = () => state.mode !== 'seq';
 const currentStep = () => isFree() ? (state.pending && freeSeeds().length ? { ...state.pending } : null) : (steps()[state.actions.length] || null);
 function seedStatus(i){
   const acts = state.actions.filter(x => x.seed === i);
-  const picked = acts.find(x => x.type !== 'ban');
-  if (picked) return picked;
+  const picked = acts.filter(x => x.type !== 'ban');
+  if (usesLoserSeq()) {
+    if (picked.length) return picked[picked.length - 1];
+    const ban = acts.find(x => x.type === 'ban');
+    if (ban && !bansUnlocked()) return ban;
+    return null;
+  }
+  if (picked.length) return picked[0];
   const ban = acts.find(x => x.type === 'ban');
   if (ban && !bansUnlocked()) return ban;
   return null;
@@ -707,8 +737,9 @@ addEventListener('resize', fitMode);
 
     // kartu seed yang sudah/akan diisi
     const seedCard = (i, a, numLabel, isFresh, isPlaying) => {
-      const seed = s.seeds[i], gi = a && a.type !== 'ban' ? order.indexOf(a) + 1 : 0, w = a ? s.winners?.[i] : null;
-      const cls = ['card', a ? a.type : 'free', a?.by ? 'by-' + a.by : '', w && a.type !== 'ban' ? 'won' : '', isFresh ? 'fresh' : '', isPlaying ? 'playing' : ''].join(' ');
+      const seed = s.seeds[i], gi = a && a.type !== 'ban' ? order.indexOf(a) + 1 : 0;
+      const w = a && a.type !== 'ban' ? gameWinnerOf(gi - 1) : null;
+      const cls = ['card', a ? a.type : 'free', a?.by ? 'by-' + a.by : '', w ? 'won' : '', isFresh ? 'fresh' : '', isPlaying ? 'playing' : ''].join(' ');
       const main = !a ? (st ? 'Tersedia' : '—') : typeLabel[a.type];
       const by = !a ? '' : a.type === 'decider' ? 'Seed penentu' : (a.type === 'ban' ? 'Di-ban ' : 'Dipilih ') + pname(a.by);
       return `<div class="${cls}" style="${w ? `--wc:var(--${w})` : ''}">
@@ -868,13 +899,13 @@ addEventListener('resize', fitMode);
     const b = e.target.closest('[data-preset]'); if (!b) return;
     const p = PRESETS[+b.dataset.preset];
     if (state.actions.length && !confirm('Ganti format akan me-reset ban & pick. Lanjut?')) return;
-    state.seq = p.seq; state.bestOf = p.bo; state.mode = 'seq'; state.pending = null; state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; commit();
+    state.seq = p.seq; state.bestOf = p.bo; state.mode = 'seq'; state.pending = null; state.actions = []; state.winners = {}; state.gameWinners = {}; state.score = { p1: 0, p2: 0 }; commit();
   });
   function renderPresets(){ $$('[data-preset]').forEach(b => b.classList.toggle('on', !isFree() && PRESETS[+b.dataset.preset].seq === state.seq)); }
   function renderSeqNote(){
     const n = steps().length, m = state.seeds.length, picks = steps().filter(s => s.type !== 'ban').length;
     if (usesLoserSeq()) {
-      $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan · <b>bans unlock</b> setelah Game 3 · loser pick berikutnya mengikuti pemenang game sebelumnya.`;
+      $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan · <b>bans unlock</b> setelah Game 3 · loser pick berikutnya mengikuti pemenang game sebelumnya · seed boleh dipakai ulang.`;
       return;
     }
     $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan.` +
@@ -887,7 +918,7 @@ addEventListener('resize', fitMode);
   $$('#modeSeg button').forEach(b => b.addEventListener('click', () => {
     if (state.mode === b.dataset.mode) return;
     if (state.actions.length && !confirm('Ganti mode akan me-reset ban & pick. Lanjut?')) return;
-    state.mode = b.dataset.mode; state.pending = null; state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; commit();
+    state.mode = b.dataset.mode; state.pending = null; state.actions = []; state.winners = {}; state.gameWinners = {}; state.score = { p1: 0, p2: 0 }; commit();
   }));
   $$('#viewSeg button').forEach(b => b.addEventListener('click', () => { state.cardView = b.dataset.view; commit(); }));
   $('#actRow').addEventListener('click', e => {
@@ -925,17 +956,19 @@ addEventListener('resize', fitMode);
           : steps().length ? '✔ Ban & pick selesai' : 'Isi urutan langkah di kartu Format';
       }
       $('#nowNote').textContent = usesLoserSeq()
-        ? 'Klik seed untuk menerapkan langkah sekarang. Loser pick aktif setelah pemenang game sebelumnya tercatat. Bans unlock setelah Game 3.'
+        ? 'Klik seed untuk menerapkan langkah sekarang. Loser pick aktif setelah pemenang game sebelumnya tercatat. Seed boleh dipakai ulang; bans unlock setelah Game 3.'
         : 'Klik seed untuk menerapkan langkah sekarang. Decider terisi otomatis saat tinggal 1 seed. Urutan diatur di kartu Format.';
     }
   }
   function renderGrid(){
     const st = currentStep();
     const free = new Set(freeSeeds());
+    const order = gameOrder();
     $('#pickGrid').innerHTML = state.seeds.map((seed, i) => {
       const a = seedStatus(i);
-      const w = state.winners?.[i];
       const picked = a && a.type !== 'ban';
+      const gi = picked ? order.indexOf(a) : -1;
+      const w = gi >= 0 ? gameWinnerOf(gi) : null;
       const banAction = state.actions.find(x => x.seed === i && x.type === 'ban');
       const unlockedBan = banAction && !a && bansUnlocked();
       const tag = picked && w ? `WIN · ${pname(w)}` : (a ? `${typeLabel[a.type]}${a.by ? ' · ' + pname(a.by) : ''}` : (unlockedBan ? 'UNLOCKED' : ''));
@@ -959,12 +992,16 @@ addEventListener('resize', fitMode);
     const popped = [];
     const a = state.actions.pop(); if (a) popped.push(a);
     if (!isFree() && a && a.type === 'decider' && state.actions.length) { const b = state.actions.pop(); if (b) popped.push(b); }
-    popped.forEach(x => delete state.winners[x.seed]);
+    // buang pemenang game yang aksinya sudah di-undo
+    const maxGames = gameOrder().length;
+    state.gameWinners = state.gameWinners || {};
+    Object.keys(state.gameWinners).forEach(k => { if (+k >= maxGames) delete state.gameWinners[k]; });
+    syncLegacyWinners();
     commit();
   });
   $('#btnResetPB').addEventListener('click', () => {
     if (!confirm('Reset semua ban, pick, dan pemenang?')) return;
-    state.actions = []; state.winners = {}; state.score = { p1: 0, p2: 0 }; state.pending = null; state.turn = { running: false, end: 0 }; commit();
+    state.actions = []; state.winners = {}; state.gameWinners = {}; state.score = { p1: 0, p2: 0 }; state.pending = null; state.turn = { running: false, end: 0 }; commit();
   });
   $('#btnTurn').addEventListener('click', () => { if (+state.turnSec > 0) { state.turn = { running: true, end: Date.now() + state.turnSec * 1000 }; commit(); } });
   $('#btnTurnStop').addEventListener('click', () => { state.turn = { running: false, end: 0 }; commit(); });
@@ -973,19 +1010,22 @@ addEventListener('resize', fitMode);
   function renderGames(){
     const order = gameOrder();
     $('#gamesBody').innerHTML = order.length ? order.map((a, i) => {
-      const w = state.winners?.[a.seed];
+      const w = gameWinnerOf(i);
       return `<tr><td><b>Game ${i + 1}</b></td><td>${esc(state.seeds[a.seed]?.name)}<br><small style="color:var(--muted)">${a.type === 'decider' ? 'Decider' : 'Pick ' + esc(pname(a.by))}</small></td>
         <td style="text-align:right;white-space:nowrap">
-          <button data-win="p1" data-s="${a.seed}" class="${w === 'p1' ? 'on' : ''}">${esc(pname('p1'))}</button>
-          <button data-win="p2" data-s="${a.seed}" class="${w === 'p2' ? 'on' : ''}">${esc(pname('p2'))}</button></td></tr>`;
+          <button data-win="p1" data-g="${i}" class="${w === 'p1' ? 'on' : ''}">${esc(pname('p1'))}</button>
+          <button data-win="p2" data-g="${i}" class="${w === 'p2' ? 'on' : ''}">${esc(pname('p2'))}</button></td></tr>`;
     }).join('') : '<tr><td class="note">Belum ada seed yang dipilih.</td></tr>';
   }
   $('#gamesBody').addEventListener('click', e => {
     const b = e.target.closest('[data-win]'); if (!b) return;
-    state.winners = state.winners || {};
-    if (state.winners[b.dataset.s] === b.dataset.win) delete state.winners[b.dataset.s]; else state.winners[b.dataset.s] = b.dataset.win;
+    const gi = +b.dataset.g;
+    state.gameWinners = state.gameWinners || {};
+    const cur = gameWinnerOf(gi);
+    if (cur === b.dataset.win) delete state.gameWinners[gi]; else state.gameWinners[gi] = b.dataset.win;
+    syncLegacyWinners();
     // skor lokal mengikuti jumlah kemenangan (dipakai kalau tidak ditautkan ke tournament.html)
-    const ws_ = Object.values(state.winners);
+    const ws_ = Object.values(state.gameWinners);
     state.score = { p1: ws_.filter(x => x === 'p1').length, p2: ws_.filter(x => x === 'p2').length };
     commit();
   });

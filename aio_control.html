@@ -291,7 +291,7 @@
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
-        <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat di seed saat skor di Tab Match diisi; seed yang sudah dimenangkan tidak bisa dimainkan ulang oleh pemenangnya. Loser pick mengikuti pemenang game sebelumnya.</li>
+        <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang (kecuali 2 seed yang masih di-ban sebelum unlock).</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
         <li><b>Tab Desk:</b> atur nama/role/pronouns Caster 1 &amp; 2 (global, dipakai di <code>tournament.html</code> c1/c2, <code>caster_panel.html</code>, dan host <code>post_match_interview.html</code> dengan role yang sama), tombol tukar caster, serta nama &amp; scenery interviewee.</li>
         <li><b>Catatan sinkron:</b> semua state dibagikan via localStorage + BroadcastChannel. Kalau overlay OBS belum berubah, klik kanan source → <b>Refresh cache of current page</b>.</li>
@@ -452,7 +452,7 @@
     eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
     linkTourney: true, clearBg: false,
     seeds: PB_SEEDS, seq: DIAMOND_SEQ, first: 'p1',
-    cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {},
+    cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {}, gameWinners: {},
     turnSec: 30, turn: { running: false, end: 0 },
     logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
     sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png', rev: 0
@@ -596,6 +596,13 @@
     if (!Array.isArray(s.seeds) || !s.seeds.length) s.seeds = clone(PB_SEEDS);
     if (!Array.isArray(s.actions)) s.actions = [];
     if (!s.winners || typeof s.winners !== 'object') s.winners = {};
+    if (!s.gameWinners || typeof s.gameWinners !== 'object') s.gameWinners = {};
+    if (!Object.keys(s.gameWinners).length && Object.keys(s.winners).length) {
+      s.actions.filter(a => a.type !== 'ban').forEach((a, gi) => {
+        const w = s.winners[a.seed];
+        if (w === 'p1' || w === 'p2') s.gameWinners[gi] = w;
+      });
+    }
     s.score = Object.assign({ p1: 0, p2: 0 }, s.score || {});
     s.turn = Object.assign({ running: false, end: 0 }, s.turn || {});
     s.mode = s.mode === 'free' ? 'free' : 'seq';
@@ -996,9 +1003,27 @@
   const otherP = p => p === 'p1' ? 'p2' : 'p1';
   const pbUsesLoser = pb => /LOSER/i.test(String(pb.seq || ''));
   function pbBansUnlocked(pb) { return pbUsesLoser(pb) && pbGameOrder(pb).length >= 3; }
+  function pbGameWinner(pb, gi) {
+    const gw = pb.gameWinners || {};
+    const w = gw[gi] ?? gw[String(gi)];
+    if (w === 'p1' || w === 'p2') return w;
+    const order = pbGameOrder(pb);
+    const a = order[gi];
+    if (!a) return null;
+    const lw = pb.winners?.[a.seed];
+    return lw === 'p1' || lw === 'p2' ? lw : null;
+  }
+  function syncPbLegacyWinners(pb) {
+    const map = {};
+    const gw = pb.gameWinners || {};
+    pbGameOrder(pb).forEach((a, gi) => {
+      const w = gw[gi] ?? gw[String(gi)];
+      if (w === 'p1' || w === 'p2') map[a.seed] = w;
+    });
+    pb.winners = map;
+  }
   function pbSteps(pb) {
     const a = pb.first === 'p2' ? 'p2' : 'p1';
-    const order = pbGameOrder(pb);
     let gameIdx = -1;
     return parseSeq(pb.seq).map(s => {
       const isGame = s.type !== 'ban';
@@ -1008,23 +1033,21 @@
       else if (s.who === 'B') by = otherP(a);
       else if (s.who === 'LOSER') {
         loserOf = gameIdx - 1;
-        const prev = order[loserOf];
-        const w = prev ? (pb.winners?.[prev.seed]) : null;
+        const w = loserOf >= 0 ? pbGameWinner(pb, loserOf) : null;
         if (w === 'p1' || w === 'p2') by = otherP(w); else waiting = true;
       }
       return { ...s, by, waiting, gameIdx: isGame ? gameIdx : -1, loserOf };
     });
   }
   function pbFreeSeeds(pb) {
-    const picked = new Set((pb.actions || []).filter(x => x.type !== 'ban').map(x => x.seed));
-    const banned = new Set((pb.actions || []).filter(x => x.type === 'ban').map(x => x.seed));
-    const unlocked = pbBansUnlocked(pb);
-    return (pb.seeds || []).map((_, i) => i).filter(i => {
-      if (picked.has(i)) return false;
-      if (!unlocked && banned.has(i)) return false;
-      if (pb.winners?.[i] != null) return false;
-      return true;
-    });
+    if (pbUsesLoser(pb)) {
+      // BO5: pick tidak menghanguskan seed; hanya 2 seed yang di-ban yang terkunci sampai bans unlock (setelah 3 game)
+      const banned = new Set((pb.actions || []).filter(x => x.type === 'ban').map(x => x.seed));
+      const unlocked = pbBansUnlocked(pb);
+      return (pb.seeds || []).map((_, i) => i).filter(i => unlocked || !banned.has(i));
+    }
+    const used = new Set((pb.actions || []).map(x => x.seed));
+    return (pb.seeds || []).map((_, i) => i).filter(i => !used.has(i));
   }
   function pbCurrentStep(pb) {
     if (pb.mode === 'free') return pb.pending && pbFreeSeeds(pb).length ? { ...pb.pending } : null;
@@ -1032,8 +1055,14 @@
   }
   function pbSeedStatus(pb, i) {
     const acts = (pb.actions || []).filter(x => x.seed === i);
-    const picked = acts.find(x => x.type !== 'ban');
-    if (picked) return picked;
+    const picked = acts.filter(x => x.type !== 'ban');
+    if (pbUsesLoser(pb)) {
+      if (picked.length) return picked[picked.length - 1];
+      const ban = acts.find(x => x.type === 'ban');
+      if (ban && !pbBansUnlocked(pb)) return ban;
+      return null;
+    }
+    if (picked.length) return picked[0];
     const ban = acts.find(x => x.type === 'ban');
     if (ban && !pbBansUnlocked(pb)) return ban;
     return null;
@@ -1065,7 +1094,7 @@
     let changed = false;
     if (pb.mode !== 'seq' || pb.seq !== exp) {
       if (resetDraft !== false) {
-        pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
+        pb.actions = []; pb.winners = {}; pb.gameWinners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
       }
       pb.mode = 'seq'; pb.seq = exp; changed = true;
     }
@@ -1083,7 +1112,7 @@
     const pb = readPickBan();
     if (pb.seq === expected && pb.mode === 'seq') return false;
     pb.seq = expected; pb.mode = 'seq'; pb.pending = null;
-    pb.actions = []; pb.winners = {}; pb.turn = { running: false, end: 0 };
+    pb.actions = []; pb.winners = {}; pb.gameWinners = {}; pb.turn = { running: false, end: 0 };
     writePickBan(pb);
     return true;
   }
@@ -1137,10 +1166,12 @@
     // grid
     const freeSet = new Set(pbFreeSeeds(pb));
     const unlocked = pbBansUnlocked(pb);
+    const orderNow = pbGameOrder(pb);
     $('#pbGrid').innerHTML = (pb.seeds || []).map((seed, i) => {
       const a = pbSeedStatus(pb, i);
-      const w = pb.winners?.[i];
       const picked = a && a.type !== 'ban';
+      const gi = picked ? orderNow.indexOf(a) : -1;
+      const w = gi >= 0 ? pbGameWinner(pb, gi) : null;
       const banAct = (pb.actions || []).find(x => x.seed === i && x.type === 'ban');
       const unlockedBan = banAct && unlocked && !picked;
       let tag = '';
@@ -1148,13 +1179,14 @@
       else if (a) tag = `${typeLabel[a.type]}${a.by ? ' · ' + tbPname(a.by) : ''}`;
       else if (unlockedBan) tag = 'UNLOCKED';
       const disabled = !st || st.waiting || !freeSet.has(i);
-      return `<button type="button" class="pick-btn${a && !freeSet.has(i) ? ' used' : ''}" data-pb-seed="${i}" ${disabled ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
+      return `<button type="button" class="pick-btn${disabled && !freeSet.has(i) && a ? ' used' : ''}" data-pb-seed="${i}" ${disabled ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
         ${tag ? `<small>${esc(tag)}</small>` : ''}<span>${i + 1}. ${esc(seed.name)}</span></button>`;
     }).join('');
     $('#pbUndo').disabled = !(pb.actions || []).length;
     const activeName = activeSeedName(pb, t?.score);
     $('#pbActiveSeed').textContent = activeName || '-';
-    $('#pbReset').disabled = !(pb.actions || []).length && !(pb.winners && Object.keys(pb.winners).length);
+    const hasWinners = (pb.winners && Object.keys(pb.winners).length) || (pb.gameWinners && Object.keys(pb.gameWinners).length);
+    $('#pbReset').disabled = !(pb.actions || []).length && !hasWinners;
   }
   function countPicksSoFar(pb) {
     return (pb.actions || []).filter(a => a.type === 'pick' || a.type === 'decider').length;
@@ -1162,6 +1194,7 @@
 
   function commitPickBan(pb) {
     const t = readTourney();
+    pb.gameWinners = pb.gameWinners || {};
     pb.p1 = t.p1; pb.p2 = t.p2; pb.score = Object.assign({ p1: 0, p2: 0 }, t.score || {});
     pb.bestOf = +t.bestOf || 3; pb.matchInfo = t.matchInfo || '';
     writePickBan(pb);
@@ -1198,24 +1231,23 @@
     const ls = readLast();
     if (ls.stageText !== label) { ls.stageText = label; writeLast(ls); }
   }
-  // Saat skor di AIO berubah: catat pemenang game ke seed yang sedang dimainkan di pickban
+  // Saat skor di AIO berubah: catat pemenang game ke game yang sedang dimainkan di pickban
   function syncPickBanWinners(oldScore, newScore) {
     const o1 = scoreNum(oldScore?.p1), o2 = scoreNum(oldScore?.p2);
     const n1 = scoreNum(newScore?.p1), n2 = scoreNum(newScore?.p2);
     if (o1 === n1 && o2 === n2) return;
     const pb = readPickBan();
     const order = pbGameOrder(pb);
-    const winners = Object.assign({}, pb.winners || {});
+    const gw = Object.assign({}, pb.gameWinners || {});
     const oldT = o1 + o2, newT = n1 + n2;
     let changed = false;
     const setW = (gi, who) => {
-      const a = order[gi];
-      if (!a || !who) return;
-      if (winners[a.seed] !== who) { winners[a.seed] = who; changed = true; }
+      if (gi < 0 || gi >= order.length || !who) return;
+      if (gw[gi] !== who) { gw[gi] = who; changed = true; }
     };
     const clearW = gi => {
-      const a = order[gi];
-      if (a && winners[a.seed] != null) { delete winners[a.seed]; changed = true; }
+      if (gi < 0 || gi >= order.length) return;
+      if (gw[gi] != null) { delete gw[gi]; changed = true; }
     };
     if (newT > oldT) {
       const scorer = (n1 > o1 && n2 === o2) ? 'p1' : (n2 > o2 && n1 === o1) ? 'p2' : (n1 > o1 ? 'p1' : (n2 > o2 ? 'p2' : null));
@@ -1226,12 +1258,13 @@
       const scorer = n1 > o1 ? 'p1' : n2 > o2 ? 'p2' : null;
       if (scorer) setW(oldT - 1, scorer);
     }
-    // buang winner yang seed-nya bukan bagian dari urutan game
-    Object.keys(winners).forEach(key => {
-      if (!order.some(a => String(a.seed) === String(key))) { delete winners[key]; changed = true; }
+    // buang winner untuk game index yang sudah tidak ada
+    Object.keys(gw).forEach(key => {
+      if (!order[+key]) { delete gw[key]; changed = true; }
     });
     if (changed) {
-      pb.winners = winners;
+      pb.gameWinners = gw;
+      syncPbLegacyWinners(pb);
       pb.rev = nowMs() + Math.random();
       writePickBan(pb);
     }
@@ -1289,6 +1322,7 @@
     let pb;
     if (saved && saved.seq === expected) {
       pb = Object.assign(clone(PB_DEFAULT), clone(saved));
+      if (!pb.gameWinners || typeof pb.gameWinners !== 'object') pb.gameWinners = {};
       ensureDiamondDraft(pb, true, expected);
     } else {
       pb = freshDraftFrom(S.pb, expected);
@@ -1312,7 +1346,7 @@
     });
     d.version = PB_VERSION;
     if (!Array.isArray(d.seeds) || !d.seeds.length) d.seeds = clone(PB_SEEDS);
-    d.seq = seq || DIAMOND_SEQ; d.mode = 'seq'; d.actions = []; d.winners = {}; d.pending = null;
+    d.seq = seq || DIAMOND_SEQ; d.mode = 'seq'; d.actions = []; d.winners = {}; d.gameWinners = {}; d.pending = null;
     d.turn = { running: false, end: 0 }; d.score = { p1: 0, p2: 0 }; d.bestOf = 3;
     return d;
   }
@@ -1338,10 +1372,13 @@
   });
   $('#pbUndo').addEventListener('click', () => {
     const pb = readPickBan();
-    const popped = [];
-    const a = pb.actions.pop(); if (a) popped.push(a);
-    if (pb.mode !== 'free' && a && a.type === 'decider' && pb.actions.length) { const b = pb.actions.pop(); if (b) popped.push(b); }
-    popped.forEach(x => delete pb.winners[x.seed]);
+    const a = pb.actions.pop();
+    if (pb.mode !== 'free' && a && a.type === 'decider' && pb.actions.length) pb.actions.pop();
+    // buang pemenang game yang aksinya sudah di-undo
+    const maxGames = pbGameOrder(pb).length;
+    pb.gameWinners = pb.gameWinners || {};
+    Object.keys(pb.gameWinners).forEach(k => { if (+k >= maxGames) delete pb.gameWinners[k]; });
+    syncPbLegacyWinners(pb);
     commitPickBan(pb);
     renderTab3();
     setGlobal('Undo draft');
@@ -1349,7 +1386,7 @@
   $('#pbReset').addEventListener('click', () => {
     if (!confirm('Reset draft Pick & Ban match aktif?')) return;
     const pb = readPickBan();
-    pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
+    pb.actions = []; pb.winners = {}; pb.gameWinners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
     pb.mode = 'seq'; pb.seq = expectedSeqForActive();
     commitPickBan(pb);
     renderTab3();
@@ -1705,7 +1742,7 @@
     const pb = readPickBan();
     const expected = expectedSeqForActive();
     let changed = ensureDiamondDraft(pb, true, expected);
-    if (pb.mode !== 'seq' || pb.seq !== expected) { pb.mode = 'seq'; pb.seq = expected; pb.actions = []; pb.winners = {}; pb.pending = null; changed = true; }
+    if (pb.mode !== 'seq' || pb.seq !== expected) { pb.mode = 'seq'; pb.seq = expected; pb.actions = []; pb.winners = {}; pb.gameWinners = {}; pb.pending = null; changed = true; }
     if (changed) {
       pb.rev = nowMs() + Math.random();
       RAW[KEYS.pickban] = JSON.stringify(pb);
