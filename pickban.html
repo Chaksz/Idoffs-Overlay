@@ -773,7 +773,7 @@ addEventListener('resize', fitMode);
       const timer = left != null && +s.turnSec > 0 ? `<div class="b-timer${left <= 5 ? ' low' : ''}"><div class="tv" id="turnVal">${left}</div><div class="tl">DETIK</div></div>` : '';
       if (st.waiting) {
         bn.className = 'banner who-x';
-        bn.innerHTML = `<div class="b-text"><div class="b-small">Menunggu hasil Game ${st.loserOf + 1}</div><div class="b-big"><span class="act-pick">LOSER PICK</span> · isi pemenang di AIO/tournament</div></div>${timer}`;
+        bn.innerHTML = `<div class="b-text"><div class="b-small">Menunggu hasil Game ${st.loserOf + 1}</div><div class="b-big"><span class="act-pick">LOSER PICK</span></div></div>${timer}`;
       } else {
       bn.className = 'banner who-' + (st.by || 'x');
       bn.innerHTML = st.by
