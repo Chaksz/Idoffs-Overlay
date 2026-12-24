@@ -490,7 +490,7 @@ const DEFAULT = {
   gameWinners: {},        // { gameIndex: 'p1'|'p2' } — pemenang per game (aman untuk seed berulang)
   turnSec: 30, turn: { running: false, end: 0 },
   logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
-  sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
+  sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png',
   rev: 0
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -518,9 +518,10 @@ function loadPickBan(){
       };
       if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
       if (s.matchInfo === 'GRAND FINALS · BO3') s.matchInfo = 'QUARTERFINAL · BO3';
-      if (!s.sponsor) s.sponsor = 'Infinitas.id';
       s.version = PB_VERSION;
     }
+    if (!s.sponsorImg && (!s.sponsor || s.sponsor === 'Infinitas.id')) s.sponsorImg = 'Logo/vertical.w.png';
+    if (s.sponsor === 'Infinitas.id') s.sponsor = '';
     if (!s.gameWinners || typeof s.gameWinners !== 'object') s.gameWinners = {};
     if (!Object.keys(s.gameWinners).length && s.winners && typeof s.winners === 'object') {
       (s.actions || []).filter(a => a.type !== 'ban').forEach((a, gi) => {

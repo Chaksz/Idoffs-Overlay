@@ -455,7 +455,7 @@
     cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {}, gameWinners: {},
     turnSec: 30, turn: { running: false, end: 0 },
     logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
-    sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png', rev: 0
+    sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png', rev: 0
   };
 
   const STATS_ROW = (k, label, dir, on = true) => ({ k, label, dir, on, a: '', b: '' });
@@ -609,9 +609,10 @@
       };
       if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
       if (s.matchInfo === 'GRAND FINALS · BO3') s.matchInfo = 'QUARTERFINAL · BO3';
-      if (!s.sponsor) s.sponsor = 'Infinitas.id';
       s.version = PB_VERSION;
     }
+    if (!s.sponsorImg && (!s.sponsor || s.sponsor === 'Infinitas.id')) s.sponsorImg = 'Logo/vertical.w.png';
+    if (s.sponsor === 'Infinitas.id') s.sponsor = '';
     if (!Array.isArray(s.seeds) || !s.seeds.length) s.seeds = clone(PB_SEEDS);
     if (!Array.isArray(s.actions)) s.actions = [];
     if (!s.winners || typeof s.winners !== 'object') s.winners = {};
