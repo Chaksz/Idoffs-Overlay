@@ -738,9 +738,13 @@ addEventListener('resize', fitMode);
     const s1 = +(sc.p1 || 0), s2 = +(sc.p2 || 0), played = s1 + s2;
     const maxWins = Math.max(1, Math.ceil(bo / 2));
     const finished = s1 >= maxWins || s2 >= maxWins;
+    // Game yang sedang berlangsung (atau game berikutnya kalau seed-nya belum dipilih)
     const playIdx = order.length ? (finished ? Math.max(0, Math.min(order.length - 1, played - 1)) : Math.min(played, order.length - 1)) : -1;
-    const playingAction = playIdx >= 0 ? order[playIdx] : null;
+    const playingAction = finished ? (playIdx >= 0 ? order[playIdx] : null) : (order[played] || null);
     const playingName = playingAction ? (s.seeds[playingAction.seed]?.name || '') : '';
+    // Kalau seed untuk game berikutnya belum dipilih, NOW PLAYING dipindah ke slot kosong tempat seed itu akan dipilih
+    const targetEmptySlot = (!finished && !playingAction && order.length > 0 && st && !st.waiting && st.type !== 'ban' && st.gameIdx === played)
+      ? s.actions.length : -1;
     $('#titleSub').textContent = isFree()
       ? (nFree ? `${nFree} seed tersisa` : 'Ban & pick selesai')
       : st ? (st.waiting ? `SEDANG DIMAINKAN · ${playingName || '—'}` : `Langkah ${s.actions.length + 1} / ${all.length}`)
@@ -778,13 +782,14 @@ addEventListener('resize', fitMode);
         const exp = isNow ? st : (!isFree() ? all[n] : null);   // mode urutan: slot sudah tahu siapa & apa
         const who = exp && !exp.waiting ? (exp.by || 'x') : 'none';
         const wait = exp && exp.waiting;
-        // Loser pick: jangan beri highlight di frame kosong; highlight tetap di seed yang sedang/terakhir dimainkan sampai seed baru dipilih
-        const showNow = isNow && !wait && !(exp && exp.who === 'LOSER');
+        const showNow = isNow && !wait;
+        const isTarget = n === targetEmptySlot;
         const expTxt = exp ? typeLabel[exp.type] : '?';
         const byTxt = exp ? (exp.by ? esc(pname(exp.by)) : (exp.who === 'LOSER' ? 'Loser pick' : 'Seed penentu')) + (isNow && !wait ? ' · memilih…' : '') : '';
-        return `<div class="card mystery who-${who}${showNow ? ' now' : ''}">
+        return `<div class="card mystery who-${who}${showNow ? ' now' : ''}${isTarget ? ' playing' : ''}">
           <div class="img"><div class="q">?</div></div>
           <div class="num">${n + 1}</div>
+          <div class="live-tag">▶ NOW PLAYING</div>
           <div class="status"><div class="st-main">${esc(expTxt)}</div>${exp ? `<div class="st-by">${byTxt}</div>` : ''}</div>
         </div>`;
       }).join('');
