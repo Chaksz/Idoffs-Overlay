@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minecraft Tournament Overlay</title>
+<title>IDOFFS Match Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -362,7 +362,7 @@
   <div class="topbar">
     <div class="top-strip">
       <span data-bind="eventTitle">IDOFFS · INDONESIAN MCSR TOURNAMENT</span>
-      <span data-bind="matchInfo">GRAND FINALS · BO3</span>
+      <span data-bind="matchInfo">QUARTERFINAL · BO3</span>
     </div>
     <div class="top-main">
       <div class="player-bar p1">
@@ -391,8 +391,8 @@
 
   <!-- COMMENTATORS (transparent) -->
   <div class="bottom-left">
-    <div class="window cam"><div class="tag" data-bind="c1">Commentator 1</div></div>
-    <div class="window cam"><div class="tag" data-bind="c2">Commentator 2</div></div>
+    <div class="window cam"><div class="tag" data-bind="c1">Caster 1</div></div>
+    <div class="window cam"><div class="tag" data-bind="c2">Caster 2</div></div>
   </div>
 
   <!-- INFO PANEL -->
@@ -430,7 +430,7 @@
       <div class="brand">
         <div class="box seed-box" id="seedBox"><div class="lbl">SEED TYPE</div><div class="seed-big" data-bind="seed">Random Seed</div></div>
         <div class="box logo-box" id="logoBox"></div>
-        <div class="box sponsor-box"><div class="lbl" data-bind="sponsorLabel">SUPPORTED BY</div><div id="sponsorBox"><div class="sponsor">Sponsor</div></div></div>
+        <div class="box sponsor-box"><div class="lbl" data-bind="sponsorLabel">SUPPORTED BY</div><div id="sponsorBox"><div class="sponsor">Infinitas.id</div></div></div>
       </div>
     </div>
   </div>
@@ -483,7 +483,7 @@
     </div>
 
     <div class="card">
-      <h2>Pemain &amp; Komentator</h2>
+      <h2>Pemain &amp; Caster</h2>
       <div class="seg mode" data-auto="players">
         <button data-mode="manual">Pemain: Manual</button>
         <button data-mode="auto">Pemain: Otomatis (JSON)</button>
@@ -513,8 +513,8 @@
         <button data-bo="7">BO7</button>
       </div>
       <div class="row">
-        <div><label>Komentator 1</label><input type="text" data-field="c1"></div>
-        <div><label>Komentator 2</label><input type="text" data-field="c2"></div>
+        <div><label>Caster 1</label><input type="text" data-field="c1"></div>
+        <div><label>Caster 2</label><input type="text" data-field="c2"></div>
       </div>
       <div class="actions"><button id="btnSwap">⇄ Tukar posisi pemain</button></div>
       <div class="actions"><button class="primary" id="btnNewMatch">Reset match</button></div>
@@ -607,10 +607,10 @@
 const KEY = 'mcTourneyState';
 const DEFAULT = {
   layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
-  c1: 'Commentator 1', c2: 'Commentator 2',
-  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+  c1: 'Caster 1', c2: 'Caster 2',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'QUARTERFINAL · BO3',
   score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
-  seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor',
+  seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id',
   logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: 'Logo/vertical.w.png',
   items: { p1: [0,0,0,0,0], p2: [0,0,0,0,0] },
   splits: ['Nether','Bastion','Fortress','Blind','Stronghold','End'].map(name => ({ name, a: '', b: '' })),
@@ -622,7 +622,17 @@ const DEFAULT = {
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 function readStored(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign(clone(DEFAULT), s); } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === 'object') {
+      const out = Object.assign(clone(DEFAULT), s);
+      if (out.c1 === 'Commentator 1') out.c1 = 'Caster 1';
+      if (out.c2 === 'Commentator 2') out.c2 = 'Caster 2';
+      if (out.matchInfo === 'GRAND FINALS · BO3') out.matchInfo = 'QUARTERFINAL · BO3';
+      if (out.sponsor === 'Sponsor') out.sponsor = 'Infinitas.id';
+      return out;
+    }
+  } catch {}
   return clone(DEFAULT);
 }
 let state = readStored();

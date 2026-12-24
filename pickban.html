@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MCSR Seed Ban &amp; Pick Overlay</title>
+<title>IDOFFS Seed Ban &amp; Pick Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -356,7 +356,7 @@
 
 <!-- ================= CONTROL PANEL ================= -->
 <div id="cp">
-  <h1>Seed Ban &amp; Pick — Control Panel <span class="status" id="cpStatus">lokal</span></h1>
+  <h1>Pick/Ban · Control Panel <span class="status" id="cpStatus">lokal</span></h1>
   <div class="grid">
     <div class="pcard wide">
       <h2>Giliran sekarang</h2>
@@ -475,11 +475,11 @@ const PRESETS = [
   { name: 'Diamond Bracket', bo: 3, seq: 'A-PICK B-PICK A-BAN B-BAN DECIDER' },
   { name: 'Diamond BO5', bo: 5, seq: BO5_SEQ }
 ];
-const PB_VERSION = 2;
+const PB_VERSION = 3;
 const DEFAULT = {
   version: PB_VERSION,
   p1: 'Player 1', p2: 'Player 2', score: { p1: 0, p2: 0 }, bestOf: 3,
-  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'QUARTERFINAL · BO3',
   linkTourney: true, clearBg: false,
   seeds: DEFAULT_SEEDS, seq: PRESETS[2].seq, first: 'p1',
   cardView: 'slots',      // 'slots' = kartu terisi berurutan (belum dipilih = "?"), 'pool' = semua seed terlihat
@@ -490,7 +490,7 @@ const DEFAULT = {
   gameWinners: {},        // { gameIndex: 'p1'|'p2' } — pemenang per game (aman untuk seed berulang)
   turnSec: 30, turn: { running: false, end: 0 },
   logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
-  sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png',
+  sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
   rev: 0
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -517,6 +517,8 @@ function loadPickBan(){
         'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER': 'A-PICK B-PICK A-BAN B-BAN DECIDER'
       };
       if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
+      if (s.matchInfo === 'GRAND FINALS · BO3') s.matchInfo = 'QUARTERFINAL · BO3';
+      if (!s.sponsor) s.sponsor = 'Infinitas.id';
       s.version = PB_VERSION;
     }
     if (!s.gameWinners || typeof s.gameWinners !== 'object') s.gameWinners = {};

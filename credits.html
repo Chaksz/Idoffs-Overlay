@@ -209,7 +209,7 @@
     <div class="frame">
       <header class="event-bar">
         <div class="header-copy">
-          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</span></div>
           <div class="heading">
             <h1><span data-text="title">IDOFFS</span><span class="title-sep">|</span><span class="accent-word" data-text="titleAccent">CREDITS</span></h1>
           </div>
@@ -225,7 +225,7 @@
 
         <div class="side-col">
           <section class="sponsor-panel" aria-label="Sponsor">
-            <div class="sponsor-kicker" data-text="sponsorLabel">OUR SPONSOR</div>
+            <div class="sponsor-kicker" data-text="sponsorLabel">SUPPORTED BY</div>
             <div class="sponsor-logo-wrap"><img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor"></div>
             <div class="sponsor-name" data-text="sponsorName">Infinitas.id</div>
           </section>
@@ -347,7 +347,7 @@
   /* ================= STATE ================= */
   const KEY = 'idoffsCredits';
   const CHANNEL = 'idoffsCreditsChannel';
-  const VERSION = 8;
+  const VERSION = 9;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -373,12 +373,12 @@
   ];
   const DEFAULT = {
     version: VERSION,
-    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
     title: 'IDOFFS',
     titleAccent: 'CREDITS',
     headerNote: 'TEAM & CONTRIBUTORS',
     roles: defaultRoles(),
-    sponsorLabel: 'OUR SPONSOR',
+    sponsorLabel: 'SUPPORTED BY',
     sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
     smallSponsorName: '',
@@ -417,6 +417,8 @@
     const prevVersion = +s.version || 0;
     if (prevVersion < 8 && !base.smallSponsorLogo) base.smallSponsorLogo = DEFAULT.smallSponsorLogo;
     if (prevVersion < 8 && !base.sponsorLogo) base.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+    if (base.eventKicker === 'IDOFFS | Indonesian Minecraft Speedrunning Tournament') base.eventKicker = DEFAULT.eventKicker;
+    if (base.sponsorLabel === 'OUR SPONSOR') base.sponsorLabel = DEFAULT.sponsorLabel;
     base.version = VERSION;
     if (Array.isArray(s.roles)) {
       const cp = r => ({ role: typeof r?.role === 'string' ? r.role : '', names: typeof r?.names === 'string' ? r.names : '' });

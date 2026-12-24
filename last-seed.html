@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Last Seed Match</title>
+<title>IDOFFS Last Seed Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -438,13 +438,13 @@ const SPLITS = [
   ['finish',     'Finish',          COMPLETE]
 ];
 const DEFAULT = {
-  pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · UPPER BRACKET SEMIFINAL',
-  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE',
+  pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · SEMIFINAL 1',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFFS · DIAMOND BRACKET',
   footer2: '',
   p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
   seedOw: '', seedNether: '', matchId: '', jsonPath: '',
   winner: 'auto', showMs: false, gapScale: 60,
-  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
+  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
   splits: SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
   skin: {
     p1: { pose: 'cheer',   yaw: 28,  speed: 1, zoom: 0.85, sway: true },
@@ -464,7 +464,17 @@ const POSES = [
 const skinCfg = p => Object.assign({ pose: 'idle', yaw: 0, speed: 1, zoom: 0.85, sway: true }, state.skin?.[p]);
 const clone = o => JSON.parse(JSON.stringify(o));
 function readStored(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') { if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png'; return Object.assign(clone(DEFAULT), s); } } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === 'object') {
+      if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
+      const out = Object.assign(clone(DEFAULT), s);
+      if (out.stageText === 'GAME 3 · UPPER BRACKET SEMIFINAL') out.stageText = 'GAME 3 · SEMIFINAL 1';
+      if (out.stripRight === 'PLAYOFF STAGE') out.stripRight = 'PLAYOFFS · DIAMOND BRACKET';
+      if (out.sponsor === 'Sponsor') out.sponsor = 'Infinitas.id';
+      return out;
+    }
+  } catch {}
   return clone(DEFAULT);
 }
 let state = readStored();

@@ -231,7 +231,7 @@
   <section class="tab" id="tab-pickban">
     <div class="grid">
       <div class="card wide">
-        <h2>Pick &amp; Ban · Diamond Bracket</h2>
+        <h2>Pick/Ban · Diamond Bracket</h2>
         <div class="scope-row">
           <span class="note" style="margin:0">Player A:</span>
           <div class="seg" id="pbFirstSeg" style="flex:1">
@@ -303,7 +303,7 @@
   <section class="tab" id="tab-desk">
     <div class="grid">
       <div class="card wide">
-        <h2>Desk · Komentator / Caster (Global)</h2>
+        <h2>Desk · Caster (Global)</h2>
         <div class="desk-sub">Caster 1</div>
         <div class="row3">
           <div><label for="deskC1Name">Nama</label><input type="text" id="deskC1Name" data-desk="caster1Name" autocomplete="off" spellcheck="false"></div>
@@ -404,17 +404,17 @@
       brb: { badge: 'INTERMISSION', line1: 'BE RIGHT', line2: 'BACK', timerLabel: 'RETURNING IN', noteTitle: 'PLEASE STAND BY', noteBody: 'Broadcast akan segera dilanjutkan' }
     },
     fields: {
-      eventKicker: 'IDOFFS | Indonesian MCSR Tournament', eventName: 'Playoffs | Diamond Bracket', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
-      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'Event Date', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'Standings', standingsUrl: 'S.id/Idoffs-qual'
+      eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', eventName: 'Playoffs | Diamond Bracket', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
+      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'PLAYOFFS START', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
     },
-    version: 3, accent: '#d92027', brandImage: '', backgroundImage: '',
+    version: 4, accent: '#d92027', brandImage: '', backgroundImage: '',
     showSchedule: true, matchCount: 4,
     smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     matches: [
-      { stage: 'SEMIFINALS', format: 'BO5', time: '19:00 WIB', p1: 'BLAZEMIND', p2: 'LOWKEY', p1Score: '', p2Score: '', highlight: true },
-      { stage: 'SEMIFINALS', format: 'BO5', time: '20:20 WIB', p1: 'INFUME', p2: 'FEINBERG', p1Score: '', p2Score: '', highlight: false },
-      { stage: '3RD PLACE', format: 'BO5', time: '21:40 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false },
-      { stage: 'GRAND FINALS', format: 'BO5', time: '23:00 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false }
+      { stage: 'SEMIFINAL 1', format: 'BO5', time: '19:00 WIB', p1: 'BLAZEMIND', p2: 'LOWKEY', p1Score: '', p2Score: '', highlight: true },
+      { stage: 'SEMIFINAL 2', format: 'BO5', time: '20:20 WIB', p1: 'INFUME', p2: 'FEINBERG', p1Score: '', p2Score: '', highlight: false },
+      { stage: '3RD PLACE MATCH', format: 'BO5', time: '21:40 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false },
+      { stage: 'GRAND FINAL', format: 'BO5', time: '23:00 WIB', p1: '???', p2: '???', p1Score: '', p2Score: '', highlight: false }
     ],
     sponsorCount: 1,
     sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }],
@@ -424,10 +424,10 @@
   const SPLIT_NAMES = ['Nether', 'Bastion', 'Fortress', 'Blind', 'Stronghold', 'End'];
   const TOURNEY_DEFAULT = {
     layout: 1, p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '',
-    c1: 'Commentator 1', c2: 'Commentator 2',
-    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+    c1: 'Caster 1', c2: 'Caster 2',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'QUARTERFINAL · BO3',
     score: { p1: 0, p2: 0 }, bestOf: 3, round: '1',
-    seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor',
+    seed: 'Random Seed', seedImg: '', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id',
     logoText: 'IDOFFS', logoSub: 'INDONESIAN MCSR TOURNAMENT', logoImg: '', sponsorImg: 'Logo/vertical.w.png',
     items: { p1: [0, 0, 0, 0, 0], p2: [0, 0, 0, 0, 0] },
     splits: SPLIT_NAMES.map(name => ({ name, a: '', b: '' })),
@@ -438,7 +438,7 @@
 
   const DIAMOND_SEQ = 'A-PICK B-PICK A-BAN B-BAN DECIDER';
   const DIAMOND_SEQ_BO5 = 'A-BAN B-BAN A-PICK LOSER-PICK LOSER-PICK LOSER-PICK LOSER-PICK';
-  const PB_VERSION = 2;
+  const PB_VERSION = 3;
   const PB_SEEDS = [
     { name: 'Village', img: 'seeds/village.jpg' },
     { name: 'Shipwreck', img: 'seeds/shipwreck.jpg' },
@@ -449,23 +449,23 @@
   const PB_DEFAULT = {
     version: PB_VERSION,
     p1: 'Player 1', p2: 'Player 2', score: { p1: 0, p2: 0 }, bestOf: 3,
-    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'GRAND FINALS · BO3',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', matchInfo: 'QUARTERFINAL · BO3',
     linkTourney: true, clearBg: false,
     seeds: PB_SEEDS, seq: DIAMOND_SEQ, first: 'p1',
     cardView: 'slots', mode: 'seq', pending: null, actions: [], winners: {}, gameWinners: {},
     turnSec: 30, turn: { running: false, end: 0 },
     logoImg: 'Logo/IDoffs Logo.png', logoText: 'IDOFFS',
-    sponsorLabel: 'SUPPORTED BY', sponsor: '', sponsorImg: 'Logo/vertical.w.png', rev: 0
+    sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png', rev: 0
   };
 
   const STATS_ROW = (k, label, dir, on = true) => ({ k, label, dir, on, a: '', b: '' });
   const STATS_DEFAULT = {
-    mode: 'h2h', pill: 'PLAYOFF', title: 'PLAYER STATS', stageText: 'UPPER BRACKET · SEMIFINAL',
-    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE',
-    footer1: 'UP NEXT · BEST OF 5', footer2: 'DATA: MCSR RANKED',
+    mode: 'h2h', pill: 'PLAYOFFS', title: 'PLAYER STATS', stageText: 'SEMIFINAL 1',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFFS · DIAMOND BRACKET',
+    footer1: 'DIAMOND BRACKET · BO5', footer2: 'DATA: MCSR RANKED',
     p1: 'Player 1', p2: 'Player 2', p1Sub: 'SEED #1', p2Sub: 'SEED #4', p1Country: 'id', p2Country: 'id',
     showElo: true, scope: 'season', autoFetch: true,
-    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
     rows: [
       STATS_ROW('elo', 'Elo Rating', 1), STATS_ROW('rank', 'Global Rank', -1), STATS_ROW('pb', 'Personal Best', -1),
       STATS_ROW('avg', 'Avg Completion', -1), STATS_ROW('winrate', 'Win Rate', 1), STATS_ROW('matches', 'Matches Played', 1),
@@ -488,11 +488,11 @@
     ['finish', 'Finish', 'projectelo.timeline.complete']
   ];
   const LAST_DEFAULT = {
-    pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · UPPER BRACKET SEMIFINAL',
-    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE', footer2: '',
+    pill: 'LAST SEED', title: 'MATCH RECAP', stageText: 'GAME 3 · SEMIFINAL 1',
+    eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFFS · DIAMOND BRACKET', footer2: '',
     p1: 'Player 1', p2: 'Player 2', p1Sub: '', p2Sub: '', p1Country: 'id', p2Country: 'id',
     seedOw: '', seedNether: '', matchId: '', jsonPath: '', winner: 'auto', showMs: false, gapScale: 60,
-    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
+    logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
     splits: LAST_SPLITS.map(([k, label]) => ({ k, label, on: k !== 'end', a: '', b: '' })),
     skin: {
       p1: { pose: 'cheer', yaw: 28, speed: 1, zoom: 0.85, sway: true },
@@ -502,19 +502,19 @@
   };
   const CASTER_DEFAULT = {
     fields: {
-      eventKicker: 'IDOFFS | Indonesian MCSR Tournament', eventName: 'Playoffs | Diamond Bracket',
+      eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', eventName: 'Playoffs | Diamond Bracket',
       brandTitle: 'IDOFFS', brandSubtitle: 'QUALIFIERS', brandPlayoffsSubtitle: 'PLAYOFFS',
       roundLabel: 'Round', roundNumber: '1', roundTotal: '10', eventSubtitle: 'Live match coverage',
       caster1Name: 'Couriway', caster1Role: 'CASTER 01', caster1Pronouns: 'HE / HIM',
       caster2Name: 'Rosebeams', caster2Role: 'CASTER 02', caster2Pronouns: 'SHE / HER',
-      dateLabel: 'Event Date', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'Standings', standingsUrl: 'S.id/Idoffs-qual'
+      dateLabel: 'PLAYOFFS START', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
     },
-    version: 3, mode: 'qualifiers', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
+    version: 4, mode: 'playoffs', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
     sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }]
   };
   const INTERVIEW_DEFAULT = {
-    version: 2,
-    eventLabel: 'IDOFFS · PLAYOFFS', eventDetail: 'POST GAME COVERAGE', matchState: 'MATCH COMPLETE', title: 'Post Match Interview',
+    version: 3,
+    eventLabel: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', eventDetail: 'PLAYOFFS · POST MATCH COVERAGE', matchState: 'MATCH COMPLETE', title: 'POST MATCH INTERVIEW',
     intervieweeName: 'DooGile', intervieweeRole: 'MATCH WINNER · INTERVIEWEE',
     intervieweeSkin: '', playerAvatar: true, playerScenery: 'taiga', playerSceneryImage: '',
     hostOneName: 'Couriway', hostOneRole: 'INTERVIEWER', hostTwoName: 'Rosebeams', hostTwoRole: 'CO-HOST',
@@ -551,13 +551,26 @@
         base.sponsors[0].text = '';
       }
       const f = base.fields;
-      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12 Playoffs$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS | Indonesian MCSR Tournament';
+      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12 Playoffs$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
       if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
-      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'Event Date';
+      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'PLAYOFFS START';
       if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
-      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'Standings';
-      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'S.id/Idoffs-qual';
+      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'DISCORD';
+      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
       base.version = 3;
+    }
+    if (raw && (+raw.version || 0) < 4) {
+      const f = base.fields;
+      if (/^IDOFFS\s*[|·]\s*Indonesian (MCSR|Minecraft Speedrunning) Tournament$/i.test(String(f.eventKicker || '').trim())) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
+      if (f.dateLabel === 'Event Date') f.dateLabel = 'PLAYOFFS START';
+      if (f.standingsLabel === 'Standings') f.standingsLabel = 'DISCORD';
+      if (f.standingsUrl === 'S.id/Idoffs-qual') f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
+      base.matches.forEach((m, i) => {
+        if (m.stage === 'SEMIFINALS') m.stage = i === 1 ? 'SEMIFINAL 2' : 'SEMIFINAL 1';
+        if (m.stage === '3RD PLACE') m.stage = '3RD PLACE MATCH';
+        if (m.stage === 'GRAND FINALS') m.stage = 'GRAND FINAL';
+      });
+      base.version = 4;
     }
     base.matchCount = 4;
     return base;
@@ -569,6 +582,10 @@
     base.auto = Object.assign(clone(TOURNEY_DEFAULT.auto), raw?.auto || {});
     base.timer = Object.assign(clone(TOURNEY_DEFAULT.timer), raw?.timer || {});
     base.splits = Array.isArray(raw?.splits) && raw.splits.length ? raw.splits : clone(TOURNEY_DEFAULT.splits);
+    if (base.c1 === 'Commentator 1') base.c1 = 'Caster 1';
+    if (base.c2 === 'Commentator 2') base.c2 = 'Caster 2';
+    if (base.matchInfo === 'GRAND FINALS · BO3') base.matchInfo = 'QUARTERFINAL · BO3';
+    if (base.sponsor === 'Sponsor') base.sponsor = 'Infinitas.id';
     return base;
   }
   function readPickBan() {
@@ -591,6 +608,8 @@
         'A-BAN A-PICK B-PICK A-PICK B-PICK DECIDER': DIAMOND_SEQ
       };
       if (oldSeqMap[s.seq]) s.seq = oldSeqMap[s.seq];
+      if (s.matchInfo === 'GRAND FINALS · BO3') s.matchInfo = 'QUARTERFINAL · BO3';
+      if (!s.sponsor) s.sponsor = 'Infinitas.id';
       s.version = PB_VERSION;
     }
     if (!Array.isArray(s.seeds) || !s.seeds.length) s.seeds = clone(PB_SEEDS);
@@ -614,6 +633,11 @@
     s.rows = Array.isArray(raw?.rows) && raw.rows.length ? raw.rows : clone(STATS_DEFAULT.rows);
     s.skin = Object.assign(clone(STATS_DEFAULT.skin), raw?.skin || {});
     if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
+    if (s.pill === 'PLAYOFF') s.pill = 'PLAYOFFS';
+    if (s.stageText === 'UPPER BRACKET · SEMIFINAL') s.stageText = 'SEMIFINAL 1';
+    if (s.stripRight === 'PLAYOFF STAGE') s.stripRight = 'PLAYOFFS · DIAMOND BRACKET';
+    if (s.footer1 === 'UP NEXT · BEST OF 5') s.footer1 = 'DIAMOND BRACKET · BO5';
+    if (s.sponsor === 'Sponsor') s.sponsor = 'Infinitas.id';
     return s;
   }
   function readLast() {
@@ -622,6 +646,9 @@
     s.splits = Array.isArray(raw?.splits) && raw.splits.length ? raw.splits : clone(LAST_DEFAULT.splits);
     s.skin = Object.assign(clone(LAST_DEFAULT.skin), raw?.skin || {});
     if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
+    if (s.stageText === 'GAME 3 · UPPER BRACKET SEMIFINAL') s.stageText = 'GAME 3 · SEMIFINAL 1';
+    if (s.stripRight === 'PLAYOFF STAGE') s.stripRight = 'PLAYOFFS · DIAMOND BRACKET';
+    if (s.sponsor === 'Sponsor') s.sponsor = 'Infinitas.id';
     return s;
   }
   function readCaster() {
@@ -635,13 +662,22 @@
         s.sponsors[0].text = '';
       }
       const f = s.fields;
-      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS | Indonesian MCSR Tournament';
+      if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
       if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
-      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'Event Date';
+      if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'PLAYOFFS START';
       if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
-      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'Standings';
-      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'S.id/Idoffs-qual';
+      if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'DISCORD';
+      if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
       s.version = 3;
+    }
+    if (raw && (+raw.version || 0) < 4) {
+      const f = s.fields;
+      if (/^IDOFFS\s*[|·]\s*Indonesian (MCSR|Minecraft Speedrunning) Tournament$/i.test(String(f.eventKicker || '').trim())) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
+      if (f.dateLabel === 'Event Date') f.dateLabel = 'PLAYOFFS START';
+      if (f.standingsLabel === 'Standings') f.standingsLabel = 'DISCORD';
+      if (f.standingsUrl === 'S.id/Idoffs-qual') f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
+      s.mode = 'playoffs';
+      s.version = 4;
     }
     return s;
   }
@@ -652,6 +688,12 @@
       if (!s.sponsorLogo) s.sponsorLogo = 'Logo/vertical.w.png';
       if (!s.smallSponsorLogo) s.smallSponsorLogo = 'Logo/Hotsauce.png';
       s.version = 2;
+    }
+    if (raw && (+raw.version || 0) < 3) {
+      if (s.eventLabel === 'IDOFFS · PLAYOFFS') s.eventLabel = INTERVIEW_DEFAULT.eventLabel;
+      if (s.eventDetail === 'POST GAME COVERAGE') s.eventDetail = INTERVIEW_DEFAULT.eventDetail;
+      if (s.title === 'Post Match Interview') s.title = INTERVIEW_DEFAULT.title;
+      s.version = 3;
     }
     return s;
   }
@@ -755,7 +797,7 @@
     $('#scheduleEditor').innerHTML = `
       <div class="sched-editor-head"><b id="seTitle">Match 1</b><span style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0" id="seState"></span><button type="button" id="seMakeActive" style="padding:3px 7px;font-size:10px;display:none">Jadikan Aktif</button></span></div>
       <div class="row">
-        <div><label>Round / Stage</label><input type="text" data-sched-field="stage" autocomplete="off" placeholder="SEMIFINALS"></div>
+        <div><label>Round / Stage</label><input type="text" data-sched-field="stage" autocomplete="off" placeholder="SEMIFINAL 1"></div>
         <div><label>Waktu</label><input type="text" data-sched-field="time" autocomplete="off" placeholder="19:00 WIB"></div>
       </div>
       <div class="row">

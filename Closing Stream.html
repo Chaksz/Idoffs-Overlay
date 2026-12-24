@@ -251,13 +251,13 @@
     <div class="frame">
       <header class="event-bar">
         <div class="header-copy">
-          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</span></div>
           <div class="heading">
             <h1><span data-text="title">THANK YOU</span><span class="title-sep">|</span><span class="accent-word" data-text="titleAccent">FOR WATCHING</span></h1>
           </div>
         </div>
         <div class="header-right">
-          <div class="header-note" data-text="headerNote">IDOFFS PLAYOFFS</div>
+          <div class="header-note" data-text="headerNote">IDOFFS · PLAYOFFS</div>
           <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
         </div>
       </header>
@@ -469,7 +469,7 @@
   /* ================= STATE ================= */
   const KEY = 'idoffsThankYou';
   const CHANNEL = 'idoffsThankYouChannel';
-  const VERSION = 3;
+  const VERSION = 4;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -480,10 +480,10 @@
     version: VERSION,
     mode: 'schedule',
     testToday: '',
-    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
     title: 'THANK YOU',
     titleAccent: 'FOR WATCHING',
-    headerNote: 'IDOFFS PLAYOFFS',
+    headerNote: 'IDOFFS · PLAYOFFS',
     // Mode jadwal besok
     scheduleEyebrow: 'THANK YOU FOR WATCHING',
     scheduleLine1: 'SEE YOU',
@@ -529,6 +529,8 @@
     if ((+s.version || 0) < VERSION && (!s.scheduleEyebrow || s.scheduleEyebrow === 'JADWAL BESOK')) base.scheduleEyebrow = DEFAULT.scheduleEyebrow;
     if ((+s.version || 0) < VERSION && !base.smallSponsorLogo) base.smallSponsorLogo = DEFAULT.smallSponsorLogo;
     if ((+s.version || 0) < VERSION && !base.sponsorLogo) base.sponsorLogo = DEFAULT_SPONSOR_LOGO;
+    if (base.eventKicker === 'IDOFFS | Indonesian Minecraft Speedrunning Tournament') base.eventKicker = DEFAULT.eventKicker;
+    if (base.headerNote === 'IDOFFS PLAYOFFS') base.headerNote = DEFAULT.headerNote;
     base.version = VERSION;
     base.mode = s.mode === 'goodbye' ? 'goodbye' : 'schedule';
     if (typeof base.testToday !== 'string' || !/^(\d{4}-\d{2}-\d{2})?$/.test(base.testToday)) base.testToday = '';

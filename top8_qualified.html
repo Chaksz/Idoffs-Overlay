@@ -196,7 +196,7 @@
     <div class="frame">
       <header class="event-bar">
         <div class="header-copy">
-          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</span></div>
           <div class="heading">
             <h1><span data-text="title">TOP 8 QUALIFIED</span><span class="title-sep">|</span><span class="accent-word" data-bracket-label>DIAMOND BRACKET</span></h1>
           </div>
@@ -217,7 +217,7 @@
         <div class="footer-sponsor">
           <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
           <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
-          <strong class="sponsor-name" id="sponsorName" hidden>Minecraft Speedrunning</strong>
+          <strong class="sponsor-name" id="sponsorName" hidden>Infinitas.id</strong>
         </div>
         <div class="footer-side footer-right">
           <span data-text="footerRightLabel">DISCORD</span>
@@ -316,12 +316,12 @@
     diamond: { label: 'DIAMOND BRACKET', dateValue: '27-28 DECEMBER · 16:00 WIB' }
   };
   const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
-  const VERSION = 2;
+  const VERSION = 3;
   const placeholderPlayers = () => ['PLAYER 1', 'PLAYER 2', 'PLAYER 3', 'PLAYER 4', 'PLAYER 5', 'PLAYER 6', 'PLAYER 7', 'PLAYER 8'];
   const DEFAULT = {
     version: VERSION,
     mode: 'diamond',
-    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
     title: 'TOP 8 QUALIFIED',
     headerNote: 'QUALIFIERS RESULT · PLAYOFFS BOUND',
     cardTag: 'QUALIFIED FOR PLAYOFFS',
@@ -333,7 +333,7 @@
     footerRightLabel: 'DISCORD',
     footerRightValue: 'discord.gg/kQ3zNdpZHw',
     sponsorLabel: 'SUPPORTED BY',
-    sponsorName: 'Minecraft Speedrunning',
+    sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
     accent: '#d92027',
     logo: '',
@@ -358,6 +358,8 @@
       if (!s.footerRightValue || s.footerRightValue === 'PLAYOFFS · SEASON 12') base.footerRightValue = DEFAULT.footerRightValue;
       if (!base.sponsorLogo) base.sponsorLogo = DEFAULT_SPONSOR_LOGO;
     }
+    if (base.eventKicker === 'IDOFFS | Indonesian Minecraft Speedrunning Tournament') base.eventKicker = DEFAULT.eventKicker;
+    if (base.sponsorName === 'Minecraft Speedrunning') base.sponsorName = DEFAULT.sponsorName;
     base.version = VERSION;
     base.mode = s.mode === 'iron' ? 'iron' : 'diamond';
     const legacyPlayers = Array.isArray(s.players) ? s.players : null;

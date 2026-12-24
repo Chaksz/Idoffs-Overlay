@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Playoff Player Stats</title>
+<title>IDOFFS Player Stats Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -331,11 +331,9 @@
       <label>Babak / stage</label>
       <input type="text" data-field="stageText">
       <div class="actions">
-        <button data-stage="UPPER BRACKET · QUARTERFINAL">UB QF</button>
-        <button data-stage="UPPER BRACKET · SEMIFINAL">UB SF</button>
-        <button data-stage="UPPER BRACKET · FINAL">UB Final</button>
-        <button data-stage="LOWER BRACKET · SEMIFINAL">LB SF</button>
-        <button data-stage="LOWER BRACKET · FINAL">LB Final</button>
+        <button data-stage="QUARTERFINAL">Quarterfinal</button>
+        <button data-stage="SEMIFINAL">Semifinal</button>
+        <button data-stage="3RD PLACE MATCH">3rd Place Match</button>
         <button data-stage="GRAND FINAL">Grand Final</button>
       </div>
     </div>
@@ -427,12 +425,12 @@ const KEY = 'mcPlayoffStats';
 const ROW = (k, label, dir, on = true) => ({ k, label, dir, on, a: '', b: '' });
 const DEFAULT = {
   mode: 'h2h',
-  pill: 'PLAYOFF', title: 'PLAYER STATS', stageText: 'UPPER BRACKET · SEMIFINAL',
-  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFF STAGE',
-  footer1: 'UP NEXT · BEST OF 5', footer2: 'DATA: MCSR RANKED',
+  pill: 'PLAYOFFS', title: 'PLAYER STATS', stageText: 'SEMIFINAL 1',
+  eventTitle: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', stripRight: 'PLAYOFFS · DIAMOND BRACKET',
+  footer1: 'DIAMOND BRACKET · BO5', footer2: 'DATA: MCSR RANKED',
   p1: 'Player 1', p2: 'Player 2', p1Sub: 'SEED #1', p2Sub: 'SEED #4', p1Country: 'id', p2Country: 'id',
   showElo: true, scope: 'season', autoFetch: true,
-  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Sponsor', sponsorImg: 'Logo/vertical.w.png',
+  logoImg: 'Logo/IDoffs Logo.png', sponsorLabel: 'SUPPORTED BY', sponsor: 'Infinitas.id', sponsorImg: 'Logo/vertical.w.png',
   rows: [
     ROW('elo', 'Elo Rating', 1), ROW('rank', 'Global Rank', -1), ROW('pb', 'Personal Best', -1),
     ROW('avg', 'Avg Completion', -1), ROW('winrate', 'Win Rate', 1), ROW('matches', 'Matches Played', 1),
@@ -454,7 +452,19 @@ const POSES = [
 const skinCfg = p => Object.assign({ pose: 'idle', yaw: 0, speed: 1, zoom: 0.85, sway: true }, state.skin?.[p]);
 const clone = o => JSON.parse(JSON.stringify(o));
 function readStored(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') { if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png'; return Object.assign(clone(DEFAULT), s); } } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === 'object') {
+      if (s.sponsorImg === 'Logo/Infinitas ID.png') s.sponsorImg = 'Logo/vertical.w.png';
+      const out = Object.assign(clone(DEFAULT), s);
+      if (out.pill === 'PLAYOFF') out.pill = 'PLAYOFFS';
+      if (out.stageText === 'UPPER BRACKET · SEMIFINAL') out.stageText = 'SEMIFINAL 1';
+      if (out.stripRight === 'PLAYOFF STAGE') out.stripRight = 'PLAYOFFS · DIAMOND BRACKET';
+      if (out.footer1 === 'UP NEXT · BEST OF 5') out.footer1 = 'DIAMOND BRACKET · BO5';
+      if (out.sponsor === 'Sponsor') out.sponsor = 'Infinitas.id';
+      return out;
+    }
+  } catch {}
   return clone(DEFAULT);
 }
 let state = readStored();

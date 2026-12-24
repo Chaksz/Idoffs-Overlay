@@ -262,7 +262,7 @@
     <div class="frame">
       <header class="event-bar">
         <div class="header-copy">
-          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS | Indonesian Minecraft Speedrunning Tournament</span></div>
+          <div class="event-kicker"><span class="kicker-dot"></span><span data-text="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</span></div>
           <div class="heading">
             <h1><span data-text="title">PLAYOFFS BRACKET</span><span class="title-sep">|</span><span class="accent-word" data-bracket-label>DIAMOND BRACKET</span></h1>
           </div>
@@ -283,7 +283,7 @@
         <div class="footer-sponsor">
           <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
           <img class="sponsor-logo" id="sponsorLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
-          <strong class="sponsor-name" id="sponsorName" hidden>Minecraft Speedrunning</strong>
+          <strong class="sponsor-name" id="sponsorName" hidden>Infinitas.id</strong>
         </div>
         <div class="footer-side footer-right">
           <span data-text="footerRightLabel">DISCORD</span>
@@ -397,7 +397,7 @@
   /* ================= STATE & BRACKET LOGIC ================= */
   const KEY = 'idoffsPlayoffBracket';
   const CHANNEL = 'idoffsPlayoffBracketChannel';
-  const VERSION = 3;
+  const VERSION = 4;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -459,7 +459,7 @@
   const DEFAULT = {
     version: VERSION,
     mode: 'diamond',
-    eventKicker: 'IDOFFS | Indonesian Minecraft Speedrunning Tournament',
+    eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
     title: 'PLAYOFFS BRACKET',
     headerNote: 'SINGLE ELIMINATION',
     brackets: {
@@ -470,7 +470,7 @@
     footerRightLabel: 'DISCORD',
     footerRightValue: 'discord.gg/kQ3zNdpZHw',
     sponsorLabel: 'SUPPORTED BY',
-    sponsorName: 'Minecraft Speedrunning',
+    sponsorName: 'Infinitas.id',
     sponsorLogo: DEFAULT_SPONSOR_LOGO,
     accent: '#d92027',
     logo: '',
@@ -490,6 +490,8 @@
     if ((+s.version || 0) < VERSION && (!s.headerNote || s.headerNote === 'SINGLE ELIMINATION · 3RD PLACE MATCH')) {
       base.headerNote = DEFAULT.headerNote;
     }
+    if (base.eventKicker === 'IDOFFS | Indonesian Minecraft Speedrunning Tournament') base.eventKicker = DEFAULT.eventKicker;
+    if (base.sponsorName === 'Minecraft Speedrunning') base.sponsorName = DEFAULT.sponsorName;
     const legacyPairing = (+s.version || 0) < 3; // sebelum v3: pasangan QF memakai seeding otomatis
     base.version = VERSION;
     base.mode = s.mode === 'iron' ? 'iron' : 'diamond';

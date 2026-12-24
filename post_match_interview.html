@@ -142,8 +142,8 @@
     <div class="frame">
       <header class="header">
         <div class="header-copy">
-          <div class="event"><span data-display="eventLabel">IDOFFS · PLAYOFFS</span><span data-display="eventDetail">POST GAME COVERAGE</span></div>
-          <div class="heading"><div class="state" data-display="matchState">MATCH COMPLETE</div><h1 data-display="title">Post Match Interview</h1></div>
+          <div class="event"><span data-display="eventLabel">IDOFFS · INDONESIAN MCSR TOURNAMENT</span><span data-display="eventDetail">PLAYOFFS · POST MATCH COVERAGE</span></div>
+          <div class="heading"><div class="state" data-display="matchState">MATCH COMPLETE</div><h1 data-display="title">POST MATCH INTERVIEW</h1></div>
         </div>
         <div class="header-brand">
           <img class="brand-logo" id="brandLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
@@ -265,11 +265,11 @@
 <script src="vendor/skinview3d.bundle.js"></script>
 <script>
   const defaults={
-    eventLabel:'IDOFFS · PLAYOFFS',eventDetail:'POST GAME COVERAGE',matchState:'MATCH COMPLETE',title:'Post Match Interview',
+    eventLabel:'IDOFFS · INDONESIAN MCSR TOURNAMENT',eventDetail:'PLAYOFFS · POST MATCH COVERAGE',matchState:'MATCH COMPLETE',title:'POST MATCH INTERVIEW',
     intervieweeName:'DooGile',intervieweeRole:'MATCH WINNER · INTERVIEWEE',
     intervieweeSkin:'',playerAvatar:true,playerScenery:'taiga',playerSceneryImage:'',
     hostOneName:'Couriway',hostOneRole:'INTERVIEWER',hostTwoName:'Rosebeams',hostTwoRole:'CO-HOST',
-    sponsorLabel:'SUPPORTED BY',sponsorName:'',sponsorLogo:'Logo/vertical.w.png',smallSponsorName:'',smallSponsorLogo:'Logo/Hotsauce.png',version:2
+    sponsorLabel:'SUPPORTED BY',sponsorName:'',sponsorLogo:'Logo/vertical.w.png',smallSponsorName:'',smallSponsorLogo:'Logo/Hotsauce.png',version:3
   };
   const SCENERIES={
     taiga:{label:'Taiga Sunset',src:'scenery/taiga.jpg',pos:'center 46%'},
@@ -485,6 +485,14 @@
           if(!settings.sponsorLogo)settings.sponsorLogo='Logo/vertical.w.png';
           if(!settings.smallSponsorLogo)settings.smallSponsorLogo='Logo/Hotsauce.png';
           settings.version=2;
+          const migrated=JSON.stringify(settings);lastSavedRaw=migrated;
+          try{localStorage.setItem(storageKey,migrated);}catch{}
+        }
+        if((+parsed.version||0)<3){
+          if(settings.eventLabel==='IDOFFS · PLAYOFFS')settings.eventLabel=defaults.eventLabel;
+          if(settings.eventDetail==='POST GAME COVERAGE')settings.eventDetail=defaults.eventDetail;
+          if(settings.title==='Post Match Interview')settings.title=defaults.title;
+          settings.version=3;
           const migrated=JSON.stringify(settings);lastSavedRaw=migrated;
           try{localStorage.setItem(storageKey,migrated);}catch{}
         }

@@ -168,7 +168,7 @@
   <div class="frame">
     <header class="event-bar">
       <div>
-        <div class="event-kicker" data-setting="eventKicker">IDOFFS | Indonesian MCSR Tournament</div>
+        <div class="event-kicker" data-setting="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</div>
         <h1 class="event-name" data-setting="eventName">Playoffs | Diamond Bracket</h1>
       </div>
       <img class="broadcast-logo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
@@ -177,8 +177,8 @@
     <section class="content" aria-label="Panel caster">
       <aside class="info-rail">
         <div class="brand">
-          <img class="brand-logo" id="brandLogo" src="Logo/vertical.w.png" alt="Logo IDOFFS">
-          <div class="brand-label"><span data-setting="brandTitle">IDOFFS</span><span data-setting="brandSubtitle">QUALIFIERS</span></div>
+          <img class="brand-logo" id="brandLogo" src="Logo/vertical.w.png" alt="Logo sponsor">
+          <div class="brand-label"><span data-setting="brandTitle">IDOFFS</span><span data-setting="brandSubtitle">PLAYOFFS</span></div>
         </div>
         <div class="event-details" id="qualifiersInfo">
           <div class="eyebrow" data-setting="roundLabel">Round</div>
@@ -214,9 +214,9 @@
     </section>
 
     <footer class="footer">
-      <div class="footer-date"><span data-setting="dateLabel">Event Date</span><strong data-setting="dateValue">27-28 DECEMBER · 16:00 WIB</strong></div>
+      <div class="footer-date"><span data-setting="dateLabel">PLAYOFFS START</span><strong data-setting="dateValue">27-28 DECEMBER · 16:00 WIB</strong></div>
       <div class="sponsor-slots" id="sponsorSlots"></div>
-      <div class="footer-link"><span data-setting="standingsLabel">Standings</span><strong data-setting="standingsUrl">S.id/Idoffs-qual</strong></div>
+      <div class="footer-link"><span data-setting="standingsLabel">DISCORD</span><strong data-setting="standingsUrl">discord.gg/kQ3zNdpZHw</strong></div>
     </footer>
   </div>
 </main>
@@ -235,7 +235,7 @@
           <div><label>Subjudul brand Qualifiers</label><input type="text" data-control-key="brandSubtitle"></div>
         </div>
         <label>Subjudul brand Playoffs</label><input type="text" data-control-key="brandPlayoffsSubtitle">
-        <label>Logo brand</label><input type="file" id="brandImageInput" accept="image/*">
+        <label>Logo sponsor (panel)</label><input type="file" id="brandImageInput" accept="image/*">
         <div class="actions"><button type="button" id="brandImageClear">Gunakan logo default</button></div>
         <div class="row">
           <div><label>Warna aksen</label><input type="color" id="accentInput" value="#d92027"></div>
@@ -295,7 +295,7 @@
         </div>
         <div class="sponsor-editors">
           <div class="sponsor-editor">
-            <label>Nama sponsor 1</label><input type="text" data-sponsor-text="0" placeholder="Minecraft Speedrunning">
+            <label>Nama sponsor 1</label><input type="text" data-sponsor-text="0" placeholder="Infinitas.id">
             <label>Logo sponsor 1</label><input type="file" data-sponsor-image="0" accept="image/*">
             <label>Skala logo: <output data-sponsor-scale-label="0">100%</output></label><input type="range" data-sponsor-scale="0" min="50" max="200" step="5" value="100">
             <div class="preview-image"><img data-sponsor-preview="0" alt="Preview sponsor 1" hidden><button type="button" data-sponsor-clear="0">Hapus logo</button></div>
@@ -307,7 +307,7 @@
             <div class="preview-image"><img data-sponsor-preview="1" alt="Preview sponsor 2" hidden><button type="button" data-sponsor-clear="1">Hapus logo</button></div>
           </div>
         </div>
-        <p class="note">Gambar maksimal 512 KB per file. Teks Minecraft Speedrunning sekarang menjadi nama sponsor default; nama dan logo bisa diganti. Untuk OBS: buat Browser Source 1920×1500 (posisi 0,0, skala 1:1), lalu klik kanan source → <code>Interact</code> untuk mengontrol panel di bagian bawah. Area atas 1920×1080 hanya menampilkan overlay. Tambahkan <code>?overlay</code> untuk overlay murni atau <code>?control</code> untuk halaman kontrol penuh di browser.</p>
+        <p class="note">Gambar maksimal 512 KB per file. Logo sponsor default: Talon Games × Infinitas (Logo/vertical.w.png); nama fallback sponsor: Infinitas.id. Untuk OBS: buat Browser Source 1920×1500 (posisi 0,0, skala 1:1), lalu klik kanan source → <code>Interact</code> untuk mengontrol panel di bagian bawah. Area atas 1920×1080 hanya menampilkan overlay. Tambahkan <code>?overlay</code> untuk overlay murni atau <code>?control</code> untuk halaman kontrol penuh di browser.</p>
       </section>
     </div>
     <div class="actions"><button type="button" id="resetAll">Pulihkan semua default</button></div>
@@ -316,16 +316,16 @@
 </section>
 <script>
   const casterDefaults={
-    eventKicker:'IDOFFS | Indonesian MCSR Tournament',eventName:'Playoffs | Diamond Bracket',
+    eventKicker:'IDOFFS · INDONESIAN MCSR TOURNAMENT',eventName:'Playoffs | Diamond Bracket',
     brandTitle:'IDOFFS',brandSubtitle:'QUALIFIERS',brandPlayoffsSubtitle:'PLAYOFFS',roundLabel:'Round',roundNumber:'1',roundTotal:'10',
     eventSubtitle:'Live match coverage',
     caster1Name:'Couriway',caster1Role:'CASTER 01',caster1Pronouns:'HE / HIM',
     caster2Name:'Rosebeams',caster2Role:'CASTER 02',caster2Pronouns:'SHE / HER',
-    dateLabel:'Event Date',dateValue:'27-28 DECEMBER · 16:00 WIB',standingsLabel:'Standings',standingsUrl:'S.id/Idoffs-qual'
+    dateLabel:'PLAYOFFS START',dateValue:'27-28 DECEMBER · 16:00 WIB',standingsLabel:'DISCORD',standingsUrl:'discord.gg/kQ3zNdpZHw'
   };
   const casterKey='idoffsCasterPanel';
   const defaultSponsor=()=>({text:'',image:'',scale:100});
-  const casterState=()=>({version:3,fields:{...casterDefaults},mode:'qualifiers',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
+  const casterState=()=>({version:4,fields:{...casterDefaults},mode:'playoffs',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
     sponsors:[{text:'',image:'Logo/vertical.w.png',scale:100},defaultSponsor()]});
   const tournamentKey='mcTourneyState',tournamentLiveKey=tournamentKey+':live';
   let casterData=casterState();
@@ -357,13 +357,24 @@
           casterData.sponsors[0].text='';
         }
         const f=casterData.fields;
-        if(!f.eventKicker||/^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker='IDOFFS | Indonesian MCSR Tournament';
+        if(!f.eventKicker||/^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker='IDOFFS · INDONESIAN MCSR TOURNAMENT';
         if(!f.eventName||/^Midseason Showdown$/i.test(f.eventName)) f.eventName='Playoffs | Diamond Bracket';
-        if(!f.dateLabel||/^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel='Event Date';
+        if(!f.dateLabel||/^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel='PLAYOFFS START';
         if(!f.dateValue||/^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue='27-28 DECEMBER · 16:00 WIB';
-        if(!f.standingsLabel||/^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel='Standings';
-        if(!f.standingsUrl||/^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl='S.id/Idoffs-qual';
+        if(!f.standingsLabel||/^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel='DISCORD';
+        if(!f.standingsUrl||/^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl='discord.gg/kQ3zNdpZHw';
         casterData.version=3;
+        const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
+        try{localStorage.setItem(casterKey,migrated);}catch{}
+      }
+      if((+parsed.version||0)<4){
+        const f=casterData.fields;
+        if(/^IDOFFS\s*[|·]\s*Indonesian (MCSR|Minecraft Speedrunning) Tournament$/i.test(String(f.eventKicker||'').trim())) f.eventKicker='IDOFFS · INDONESIAN MCSR TOURNAMENT';
+        if(f.dateLabel==='Event Date') f.dateLabel='PLAYOFFS START';
+        if(f.standingsLabel==='Standings') f.standingsLabel='DISCORD';
+        if(f.standingsUrl==='S.id/Idoffs-qual') f.standingsUrl='discord.gg/kQ3zNdpZHw';
+        casterData.mode='playoffs';
+        casterData.version=4;
         const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
         try{localStorage.setItem(casterKey,migrated);}catch{}
       }
