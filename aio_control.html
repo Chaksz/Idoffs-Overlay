@@ -222,6 +222,7 @@
             </div>
           </div>
         </div>
+        <p class="note" id="m2BracketNote" style="margin-top:8px;color:#b79c99">Bracket: —</p>
         <p class="note">Nama terkunci dari Tab Jadwal · skor sinkron dua arah.</p>
       </div>
     </div>
@@ -290,6 +291,7 @@
         <li><b>Buka AIO:</b> OBS → Docks → Custom Browser Docks → URL <code>file:///.../Playoff%20Overlay/aio_control.html</code>. Semua Browser Source overlay buka lewat <b>Local File</b> (<code>file:///</code>) supaya sinkron.</li>
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
+        <li><b>Playoff Bracket (Diamond):</b> begitu skor di Tab Jadwal / Tab Match mencapai batas kemenangan BO (mis. 3 untuk BO5), pemenang otomatis dipilih di <code>playoff_bracket.html</code> dan lanjut ke babak berikutnya. Stage di AIO harus cocok: Quarterfinal 1–4, Semifinal 1–2, 3rd Place Match, atau Grand Final; nama pemain di bracket harus sama dengan AIO. Kalau skor diturunkan sebelum selesai, hasil auto di bracket ikut dibatalkan.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
         <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang, dengan aturan: picker tidak boleh memilih seed type yang sudah pernah ia menangkan, dan satu seed type tidak boleh dipilih 3 kali berturut-turut. 2 seed yang di-ban terkunci sampai bans unlock setelah Game 3.</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
@@ -355,6 +357,7 @@
     last: 'mcLastSeed',
     caster: 'idoffsCasterPanel',
     interview: 'idoffsPostMatchInterview',
+    bracket: 'idoffsPlayoffBracket',
     aio: 'idoffsAioPanel'
   };
   const CHANNEL_NAMES = {
@@ -364,7 +367,8 @@
     stats: 'mcPlayoffStats',
     last: 'mcLastSeed',
     caster: 'idoffsCasterPanel',
-    interview: 'idoffsPostMatchInterview'
+    interview: 'idoffsPostMatchInterview',
+    bracket: 'idoffsPlayoffBracketChannel'
   };
   const clone = o => JSON.parse(JSON.stringify(o));
   const $ = s => document.querySelector(s);
@@ -522,7 +526,7 @@
     smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     accent: '#d92027', logo: ''
   };
-  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {} };
+  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {}, bracketAuto: {} };
 
   /* =================== READERS =================== */
   function readBrb() {
@@ -706,6 +710,7 @@
     s.activeTab = ['schedule', 'match', 'pickban', 'stats', 'help', 'desk'].includes(s.activeTab) ? s.activeTab : 'schedule';
     if (!s.drafts || typeof s.drafts !== 'object') s.drafts = {};
     if (!s.seedBackup || typeof s.seedBackup !== 'object') s.seedBackup = {};
+    if (!s.bracketAuto || typeof s.bracketAuto !== 'object' || Array.isArray(s.bracketAuto)) s.bracketAuto = {};
     return s;
   }
 
@@ -761,6 +766,205 @@
   }
   function writeLast(obj) {
     writeState('last', KEYS.last, obj);
+  }
+
+  /* =================== PLAYOFF BRACKET (DIAMOND) AUTO SYNC =================== */
+  const BRACKET_ORDER = ['qf0', 'qf1', 'qf2', 'qf3', 'sf0', 'sf1', 'third', 'final'];
+  const BRACKET_LABEL = {
+    qf0: 'Quarterfinal 1', qf1: 'Quarterfinal 2', qf2: 'Quarterfinal 3', qf3: 'Quarterfinal 4',
+    sf0: 'Semifinal 1', sf1: 'Semifinal 2', final: 'Grand Final', third: '3rd Place Match'
+  };
+  const BRACKET_QF_PAIRS = { qf0: [0, 1], qf1: [2, 3], qf2: [4, 5], qf3: [6, 7] };
+
+  function resolveBracketState(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    const r = { qf0: null, qf1: null, qf2: null, qf3: null, sf0: null, sf1: null, final: null, third: null };
+    const pick = (id, a, b) => (a != null && raw[id] === a) ? a : (b != null && raw[id] === b) ? b : null;
+    const loserOf = (a, b, w) => (w == null ? null : (w === a ? b : a));
+    r.qf0 = pick('qf0', BRACKET_QF_PAIRS.qf0[0], BRACKET_QF_PAIRS.qf0[1]);
+    r.qf1 = pick('qf1', BRACKET_QF_PAIRS.qf1[0], BRACKET_QF_PAIRS.qf1[1]);
+    r.qf2 = pick('qf2', BRACKET_QF_PAIRS.qf2[0], BRACKET_QF_PAIRS.qf2[1]);
+    r.qf3 = pick('qf3', BRACKET_QF_PAIRS.qf3[0], BRACKET_QF_PAIRS.qf3[1]);
+    r.sf0 = pick('sf0', r.qf0, r.qf1);
+    r.sf1 = pick('sf1', r.qf2, r.qf3);
+    const thirdA = loserOf(r.qf0, r.qf1, r.sf0);
+    const thirdB = loserOf(r.qf2, r.qf3, r.sf1);
+    r.final = pick('final', r.sf0, r.sf1);
+    r.third = pick('third', thirdA, thirdB);
+    return {
+      results: r,
+      participants: {
+        qf0: [BRACKET_QF_PAIRS.qf0[0], BRACKET_QF_PAIRS.qf0[1]],
+        qf1: [BRACKET_QF_PAIRS.qf1[0], BRACKET_QF_PAIRS.qf1[1]],
+        qf2: [BRACKET_QF_PAIRS.qf2[0], BRACKET_QF_PAIRS.qf2[1]],
+        qf3: [BRACKET_QF_PAIRS.qf3[0], BRACKET_QF_PAIRS.qf3[1]],
+        sf0: [r.qf0, r.qf1],
+        sf1: [r.qf2, r.qf3],
+        final: [r.sf0, r.sf1],
+        third: [thirdA, thirdB]
+      }
+    };
+  }
+
+  function bracketMatchForStage(stage) {
+    const s = String(stage || '').toUpperCase().replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return null;
+    let m = s.match(/\b(?:QF|QUARTER\s*FINAL)\s*([1-4])\b/);
+    if (m) return 'qf' + (Number(m[1]) - 1);
+    m = s.match(/\b(?:SF|SEMI\s*FINAL)\s*([12])\b/);
+    if (m) return 'sf' + (Number(m[1]) - 1);
+    if (/\b(?:3RD|THIRD)\s*PLACE\b/.test(s)) return 'third';
+    if (/\b(?:GRAND\s*)?FINALS?\b/.test(s)) return 'final';
+    return null;
+  }
+
+  function streamNormName(s) { return String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function streamPlaceholderName(s) {
+    const n = streamNormName(s);
+    return !n || /^\?+$/.test(n) || n === 'tbd' || /^player\s+\d+$/.test(n) || n === '-' || n === '—';
+  }
+
+  function bracketWinnerFromMatch(m) {
+    const bo = boOf(m || {});
+    const maxWins = Math.max(1, Math.ceil(bo / 2));
+    const s1 = scoreNum(m?.p1Score), s2 = scoreNum(m?.p2Score);
+    if (s1 >= maxWins && s2 < maxWins) return 'p1';
+    if (s2 >= maxWins && s1 < maxWins) return 'p2';
+    return null;
+  }
+
+  function bracketHintForMatch(m) {
+    const id = bracketMatchForStage(m?.stage);
+    if (!id) return 'Bracket: stage belum cocok — pakai Quarterfinal 1–4, Semifinal 1–2, 3rd Place Match, atau Grand Final';
+    const bo = boOf(m || {}), mw = Math.max(1, Math.ceil(bo / 2));
+    const s1 = scoreNum(m?.p1Score), s2 = scoreNum(m?.p2Score);
+    const side = s1 >= mw && s2 < mw ? 'p1' : s2 >= mw && s1 < mw ? 'p2' : null;
+    const win = side ? String(m[side] || '').trim() : '';
+    if (win && !streamPlaceholderName(win)) return 'Bracket: ' + BRACKET_LABEL[id] + ' → auto pilih ' + win;
+    return 'Bracket: ' + BRACKET_LABEL[id] + ' · menunggu skor menang (BO' + bo + ')';
+  }
+
+  function readBracketStored() {
+    const raw = parseJSON(readRaw(KEYS.bracket));
+    return raw && typeof raw === 'object' ? raw : null;
+  }
+
+  function bracketWinnerSeed(players, results, id, m, side) {
+    const d = resolveBracketState(results);
+    const parts = d.participants[id] || [];
+    if (parts.length < 2 || parts[0] == null || parts[1] == null) return null;
+    const wName = side === 'p1' ? m.p1 : m.p2;
+    const lName = side === 'p1' ? m.p2 : m.p1;
+    if (streamPlaceholderName(wName) || streamPlaceholderName(lName)) return null;
+    const nm0 = players?.[parts[0]], nm1 = players?.[parts[1]];
+    if (streamPlaceholderName(nm0) || streamPlaceholderName(nm1)) return null;
+    const nw = streamNormName(wName), nl = streamNormName(lName);
+    const a = streamNormName(nm0), b = streamNormName(nm1);
+    if (a === nw && b === nl) return parts[0];
+    if (b === nw && a === nl) return parts[1];
+    return null;
+  }
+
+  function syncBracketFromSchedule(brbOverride) {
+    const state = readBracketStored();
+    if (!state) return null;
+    const diamond = state.brackets && typeof state.brackets === 'object' ? state.brackets.diamond : null;
+    if (!diamond || !Array.isArray(diamond.players)) return null;
+    const brb = brbOverride || readBrb();
+    const matches = Array.isArray(brb?.matches) ? brb.matches.slice(0, 4) : [];
+    const auto = (aio.bracketAuto && typeof aio.bracketAuto === 'object' && !Array.isArray(aio.bracketAuto)) ? clone(aio.bracketAuto) : {};
+    const raw = Object.assign({}, diamond.results || {});
+    const actions = [], warns = [];
+
+    // 1) mapping stage eksplisit
+    const entries = matches.map((m, idx) => ({ idx, m, id: bracketMatchForStage(m.stage), side: bracketWinnerFromMatch(m) }));
+    // 2) fallback stage tanpa nomor (mis. "SEMIFINALS"): cocokkan dua nama peserta bracket
+    const dMap = resolveBracketState(raw);
+    entries.forEach(e => {
+      if (e.id) return;
+      if (streamPlaceholderName(e.m.p1) || streamPlaceholderName(e.m.p2)) return;
+      const n1 = streamNormName(e.m.p1), n2 = streamNormName(e.m.p2);
+      const cands = BRACKET_ORDER.filter(id => {
+        const parts = dMap.participants[id] || [];
+        if (parts.length < 2 || parts[0] == null || parts[1] == null) return false;
+        const a = streamNormName(diamond.players[parts[0]]), b = streamNormName(diamond.players[parts[1]]);
+        return (a === n1 && b === n2) || (a === n2 && b === n1);
+      });
+      if (cands.length === 1) e.id = cands[0];
+    });
+
+    const mapped = {};
+    entries.forEach(e => {
+      if (!e.id) return;
+      if (!mapped[e.id]) mapped[e.id] = { finished: [], rows: 0 };
+      mapped[e.id].rows++;
+      if (e.side) mapped[e.id].finished.push(e);
+    });
+
+    let resultsChanged = false;
+    for (const id of BRACKET_ORDER) {
+      const grp = mapped[id];
+      let winEntry = null;
+      if (grp && grp.finished.length) {
+        const uniq = [...new Set(grp.finished.map(e => streamNormName(e.side === 'p1' ? e.m.p1 : e.m.p2)))];
+        if (uniq.length > 1) warns.push('Bracket ' + BRACKET_LABEL[id] + ': lebih dari satu match AIO dengan pemenang berbeda');
+        else winEntry = grp.finished[0];
+      }
+      if (winEntry) {
+        const wName = winEntry.side === 'p1' ? winEntry.m.p1 : winEntry.m.p2;
+        const seed = bracketWinnerSeed(diamond.players, raw, id, winEntry.m, winEntry.side);
+        if (seed == null) {
+          const cur = resolveBracketState(raw).participants[id] || [];
+          const plist = cur.map(s => s == null ? 'TBD' : String(diamond.players[s] ?? 'TBD')).join(' vs ');
+          warns.push('Bracket ' + BRACKET_LABEL[id] + ': pemenang "' + (String(wName || '').trim() || '?') + '" tidak cocok dengan peserta (' + plist + ')');
+        } else {
+          if (raw[id] !== seed) {
+            raw[id] = seed;
+            resultsChanged = true;
+            actions.push('Bracket: ' + String(wName).trim() + ' menang ' + BRACKET_LABEL[id]);
+          }
+          if (!auto[id] || auto[id].seed !== seed || auto[id].slot !== winEntry.idx) auto[id] = { seed, slot: winEntry.idx };
+        }
+      } else if (auto[id] != null) {
+        // Hanya batalkan jika slot AIO yang sama masih dipakai untuk match bracket ini dan skornya kini belum selesai.
+        // Jika slot sudah dipakai match lain (ganti hari/round), hasil bracket sebelumnya dipertahankan.
+        const slotEntry = entries.find(e => e.idx === auto[id].slot);
+        if (slotEntry && slotEntry.id === id && !slotEntry.side) {
+          if (raw[id] === auto[id].seed) {
+            delete raw[id];
+            resultsChanged = true;
+            actions.push('Bracket ' + BRACKET_LABEL[id] + ' dikosongkan');
+          }
+          delete auto[id];
+        } else if (!slotEntry || raw[id] !== auto[id].seed) {
+          delete auto[id];
+        }
+      }
+    }
+    Object.keys(auto).forEach(id => { if (!BRACKET_LABEL[id]) delete auto[id]; });
+
+    const clean = resolveBracketState(raw).results;
+    let sanitizeChanged = false;
+    for (const id of BRACKET_ORDER) {
+      if ((clean[id] ?? null) !== (diamond.results?.[id] ?? null)) { sanitizeChanged = true; break; }
+    }
+    const autoChanged = JSON.stringify(auto) !== JSON.stringify(aio.bracketAuto || {});
+    if (autoChanged) { aio.bracketAuto = auto; saveAio(); }
+
+    let wrote = false;
+    if (resultsChanged || sanitizeChanged) {
+      diamond.results = clean;
+      state.brackets.diamond = diamond;
+      state.rev = Date.now() + Math.random();
+      try { localStorage.setItem(KEYS.bracket, JSON.stringify(state)); } catch {}
+      RAW[KEYS.bracket] = readRaw(KEYS.bracket);
+      broadcast('bracket', { state });
+      wrote = true;
+    }
+    const parts = actions.concat(warns.map(w => '⚠ ' + w));
+    const msg = parts.join(' · ');
+    if (!msg) return null;
+    return { msg, err: warns.length > 0 && !wrote };
   }
 
   /* =================== TABS =================== */
@@ -825,7 +1029,8 @@
             </div>
           </div>
         </div>
-      </div>`;
+      </div>
+      <div class="note" id="seBracketHint" style="margin:8px 0 0;color:#b79c99">Bracket: —</div>`;
   }
 
   function renderSchedule() {
@@ -858,6 +1063,8 @@
       const inp = $(`[data-sched-score-input="${p}"]`);
       if (inp && document.activeElement !== inp) inp.value = m[p + 'Score'] ?? '';
     });
+    const bh = $('#seBracketHint');
+    if (bh) bh.textContent = bracketHintForMatch(m);
   }
 
   function updateScheduleField(i, field, value) {
@@ -876,7 +1083,8 @@
     brb.matches.forEach((m, j) => { m.highlight = (j === aio.activeMatch); });
     writeBrb(brb);
     if (i === aio.activeMatch) syncTournamentFromActiveMatch();
-    setGlobal('Jadwal tersimpan');
+    const br = syncBracketFromSchedule(brb);
+    setGlobal(br && br.msg ? br.msg : 'Jadwal tersimpan', !!(br && br.err));
   }
 
   function setScheduleScore(i, p, value) {
@@ -894,7 +1102,8 @@
     m[p + 'Score'] = clean;
     writeBrb(brb);
     if (i === aio.activeMatch) syncTournamentFromActiveMatch();
-    setGlobal('Skor tersimpan');
+    const br = syncBracketFromSchedule(brb);
+    setGlobal(br && br.msg ? br.msg : 'Skor tersimpan', !!(br && br.err));
   }
   function bumpScheduleScore(i, p, d) {
     const brb = readBrb();
@@ -1017,6 +1226,8 @@
     const maxWins = Math.ceil(activeSnap.bo / 2);
     s1.max = activeSnap.score.p2 >= maxWins ? activeSnap.score.p1 : maxWins;
     s2.max = activeSnap.score.p1 >= maxWins ? activeSnap.score.p2 : maxWins;
+    const bnote = $('#m2BracketNote');
+    if (bnote) bnote.textContent = bracketHintForMatch(getActiveMatch());
     // tab1 active card badge & seed? renderSchedule handles active
   }
 
@@ -1730,6 +1941,8 @@
       renderTab2();
       if (aio.activeTab === 'stats') renderTab4();
       if (activeMatchDiffersFromTourney()) syncTournamentFromActiveMatch();
+      const br = syncBracketFromSchedule(S.brb);
+      if (br && br.msg) setGlobal(br.msg, br.err);
     }
     // tournament
     raw = readRaw(KEYS.tourney);
@@ -1818,7 +2031,11 @@
   renderAll();
   // Samakan Round/Stage & BO di playoff-stats dan last-seed dengan match aktif saat AIO dibuka
   try { syncStageToStatsAndLast(); } catch {}
-  setGlobal('Siap · perubahan tersimpan otomatis');
+  try {
+    const br = syncBracketFromSchedule(S.brb);
+    if (br && br.msg) setGlobal(br.msg, br.err);
+    else setGlobal('Siap · perubahan tersimpan otomatis');
+  } catch { setGlobal('Siap · perubahan tersimpan otomatis'); }
 })();
 </script>
 </body>
