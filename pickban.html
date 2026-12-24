@@ -590,10 +590,27 @@ function steps(){
 }
 const freeSeeds = () => {
   if (usesLoserSeq()) {
-    // BO5: pick tidak menghanguskan seed; hanya 2 seed yang di-ban terkunci sampai bans unlock (setelah 3 game)
+    // BO5: pick tidak menghanguskan seed. Aturan tambahan:
+    // 1) picker tidak boleh memilih seed type yang sudah pernah ia menangkan
+    // 2) seed type tidak boleh dipilih 3x berturut-turut
     const banned = new Set(state.actions.filter(x => x.type === 'ban').map(x => x.seed));
     const unlocked = bansUnlocked();
-    return state.seeds.map((_, i) => i).filter(i => unlocked || !banned.has(i));
+    const st = isFree() ? state.pending : (steps()[state.actions.length] || null);
+    const order = gameOrder();
+    const wonByPicker = new Set();
+    if (st && st.by) {
+      order.forEach((a, gi) => { if (gameWinnerOf(gi) === st.by) wonByPicker.add(a.seed); });
+    }
+    const picks = state.actions.filter(x => x.type !== 'ban');
+    const last2 = picks.slice(-2);
+    const streakSeed = (last2.length === 2 && last2[0].seed === last2[1].seed) ? last2[0].seed : -1;
+    const isPickStep = st && (st.type === 'pick' || st.type === 'decider');
+    return state.seeds.map((_, i) => i).filter(i => {
+      if (!unlocked && banned.has(i)) return false;
+      if (isPickStep && st.by && wonByPicker.has(i)) return false;
+      if (isPickStep && i === streakSeed) return false;
+      return true;
+    });
   }
   const used = new Set(state.actions.map(x => x.seed));
   return state.seeds.map((_, i) => i).filter(i => !used.has(i));
@@ -902,7 +919,7 @@ addEventListener('resize', fitMode);
   function renderSeqNote(){
     const n = steps().length, m = state.seeds.length, picks = steps().filter(s => s.type !== 'ban').length;
     if (usesLoserSeq()) {
-      $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan · <b>bans unlock</b> setelah Game 3 · loser pick berikutnya mengikuti pemenang game sebelumnya · seed boleh dipakai ulang.`;
+      $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan · <b>bans unlock</b> setelah Game 3 · loser pick berikutnya mengikuti pemenang game sebelumnya · seed boleh dipakai ulang, tapi picker tidak boleh memilih seed yang sudah ia menangkan dan seed tidak boleh dipilih 3× berturut-turut.`;
       return;
     }
     $('#seqNote').innerHTML = `${n} langkah untuk ${m} seed · ${picks} game dimainkan.` +
@@ -953,7 +970,7 @@ addEventListener('resize', fitMode);
           : steps().length ? '✔ Ban & pick selesai' : 'Isi urutan langkah di kartu Format';
       }
       $('#nowNote').textContent = usesLoserSeq()
-        ? 'Klik seed untuk menerapkan langkah sekarang. Loser pick aktif setelah pemenang game sebelumnya tercatat. Seed boleh dipakai ulang; bans unlock setelah Game 3.'
+        ? 'Klik seed untuk menerapkan langkah sekarang. Loser pick aktif setelah pemenang game sebelumnya tercatat. Seed boleh dipakai ulang; bans unlock setelah Game 3; picker tidak boleh memilih seed yang sudah ia menangkan; seed tidak boleh dipilih 3× berturut-turut.'
         : 'Klik seed untuk menerapkan langkah sekarang. Decider terisi otomatis saat tinggal 1 seed. Urutan diatur di kartu Format.';
     }
   }

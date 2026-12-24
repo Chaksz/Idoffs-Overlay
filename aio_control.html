@@ -291,7 +291,7 @@
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
-        <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang (kecuali 2 seed yang masih di-ban sebelum unlock).</li>
+        <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang, dengan aturan: picker tidak boleh memilih seed type yang sudah pernah ia menangkan, dan satu seed type tidak boleh dipilih 3 kali berturut-turut. 2 seed yang di-ban terkunci sampai bans unlock setelah Game 3.</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
         <li><b>Tab Desk:</b> atur nama/role/pronouns Caster 1 &amp; 2 (global, dipakai di <code>tournament.html</code> c1/c2, <code>caster_panel.html</code>, dan host <code>post_match_interview.html</code> dengan role yang sama), tombol tukar caster, serta nama &amp; scenery interviewee.</li>
         <li><b>Catatan sinkron:</b> semua state dibagikan via localStorage + BroadcastChannel. Kalau overlay OBS belum berubah, klik kanan source → <b>Refresh cache of current page</b>.</li>
@@ -1036,10 +1036,27 @@
   }
   function pbFreeSeeds(pb) {
     if (pbUsesLoser(pb)) {
-      // BO5: pick tidak menghanguskan seed; hanya 2 seed yang di-ban yang terkunci sampai bans unlock (setelah 3 game)
+      // BO5: pick tidak menghanguskan seed. Aturan tambahan:
+      // 1) picker tidak boleh memilih seed type yang sudah pernah ia menangkan
+      // 2) seed type tidak boleh dipilih 3x berturut-turut
       const banned = new Set((pb.actions || []).filter(x => x.type === 'ban').map(x => x.seed));
       const unlocked = pbBansUnlocked(pb);
-      return (pb.seeds || []).map((_, i) => i).filter(i => unlocked || !banned.has(i));
+      const st = pb.mode === 'free' ? pb.pending : (pbSteps(pb)[(pb.actions || []).length] || null);
+      const order = pbGameOrder(pb);
+      const wonByPicker = new Set();
+      if (st && st.by) {
+        order.forEach((a, gi) => { if (pbGameWinner(pb, gi) === st.by) wonByPicker.add(a.seed); });
+      }
+      const picks = (pb.actions || []).filter(x => x.type !== 'ban');
+      const last2 = picks.slice(-2);
+      const streakSeed = (last2.length === 2 && last2[0].seed === last2[1].seed) ? last2[0].seed : -1;
+      const isPickStep = st && (st.type === 'pick' || st.type === 'decider');
+      return (pb.seeds || []).map((_, i) => i).filter(i => {
+        if (!unlocked && banned.has(i)) return false;
+        if (isPickStep && st.by && wonByPicker.has(i)) return false;
+        if (isPickStep && i === streakSeed) return false;
+        return true;
+      });
     }
     const used = new Set((pb.actions || []).map(x => x.seed));
     return (pb.seeds || []).map((_, i) => i).filter(i => !used.has(i));
@@ -1155,7 +1172,7 @@
         : st.type === 'decider' ? ' — DECIDER (otomatis dari sisa seed)' : ' — BAN seed';
       nowEl.innerHTML = `Langkah ${(pb.actions || []).length + 1}/${steps.length}: <span class="${st.by ? st.by + 'c' : ''}">${esc(st.by ? tbPname(st.by) : 'Decider')}</span> — ${typeLabel[st.type]}${esc(gameLabel)}`;
       $('#pbNote').textContent = bo5
-        ? 'Klik salah satu seed di bawah. Loser pick mengikuti pemenang game sebelumnya; bans unlock setelah Game 3.'
+        ? 'Klik salah satu seed di bawah. Loser pick mengikuti pemenang game sebelumnya; bans unlock setelah Game 3; picker tidak boleh memilih seed yang sudah ia menangkan; seed tidak boleh dipilih 3× berturut-turut.'
         : 'Klik salah satu seed di bawah untuk menerapkan langkah sekarang.';
     }
     // grid
