@@ -1006,12 +1006,7 @@
   function pbGameWinner(pb, gi) {
     const gw = pb.gameWinners || {};
     const w = gw[gi] ?? gw[String(gi)];
-    if (w === 'p1' || w === 'p2') return w;
-    const order = pbGameOrder(pb);
-    const a = order[gi];
-    if (!a) return null;
-    const lw = pb.winners?.[a.seed];
-    return lw === 'p1' || lw === 'p2' ? lw : null;
+    return (w === 'p1' || w === 'p2') ? w : null;
   }
   function syncPbLegacyWinners(pb) {
     const map = {};

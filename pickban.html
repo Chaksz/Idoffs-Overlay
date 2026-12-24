@@ -560,12 +560,7 @@ const bansUnlocked = () => usesLoserSeq() && gameOrder().length >= 3;
 function gameWinnerOf(gi){
   const gw = state.gameWinners || {};
   const w = gw[gi] ?? gw[String(gi)];
-  if (w === 'p1' || w === 'p2') return w;
-  const order = gameOrder();
-  const a = order[gi];
-  if (!a) return null;
-  const lw = state.winners?.[a.seed];
-  return lw === 'p1' || lw === 'p2' ? lw : null;
+  return (w === 'p1' || w === 'p2') ? w : null;
 }
 function syncLegacyWinners(){
   const map = {};
