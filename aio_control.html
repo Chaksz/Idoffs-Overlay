@@ -94,6 +94,11 @@
   .step-chip span{display:block;font-size:8.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .step-chip.done{border-color:#2f5a3a;background:rgba(94,224,122,.08)}
   .step-chip.now{border-color:var(--accent);background:rgba(217,32,39,.2);box-shadow:0 0 10px rgba(217,32,39,.25)}
+  .step-chip.wait{border-color:var(--warn);background:rgba(255,179,71,.1)}
+  .step-chips.many{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+  .step-chips.many .step-chip{padding:3px 1px}
+  .step-chips.many .step-chip b{font-size:8px}
+  .step-chips.many .step-chip span{font-size:7.5px}
   .now-step{padding:9px 10px;border-radius:7px;background:var(--card2);border-left:4px solid var(--sc,#666);font-size:13px;font-weight:700;line-height:1.35}
   .now-step.who-p1{--sc:var(--p1)}.now-step.who-p2{--sc:var(--p2)}.now-step.who-x{--sc:var(--warn)}
   .pb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
@@ -286,6 +291,7 @@
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
+        <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat di seed saat skor di Tab Match diisi; seed yang sudah dimenangkan tidak bisa dimainkan ulang oleh pemenangnya. Loser pick mengikuti pemenang game sebelumnya.</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
         <li><b>Tab Desk:</b> atur nama/role/pronouns Caster 1 &amp; 2 (global, dipakai di <code>tournament.html</code> c1/c2, <code>caster_panel.html</code>, dan host <code>post_match_interview.html</code> dengan role yang sama), tombol tukar caster, serta nama &amp; scenery interviewee.</li>
         <li><b>Catatan sinkron:</b> semua state dibagikan via localStorage + BroadcastChannel. Kalau overlay OBS belum berubah, klik kanan source → <b>Refresh cache of current page</b>.</li>
@@ -431,6 +437,7 @@
   };
 
   const DIAMOND_SEQ = 'A-PICK B-PICK A-BAN B-BAN DECIDER';
+  const DIAMOND_SEQ_BO5 = 'A-BAN B-BAN A-PICK LOSER-PICK LOSER-PICK LOSER-PICK LOSER-PICK';
   const PB_VERSION = 2;
   const PB_SEEDS = [
     { name: 'Village', img: 'seeds/village.jpg' },
@@ -980,29 +987,61 @@
   function parseSeq(str) {
     return String(str || '').toUpperCase().split(/[\s,>|]+/).filter(Boolean).map(tok => {
       if (/DEC/.test(tok)) return { who: null, type: 'decider' };
+      if (/^LOSER/.test(tok)) return { who: 'LOSER', type: /BAN/.test(tok) ? 'ban' : 'pick' };
       const who = /^B/.test(tok) ? 'B' : /^A/.test(tok) ? 'A' : null;
       const type = /PICK/.test(tok) ? 'pick' : /BAN/.test(tok) ? 'ban' : null;
       return who && type ? { who, type } : null;
     }).filter(Boolean);
   }
   const otherP = p => p === 'p1' ? 'p2' : 'p1';
+  const pbUsesLoser = pb => /LOSER/i.test(String(pb.seq || ''));
+  function pbBansUnlocked(pb) { return pbUsesLoser(pb) && pbGameOrder(pb).length >= 3; }
   function pbSteps(pb) {
     const a = pb.first === 'p2' ? 'p2' : 'p1';
-    return parseSeq(pb.seq).map(s => ({ ...s, by: s.who === 'A' ? a : s.who === 'B' ? otherP(a) : null }));
+    const order = pbGameOrder(pb);
+    let gameIdx = -1;
+    return parseSeq(pb.seq).map(s => {
+      const isGame = s.type !== 'ban';
+      if (isGame) gameIdx++;
+      let by = null, waiting = false, loserOf = -1;
+      if (s.who === 'A') by = a;
+      else if (s.who === 'B') by = otherP(a);
+      else if (s.who === 'LOSER') {
+        loserOf = gameIdx - 1;
+        const prev = order[loserOf];
+        const w = prev ? (pb.winners?.[prev.seed]) : null;
+        if (w === 'p1' || w === 'p2') by = otherP(w); else waiting = true;
+      }
+      return { ...s, by, waiting, gameIdx: isGame ? gameIdx : -1, loserOf };
+    });
   }
   function pbFreeSeeds(pb) {
-    const used = new Set((pb.actions || []).map(x => x.seed));
-    return (pb.seeds || []).map((_, i) => i).filter(i => !used.has(i));
+    const picked = new Set((pb.actions || []).filter(x => x.type !== 'ban').map(x => x.seed));
+    const banned = new Set((pb.actions || []).filter(x => x.type === 'ban').map(x => x.seed));
+    const unlocked = pbBansUnlocked(pb);
+    return (pb.seeds || []).map((_, i) => i).filter(i => {
+      if (picked.has(i)) return false;
+      if (!unlocked && banned.has(i)) return false;
+      if (pb.winners?.[i] != null) return false;
+      return true;
+    });
   }
   function pbCurrentStep(pb) {
     if (pb.mode === 'free') return pb.pending && pbFreeSeeds(pb).length ? { ...pb.pending } : null;
     return pbSteps(pb)[(pb.actions || []).length] || null;
   }
-  function pbSeedStatus(pb, i) { return (pb.actions || []).find(x => x.seed === i) || null; }
+  function pbSeedStatus(pb, i) {
+    const acts = (pb.actions || []).filter(x => x.seed === i);
+    const picked = acts.find(x => x.type !== 'ban');
+    if (picked) return picked;
+    const ban = acts.find(x => x.type === 'ban');
+    if (ban && !pbBansUnlocked(pb)) return ban;
+    return null;
+  }
   function pbGameOrder(pb) { return (pb.actions || []).filter(x => x.type !== 'ban'); }
   function pbAutoDecider(pb) {
     const st = pbCurrentStep(pb), free = pbFreeSeeds(pb);
-    if (pb.mode !== 'free' && st && st.type === 'decider' && free.length === 1) {
+    if (pb.mode !== 'free' && st && !st.waiting && st.type === 'decider' && free.length === 1) {
       pb.actions.push({ seed: free[0], type: 'decider', by: null });
     }
   }
@@ -1018,13 +1057,17 @@
     const cur = order[Math.min(sc, order.length - 1)];
     return String(pb.seeds?.[cur.seed]?.name || '').trim();
   }
-  function ensureDiamondDraft(pb, resetDraft) {
+  function expectedSeqForActive() {
+    return activeMatchSnapshot(getActiveMatch()).bo === 5 ? DIAMOND_SEQ_BO5 : DIAMOND_SEQ;
+  }
+  function ensureDiamondDraft(pb, resetDraft, expectedSeq) {
+    const exp = expectedSeq || expectedSeqForActive();
     let changed = false;
-    if (pb.mode !== 'seq' || pb.seq !== DIAMOND_SEQ) {
+    if (pb.mode !== 'seq' || pb.seq !== exp) {
       if (resetDraft !== false) {
         pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
       }
-      pb.mode = 'seq'; pb.seq = DIAMOND_SEQ; changed = true;
+      pb.mode = 'seq'; pb.seq = exp; changed = true;
     }
     if (!Array.isArray(pb.seeds) || pb.seeds.length !== PB_SEEDS.length) {
       // hanya pakai default kalau pool masih pool lama / kosong
@@ -1035,6 +1078,15 @@
     if (changed) pb.rev = nowMs() + Math.random();
     return changed;
   }
+  function ensureDraftForActiveFormat() {
+    const expected = expectedSeqForActive();
+    const pb = readPickBan();
+    if (pb.seq === expected && pb.mode === 'seq') return false;
+    pb.seq = expected; pb.mode = 'seq'; pb.pending = null;
+    pb.actions = []; pb.winners = {}; pb.turn = { running: false, end: 0 };
+    writePickBan(pb);
+    return true;
+  }
 
   function renderTab3() {
     const pb = S.pb;
@@ -1044,40 +1096,59 @@
     const order = pbGameOrder(pb);
     const scoreSum = Math.max(0, (+t?.score?.p1 || 0) + (+t?.score?.p2 || 0));
     const activeGame = order.length ? Math.min(scoreSum, order.length - 1) : -1;
+    const typeLabel = { ban: 'BAN', pick: 'PICK', decider: 'DECIDER' };
     // A/B toggle
     $('#pbFirstP1').textContent = 'A = ' + tbPname('p1');
     $('#pbFirstP2').textContent = 'A = ' + tbPname('p2');
     $$('#pbFirstSeg [data-pb-first]').forEach(b => b.classList.toggle('on', b.dataset.pbFirst === (pb.first === 'p2' ? 'p2' : 'p1')));
     // step chips
-    const typeLabel = { ban: 'BAN', pick: 'PICK', decider: 'DECIDER' };
-    const stepKind = (s) => s.type === 'decider' ? 'DECIDER' : `${s.by === 'p1' ? 'P1' : 'P2'} ${typeLabel[s.type]}`;
-    $('#pbStepChips').innerHTML = steps.map((x, i) => {
+    const chips = $('#pbStepChips');
+    chips.classList.toggle('many', steps.length > 5);
+    chips.innerHTML = steps.map((x, i) => {
       const done = i < (pb.actions || []).length;
       const isNow = i === (pb.actions || []).length && st;
-      const who = x.by ? tbPname(x.by) : 'Auto';
-      return `<div class="step-chip${done ? ' done' : ''}${isNow ? ' now' : ''}"><small>L${i + 1}</small><b>${esc(typeLabel[x.type])}</b><span>${esc(who)}</span></div>`;
+      const who = x.by ? tbPname(x.by) : (x.who === 'LOSER' ? (x.waiting ? `Loser G${x.loserOf + 1}` : 'Loser') : 'Auto');
+      return `<div class="step-chip${done ? ' done' : ''}${isNow ? ' now' : ''}${x.waiting ? ' wait' : ''}"><small>L${i + 1}</small><b>${esc(typeLabel[x.type])}</b><span>${esc(who)}</span></div>`;
     }).join('');
     // now step
     const nowEl = $('#pbNow');
-    const whoCls = st ? (st.by || 'x') : 'x';
+    const whoCls = st && !st.waiting ? (st.by || 'x') : 'x';
     nowEl.className = 'now-step who-' + whoCls;
+    const bo5 = pbUsesLoser(pb);
     if (!steps.length) {
       nowEl.innerHTML = 'Urutan belum diatur.';
       $('#pbNote').textContent = 'Klik Reset Draft untuk memakai urutan Diamond Bracket.';
     } else if (!st) {
       nowEl.innerHTML = '✔ Draft selesai — semua seed sudah ditentukan.';
       $('#pbNote').textContent = order.length ? 'Urutan game: ' + order.map((a, i) => `G${i + 1} ${a.type === 'decider' ? 'Decider' : 'Pick ' + tbPname(a.by)} → ${S.pb.seeds[a.seed]?.name || '-'}`).join(' · ') : '';
+    } else if (st.waiting) {
+      nowEl.innerHTML = `Langkah ${(pb.actions || []).length + 1}/${steps.length}: <span class="warn">menunggu hasil Game ${st.loserOf + 1}</span> — isi skor di Tab Match dulu`;
+      $('#pbNote').textContent = bo5 ? 'Loser pick aktif setelah pemenang game sebelumnya tercatat dari skor di Tab Match. Bans unlock setelah Game 3.' : 'Isi skor/pemenang game dulu di Tab Match.';
     } else {
-      const gameNo = st.type === 'pick' ? (order.length ? order.length + 1 : 1) : null;
-      const gameLabel = st.type === 'pick' ? ` — PICK seed untuk Game ${countPicksSoFar(pb) + 1}` : st.type === 'decider' ? ' — DECIDER (otomatis dari sisa seed)' : ' — BAN seed';
+      const isLoser = st.who === 'LOSER';
+      const gameLabel = st.type === 'pick'
+        ? ` — ${isLoser ? 'LOSER PICK' : 'PICK'} seed untuk Game ${st.gameIdx + 1}${isLoser ? ` (Loser G${st.loserOf + 1})` : ''}`
+        : st.type === 'decider' ? ' — DECIDER (otomatis dari sisa seed)' : ' — BAN seed';
       nowEl.innerHTML = `Langkah ${(pb.actions || []).length + 1}/${steps.length}: <span class="${st.by ? st.by + 'c' : ''}">${esc(st.by ? tbPname(st.by) : 'Decider')}</span> — ${typeLabel[st.type]}${esc(gameLabel)}`;
-      $('#pbNote').textContent = 'Klik salah satu seed di bawah untuk menerapkan langkah sekarang.';
+      $('#pbNote').textContent = bo5
+        ? 'Klik salah satu seed di bawah. Loser pick mengikuti pemenang game sebelumnya; bans unlock setelah Game 3.'
+        : 'Klik salah satu seed di bawah untuk menerapkan langkah sekarang.';
     }
     // grid
+    const freeSet = new Set(pbFreeSeeds(pb));
+    const unlocked = pbBansUnlocked(pb);
     $('#pbGrid').innerHTML = (pb.seeds || []).map((seed, i) => {
       const a = pbSeedStatus(pb, i);
-      const tag = a ? `${typeLabel[a.type]}${a.by ? ' · ' + tbPname(a.by) : ''}` : '';
-      return `<button type="button" class="pick-btn${a ? ' used' : ''}" data-pb-seed="${i}" ${a || !st ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
+      const w = pb.winners?.[i];
+      const picked = a && a.type !== 'ban';
+      const banAct = (pb.actions || []).find(x => x.seed === i && x.type === 'ban');
+      const unlockedBan = banAct && unlocked && !picked;
+      let tag = '';
+      if (picked) tag = `${typeLabel[a.type]}${a.by ? ' · ' + tbPname(a.by) : ''}${w ? ' · WIN ' + tbPname(w) : ''}`;
+      else if (a) tag = `${typeLabel[a.type]}${a.by ? ' · ' + tbPname(a.by) : ''}`;
+      else if (unlockedBan) tag = 'UNLOCKED';
+      const disabled = !st || st.waiting || !freeSet.has(i);
+      return `<button type="button" class="pick-btn${a && !freeSet.has(i) ? ' used' : ''}" data-pb-seed="${i}" ${disabled ? 'disabled' : ''} style="background-image:url('${esc(encodeURI(seed.img || ''))}')">
         ${tag ? `<small>${esc(tag)}</small>` : ''}<span>${i + 1}. ${esc(seed.name)}</span></button>`;
     }).join('');
     $('#pbUndo').disabled = !(pb.actions || []).length;
@@ -1127,27 +1198,70 @@
     const ls = readLast();
     if (ls.stageText !== label) { ls.stageText = label; writeLast(ls); }
   }
-  function syncTournamentFromActiveMatch() {
+  // Saat skor di AIO berubah: catat pemenang game ke seed yang sedang dimainkan di pickban
+  function syncPickBanWinners(oldScore, newScore) {
+    const o1 = scoreNum(oldScore?.p1), o2 = scoreNum(oldScore?.p2);
+    const n1 = scoreNum(newScore?.p1), n2 = scoreNum(newScore?.p2);
+    if (o1 === n1 && o2 === n2) return;
+    const pb = readPickBan();
+    const order = pbGameOrder(pb);
+    const winners = Object.assign({}, pb.winners || {});
+    const oldT = o1 + o2, newT = n1 + n2;
+    let changed = false;
+    const setW = (gi, who) => {
+      const a = order[gi];
+      if (!a || !who) return;
+      if (winners[a.seed] !== who) { winners[a.seed] = who; changed = true; }
+    };
+    const clearW = gi => {
+      const a = order[gi];
+      if (a && winners[a.seed] != null) { delete winners[a.seed]; changed = true; }
+    };
+    if (newT > oldT) {
+      const scorer = (n1 > o1 && n2 === o2) ? 'p1' : (n2 > o2 && n1 === o1) ? 'p2' : (n1 > o1 ? 'p1' : (n2 > o2 ? 'p2' : null));
+      for (let gi = oldT; gi < newT; gi++) setW(gi, scorer);
+    } else if (newT < oldT) {
+      for (let gi = newT; gi < oldT; gi++) clearW(gi);
+    } else if (oldT > 0) {
+      const scorer = n1 > o1 ? 'p1' : n2 > o2 ? 'p2' : null;
+      if (scorer) setW(oldT - 1, scorer);
+    }
+    // buang winner yang seed-nya bukan bagian dari urutan game
+    Object.keys(winners).forEach(key => {
+      if (!order.some(a => String(a.seed) === String(key))) { delete winners[key]; changed = true; }
+    });
+    if (changed) {
+      pb.winners = winners;
+      pb.rev = nowMs() + Math.random();
+      writePickBan(pb);
+    }
+  }
+  function syncTournamentFromActiveMatch(opts = {}) {
     const brb = readBrb();
     const rawMatch = brb.matches[aio.activeMatch];
     if (!rawMatch) return;
+    if (ensureDraftForActiveFormat()) setGlobal('Format BO berubah — draft Pick & Ban di-reset');
     const bo = boOf(rawMatch);
     const snap = activeMatchSnapshot(rawMatch);
     const maxWins = Math.max(1, Math.ceil(bo / 2));
     const w1 = Math.min(maxWins, snap.score.p1);
     const w2 = Math.min(maxWins, snap.score.p2);
     const t = readTourney();
+    const oldScore = { p1: scoreNum(t.score?.p1), p2: scoreNum(t.score?.p2) };
     t.p1 = snap.p1; t.p2 = snap.p2; t.p1Sub = ''; t.p2Sub = '';
     t.bestOf = bo;
     t.score = { p1: w1, p2: w2 };
     t.matchInfo = `${snap.stage.toUpperCase()} · BO${bo}`;
     t.round = String(Math.min(w1 + w2 + 1, bo));
     t.auto = Object.assign({}, t.auto, { players: false });
-    const seedName = activeSeedName(S.pb, t.score) || 'Random Seed';
+    if (opts.reconcile !== false) syncPickBanWinners(oldScore, t.score);
+    const pbNow = readPickBan();
+    const seedName = activeSeedName(pbNow, t.score) || 'Random Seed';
     t.seed = seedName;
     t.auto = Object.assign({}, t.auto, { seed: false });
     writeTourney(t);
     syncStageToStatsAndLast();
+    renderTab3();
   }
 
   function selectActiveMatch(i) {
@@ -1169,11 +1283,17 @@
     const brb = readBrb();
     brb.matches.forEach((m, j) => { m.highlight = (j === i); });
     writeBrb(brb);
-    // muat draft match baru (atau draft baru)
+    // muat draft match baru (atau draft baru) sesuai format BO match aktif
+    const expected = expectedSeqForActive();
     const saved = aio.drafts[i];
-    const pb = saved ? Object.assign(clone(PB_DEFAULT), clone(saved)) : freshDraftFrom(S.pb);
-    ensureDiamondDraft(pb, true);
-    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ; pb.pending = null;
+    let pb;
+    if (saved && saved.seq === expected) {
+      pb = Object.assign(clone(PB_DEFAULT), clone(saved));
+      ensureDiamondDraft(pb, true, expected);
+    } else {
+      pb = freshDraftFrom(S.pb, expected);
+    }
+    pb.mode = 'seq'; pb.seq = expected; pb.pending = null;
     pb.rev = nowMs() + Math.random();
     RAW[KEYS.pickban] = JSON.stringify(pb);
     try { localStorage.setItem(KEYS.pickban, RAW[KEYS.pickban]); } catch {}
@@ -1181,18 +1301,18 @@
     aio.drafts[i] = clone(pb);
     saveAio();
     broadcast('pickban', pb);
-    syncTournamentFromActiveMatch();
+    syncTournamentFromActiveMatch({ reconcile: false });
     renderAll();
     setGlobal('Match ' + (i + 1) + ' aktif');
   }
-  function freshDraftFrom(pb) {
+  function freshDraftFrom(pb, seq) {
     const d = clone(PB_DEFAULT);
     ['seeds', 'first', 'linkTourney', 'clearBg', 'cardView', 'logoImg', 'logoText', 'sponsorLabel', 'sponsor', 'sponsorImg', 'turnSec'].forEach(k => {
       if (pb && pb[k] !== undefined) d[k] = clone(pb[k]);
     });
     d.version = PB_VERSION;
     if (!Array.isArray(d.seeds) || !d.seeds.length) d.seeds = clone(PB_SEEDS);
-    d.seq = DIAMOND_SEQ; d.mode = 'seq'; d.actions = []; d.winners = {}; d.pending = null;
+    d.seq = seq || DIAMOND_SEQ; d.mode = 'seq'; d.actions = []; d.winners = {}; d.pending = null;
     d.turn = { running: false, end: 0 }; d.score = { p1: 0, p2: 0 }; d.bestOf = 3;
     return d;
   }
@@ -1208,8 +1328,8 @@
   $('#pbGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-pb-seed]'); if (!b || b.disabled) return;
     const pb = readPickBan();
-    ensureDiamondDraft(pb, false);
-    const st = pbCurrentStep(pb); if (!st) return;
+    ensureDiamondDraft(pb, false, expectedSeqForActive());
+    const st = pbCurrentStep(pb); if (!st || st.waiting) return;
     pb.actions.push({ seed: +b.dataset.pbSeed, type: st.type, by: st.by });
     pbAutoDecider(pb);
     commitPickBan(pb);
@@ -1218,9 +1338,10 @@
   });
   $('#pbUndo').addEventListener('click', () => {
     const pb = readPickBan();
-    const a = pb.actions.pop();
-    if (pb.mode !== 'free' && a && a.type === 'decider' && pb.actions.length) pb.actions.pop();
-    if (a) delete pb.winners[a.seed];
+    const popped = [];
+    const a = pb.actions.pop(); if (a) popped.push(a);
+    if (pb.mode !== 'free' && a && a.type === 'decider' && pb.actions.length) { const b = pb.actions.pop(); if (b) popped.push(b); }
+    popped.forEach(x => delete pb.winners[x.seed]);
     commitPickBan(pb);
     renderTab3();
     setGlobal('Undo draft');
@@ -1229,7 +1350,7 @@
     if (!confirm('Reset draft Pick & Ban match aktif?')) return;
     const pb = readPickBan();
     pb.actions = []; pb.winners = {}; pb.pending = null; pb.turn = { running: false, end: 0 };
-    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ;
+    pb.mode = 'seq'; pb.seq = expectedSeqForActive();
     commitPickBan(pb);
     renderTab3();
     setGlobal('Draft di-reset');
@@ -1582,9 +1703,10 @@
   // Pastikan draft match aktif memakai format Diamond Bracket (5 seed)
   {
     const pb = readPickBan();
-    let changed = ensureDiamondDraft(pb, true);
-    pb.mode = 'seq'; pb.seq = DIAMOND_SEQ;
-    if (changed || pb.mode !== 'seq' || pb.seq !== DIAMOND_SEQ) {
+    const expected = expectedSeqForActive();
+    let changed = ensureDiamondDraft(pb, true, expected);
+    if (pb.mode !== 'seq' || pb.seq !== expected) { pb.mode = 'seq'; pb.seq = expected; pb.actions = []; pb.winners = {}; pb.pending = null; changed = true; }
+    if (changed) {
       pb.rev = nowMs() + Math.random();
       RAW[KEYS.pickban] = JSON.stringify(pb);
       try { localStorage.setItem(KEYS.pickban, RAW[KEYS.pickban]); } catch {}
