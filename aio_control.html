@@ -233,7 +233,7 @@
           <button type="button" class="primary" id="btnStartSync" disabled>Start Match · Auto Sync Delay</button>
           <button type="button" id="btnDelayReset">Reset Delay (0)</button>
         </div>
-        <p class="note">Klik <b>Start Match</b> tepat saat stream menampilkan timer match baru di <b>00:00.0</b>. Delay overlay <code>tournament.html</code> disetel otomatis dari selisih timer JSON dan klik.</p>
+        <p class="note">Klik <b>Start Match</b> tepat saat <b>stream salah satu pemain</b> menampilkan timer di <b>00:00.0</b>. Delay overlay <code>tournament.html</code> disetel otomatis dari selisih timer JSON dan klik.</p>
       </div>
     </div>
   </section>
@@ -302,7 +302,7 @@
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Playoff Bracket (Diamond):</b> begitu skor di Tab Jadwal / Tab Match mencapai batas kemenangan BO (mis. 3 untuk BO5), pemenang otomatis dipilih di <code>playoff_bracket.html</code> dan lanjut ke babak berikutnya. Stage di AIO harus cocok: Quarterfinal 1–4, Semifinal 1–2, 3rd Place Match, atau Grand Final; nama pemain di bracket harus sama dengan AIO. Kalau skor diturunkan sebelum selesai, hasil auto di bracket ikut dibatalkan.</li>
-        <li><b>Stream Delay (tournament.html):</b> atur delay overlay di kartu Stream Delay pada panel <code>tournament.html</code>, atau di AIO Tab Match klik <b>Start Match · Auto Sync Delay</b> tepat saat stream menampilkan timer match baru di <b>00:00.0</b>. AIO menghitung selisih timer JSON vs klik lalu menyetel delay otomatis. Delay hanya memengaruhi data otomatis <code>spectate_match.json</code> (timer, item, split, finish, pemain, seed); mode manual tidak berubah.</li>
+        <li><b>Stream Delay (tournament.html):</b> atur delay overlay di kartu Stream Delay pada panel <code>tournament.html</code>, atau di AIO Tab Match klik <b>Start Match · Auto Sync Delay</b> tepat saat <b>stream salah satu pemain</b> menampilkan timer di <b>00:00.0</b>. AIO menghitung selisih timer JSON vs klik lalu menyetel delay otomatis. Delay hanya memengaruhi data otomatis <code>spectate_match.json</code> (timer, item, split, finish, pemain, seed); mode manual tidak berubah.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
         <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang, dengan aturan: picker tidak boleh memilih seed type yang sudah pernah ia menangkan, dan satu seed type tidak boleh dipilih 3 kali berturut-turut. 2 seed yang di-ban terkunci sampai bans unlock setelah Game 3.</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
@@ -1254,7 +1254,7 @@
       return;
     }
     const elapsed = Math.max(0, (Date.now() - st) / 1000);
-    note.innerHTML = 'Klik <b>Start Match</b> saat stream menampilkan <b>00:00.0</b>. Timer JSON sekarang: <b>' + elapsed.toFixed(1) + ' dtk</b>.' + (elapsed <= 5 ? ' <b>Timer baru terdeteksi!</b>' : '');
+    note.innerHTML = 'Klik <b>Start Match</b> tepat saat <b>stream salah satu pemain</b> menampilkan timer di <b>00:00.0</b>. Timer JSON sekarang: <b>' + elapsed.toFixed(1) + ' dtk</b>.' + (elapsed <= 5 ? ' <b>Timer baru terdeteksi!</b>' : '');
   }
   $('#btnStartSync').addEventListener('click', () => {
     const fresh = parseJSON(readRaw(KEYS.live)) || {};
@@ -1266,7 +1266,7 @@
     if (aio.startSync && +aio.startSync.startTime === st) { setGlobal('Delay match ini sudah tersinkron — Reset Delay dulu untuk kalibrasi ulang', true); renderStartSync(); return; }
     const gapMs = Math.round(Date.now() - st);
     if (!Number.isFinite(gapMs) || gapMs < 0 || gapMs > 600000) {
-      setGlobal('Gap ' + (gapMs / 1000).toFixed(1) + ' dtk tidak masuk akal — klik tepat saat stream menampilkan 00:00.0', true);
+      setGlobal('Gap ' + (gapMs / 1000).toFixed(1) + ' dtk tidak masuk akal — klik tepat saat stream salah satu pemain menampilkan timer di 00:00.0', true);
       renderStartSync(); return;
     }
     setOverlayDelayMs(gapMs);
