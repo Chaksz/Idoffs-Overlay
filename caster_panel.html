@@ -214,7 +214,7 @@
     </section>
 
     <footer class="footer">
-      <div class="footer-date"><span data-setting="dateLabel">PLAYOFFS START</span><strong data-setting="dateValue">27-28 DECEMBER · 16:00 WIB</strong></div>
+      <div class="footer-date"><span data-setting="dateLabel">PLAYOFFS START</span><strong data-setting="dateValue">26-27 DECEMBER · 16:00 WIB</strong></div>
       <div class="sponsor-slots" id="sponsorSlots"></div>
       <div class="footer-link"><span data-setting="standingsLabel">DISCORD</span><strong data-setting="standingsUrl">discord.gg/kQ3zNdpZHw</strong></div>
     </footer>
@@ -321,11 +321,11 @@
     eventSubtitle:'Live match coverage',
     caster1Name:'Couriway',caster1Role:'CASTER 01',caster1Pronouns:'HE / HIM',
     caster2Name:'Rosebeams',caster2Role:'CASTER 02',caster2Pronouns:'SHE / HER',
-    dateLabel:'PLAYOFFS START',dateValue:'27-28 DECEMBER · 16:00 WIB',standingsLabel:'DISCORD',standingsUrl:'discord.gg/kQ3zNdpZHw'
+    dateLabel:'PLAYOFFS START',dateValue:'26-27 DECEMBER · 16:00 WIB',standingsLabel:'DISCORD',standingsUrl:'discord.gg/kQ3zNdpZHw'
   };
   const casterKey='idoffsCasterPanel';
   const defaultSponsor=()=>({text:'',image:'',scale:100});
-  const casterState=()=>({version:4,fields:{...casterDefaults},mode:'playoffs',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
+  const casterState=()=>({version:5,fields:{...casterDefaults},mode:'playoffs',accent:'#d92027',brandImage:'',backgroundImage:'',sponsorCount:1,
     sponsors:[{text:'',image:'Logo/vertical.w.png',scale:100},defaultSponsor()]});
   const tournamentKey='mcTourneyState',tournamentLiveKey=tournamentKey+':live';
   let casterData=casterState();
@@ -360,7 +360,7 @@
         if(!f.eventKicker||/^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker='IDOFFS · INDONESIAN MCSR TOURNAMENT';
         if(!f.eventName||/^Midseason Showdown$/i.test(f.eventName)) f.eventName='Playoffs | Diamond Bracket';
         if(!f.dateLabel||/^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel='PLAYOFFS START';
-        if(!f.dateValue||/^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue='27-28 DECEMBER · 16:00 WIB';
+        if(!f.dateValue||/^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue='26-27 DECEMBER · 16:00 WIB';
         if(!f.standingsLabel||/^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel='DISCORD';
         if(!f.standingsUrl||/^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl='discord.gg/kQ3zNdpZHw';
         casterData.version=3;
@@ -375,6 +375,13 @@
         if(f.standingsUrl==='S.id/Idoffs-qual') f.standingsUrl='discord.gg/kQ3zNdpZHw';
         casterData.mode='playoffs';
         casterData.version=4;
+        const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
+        try{localStorage.setItem(casterKey,migrated);}catch{}
+      }
+      if((+parsed.version||0)<5){
+        const f=casterData.fields;
+        if(f.dateValue==='27-28 DECEMBER · 16:00 WIB') f.dateValue='26-27 DECEMBER · 16:00 WIB';
+        casterData.version=5;
         const migrated=JSON.stringify(casterData);lastCasterRaw=migrated;
         try{localStorage.setItem(casterKey,migrated);}catch{}
       }

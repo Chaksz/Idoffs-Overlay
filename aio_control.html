@@ -421,9 +421,9 @@
     },
     fields: {
       eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT', eventName: 'Playoffs | Diamond Bracket', brandTitle: 'IDOFFS', brandSubtitle: 'PLAYOFFS',
-      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'PLAYOFFS START', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
+      scheduleSubtitle: "TODAY'S LINEUP · WIB", dateLabel: 'PLAYOFFS START', dateValue: '26-27 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
     },
-    version: 4, accent: '#d92027', brandImage: '', backgroundImage: '',
+    version: 5, accent: '#d92027', brandImage: '', backgroundImage: '',
     showSchedule: true, matchCount: 4,
     smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     matches: [
@@ -523,9 +523,9 @@
       roundLabel: 'Round', roundNumber: '1', roundTotal: '10', eventSubtitle: 'Live match coverage',
       caster1Name: 'Couriway', caster1Role: 'CASTER 01', caster1Pronouns: 'HE / HIM',
       caster2Name: 'Rosebeams', caster2Role: 'CASTER 02', caster2Pronouns: 'SHE / HER',
-      dateLabel: 'PLAYOFFS START', dateValue: '27-28 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
+      dateLabel: 'PLAYOFFS START', dateValue: '26-27 DECEMBER · 16:00 WIB', standingsLabel: 'DISCORD', standingsUrl: 'discord.gg/kQ3zNdpZHw'
     },
-    version: 4, mode: 'playoffs', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
+    version: 5, mode: 'playoffs', accent: '#d92027', brandImage: '', backgroundImage: '', sponsorCount: 1,
     sponsors: [{ text: '', image: 'Logo/vertical.w.png', scale: 100 }, { text: '', image: '', scale: 100 }]
   };
   const INTERVIEW_DEFAULT = {
@@ -570,7 +570,7 @@
       if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12 Playoffs$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
       if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
       if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'PLAYOFFS START';
-      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
+      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '26-27 DECEMBER · 16:00 WIB';
       if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'DISCORD';
       if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
       base.version = 3;
@@ -587,6 +587,11 @@
         if (m.stage === 'GRAND FINALS') m.stage = 'GRAND FINAL';
       });
       base.version = 4;
+    }
+    if (raw && (+raw.version || 0) < 5) {
+      const f = base.fields;
+      if (f.dateValue === '27-28 DECEMBER · 16:00 WIB') f.dateValue = '26-27 DECEMBER · 16:00 WIB';
+      base.version = 5;
     }
     base.matchCount = 4;
     return base;
@@ -684,7 +689,7 @@
       if (!f.eventKicker || /^MCSR Ranked\s*·\s*Season 12$/i.test(f.eventKicker)) f.eventKicker = 'IDOFFS · INDONESIAN MCSR TOURNAMENT';
       if (!f.eventName || /^Midseason Showdown$/i.test(f.eventName)) f.eventName = 'Playoffs | Diamond Bracket';
       if (!f.dateLabel || /^(512 LCQ Date|S12 LCQ Date)$/i.test(f.dateLabel)) f.dateLabel = 'PLAYOFFS START';
-      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '27-28 DECEMBER · 16:00 WIB';
+      if (!f.dateValue || /^Jan 9th 2027$/i.test(f.dateValue)) f.dateValue = '26-27 DECEMBER · 16:00 WIB';
       if (!f.standingsLabel || /^Current Standings$/i.test(f.standingsLabel)) f.standingsLabel = 'DISCORD';
       if (!f.standingsUrl || /^MCSRRANKED\.COM$/i.test(f.standingsUrl)) f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
       s.version = 3;
@@ -697,6 +702,11 @@
       if (f.standingsUrl === 'S.id/Idoffs-qual') f.standingsUrl = 'discord.gg/kQ3zNdpZHw';
       s.mode = 'playoffs';
       s.version = 4;
+    }
+    if (raw && (+raw.version || 0) < 5) {
+      const f = s.fields;
+      if (f.dateValue === '27-28 DECEMBER · 16:00 WIB') f.dateValue = '26-27 DECEMBER · 16:00 WIB';
+      s.version = 5;
     }
     return s;
   }

@@ -338,7 +338,7 @@
     <div class="cp-head">
       <div>
         <h1>Thank You · Control Panel <span class="status ok" id="cpStatus" role="status" aria-live="polite">Tersimpan otomatis</span></h1>
-        <p class="cp-intro">Dua mode: <b>Jadwal Besok</b> (otomatis mengikuti tanggal hari ini) dan <b>Sampai Jumpa di Kesempatan Lain</b>. Jadwal: 19–20 Des = Iron Bracket, 27–28 Des = Diamond Bracket. Hari pertama: Quarterfinal 1–4. Hari kedua: Semifinal 1, Semifinal 2, 3rd Place Match, Grand Final — mulai 16:00 WIB. Contoh: tgl 18–19 Des menampilkan jadwal besok; mulai tgl 20 Des menampilkan jadwal berikutnya (Diamond Bracket Quarterfinal, 27 Des); mulai tgl 27 Des mode otomatis beralih ke <b>Sampai Jumpa di Kesempatan Lain</b>. OBS 1920×1080 = overlay saja · OBS 1920×1920 = overlay 1920×1080 di atas + panel ini di sisa 840px · browser/dock = preview + panel.</p>
+        <p class="cp-intro">Dua mode: <b>Jadwal Besok</b> (otomatis mengikuti tanggal hari ini) dan <b>Sampai Jumpa di Kesempatan Lain</b>. Jadwal: 19–20 Des = Iron Bracket, 26–27 Des = Diamond Bracket. Hari pertama: Quarterfinal 1–4. Hari kedua: Semifinal 1, Semifinal 2, 3rd Place Match, Grand Final — mulai 16:00 WIB. Contoh: tgl 18–19 Des menampilkan jadwal besok; mulai tgl 20 Des menampilkan jadwal berikutnya (Diamond Bracket Quarterfinal, 26 Des); mulai tgl 27 Des mode otomatis beralih ke <b>Sampai Jumpa di Kesempatan Lain</b>. OBS 1920×1080 = overlay saja · OBS 1920×1920 = overlay 1920×1080 di atas + panel ini di sisa 840px · browser/dock = preview + panel.</p>
       </div>
     </div>
 
@@ -356,13 +356,14 @@
           <option value="">Otomatis (tanggal sistem)</option>
           <option value="2026-12-18">18 Des 2026 → besok Iron Bracket · Quarterfinal 1–4 (19 Des)</option>
           <option value="2026-12-19">19 Des 2026 → besok Iron Bracket · Semifinal 1, Semifinal 2, 3rd Place, Grand Final (20 Des)</option>
-          <option value="2026-12-20">20 Des 2026 → berikutnya Diamond Bracket · Quarterfinal 1–4 (27 Des)</option>
-          <option value="2026-12-26">26 Des 2026 → berikutnya Diamond Bracket · Quarterfinal 1–4 (27 Des)</option>
+          <option value="2026-12-20">20 Des 2026 → berikutnya Diamond Bracket · Quarterfinal 1–4 (26 Des)</option>
+          <option value="2026-12-25">25 Des 2026 → besok Diamond Bracket · Quarterfinal 1–4 (26 Des)</option>
+          <option value="2026-12-26">26 Des 2026 → besok Diamond Bracket · Semifinal 1, Semifinal 2, 3rd Place Match, Grand Final (27 Des)</option>
           <option value="2026-12-27">27 Des 2026 → otomatis Sampai Jumpa di Kesempatan Lain</option>
         </select>
         <label for="fScheduleTime">Jam mulai (WIB)</label>
         <input id="fScheduleTime" type="text" data-field="scheduleTime" autocomplete="off">
-        <p class="note">Jadwal dihitung otomatis dari tanggal sistem: 18 Des → besok Iron QF (19 Des); 19 Des → besok Iron final day (20 Des); 20–26 Des → berikutnya Diamond QF (27 Des); mulai 27 Des → otomatis mode Sampai Jumpa. Sebelum 18 Des atau jika tidak ada jadwal, kartu menampilkan pesan tidak ada pertandingan.</p>
+        <p class="note">Jadwal dihitung otomatis dari tanggal sistem: 18 Des → besok Iron QF (19 Des); 19 Des → besok Iron final day (20 Des); 20–25 Des → berikutnya Diamond QF (26 Des); 26 Des → besok Diamond final day (27 Des); mulai 27 Des → otomatis mode Sampai Jumpa. Sebelum 18 Des atau jika tidak ada jadwal, kartu menampilkan pesan tidak ada pertandingan.</p>
       </section>
 
       <!-- 2. Active mode texts -->
@@ -547,14 +548,14 @@
   /* ================= JADWAL OTOMATIS ================= */
   // Tanggal playoff (tahun 2026):
   // 19 Des = Iron Bracket hari 1 (Quarterfinal 1–4), 20 Des = Iron Bracket hari 2
-  // 27 Des = Diamond Bracket hari 1 (Quarterfinal 1–4), 28 Des = Diamond Bracket hari 2
+  // 26 Des = Diamond Bracket hari 1 (Quarterfinal 1–4), 27 Des = Diamond Bracket hari 2
   const QF_ROUNDS = ['Quarterfinal 1', 'Quarterfinal 2', 'Quarterfinal 3', 'Quarterfinal 4'];
   const FINALS_ROUNDS = ['Semifinal 1', 'Semifinal 2', '3rd Place Match', 'Grand Final'];
   const SCHEDULE = {
     '2026-12-19': { tone: 'iron', bracket: 'IRON BRACKET', rounds: QF_ROUNDS },
     '2026-12-20': { tone: 'iron', bracket: 'IRON BRACKET', rounds: FINALS_ROUNDS },
-    '2026-12-27': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: QF_ROUNDS },
-    '2026-12-28': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: FINALS_ROUNDS }
+    '2026-12-26': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: QF_ROUNDS },
+    '2026-12-27': { tone: 'diamond', bracket: 'DIAMOND BRACKET', rounds: FINALS_ROUNDS }
   };
   const DAY_NAMES = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
   const MONTH_NAMES = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
@@ -587,7 +588,7 @@
   // - Mulai 27 Des 2026 -> mode otomatis "Sampai Jumpa di Kesempatan Lain".
   // - Sebelum 18 Des -> belum ada jadwal (kartu menampilkan pesan tidak ada pertandingan).
   // - 18 Des -> besok 19 Des (Iron QF); 19 Des -> besok 20 Des (Iron final day);
-  //   20–26 Des -> jadwal berikutnya 27 Des (Diamond QF).
+  //   20–25 Des -> jadwal berikutnya 26 Des (Diamond QF); 26 Des -> besok 27 Des (final day).
   function scheduleInfo() {
     const today = baseToday();
     const todayKey = dateKey(today);

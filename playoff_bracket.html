@@ -278,7 +278,7 @@
       <footer class="footer">
         <div class="footer-side footer-left">
           <span data-text="footerLabel">PLAYOFFS START</span>
-          <strong data-bracket-text="dateValue">27-28 DECEMBER · 16:00 WIB</strong>
+          <strong data-bracket-text="dateValue">26-27 DECEMBER · 16:00 WIB</strong>
         </div>
         <div class="footer-sponsor">
           <span class="sponsor-lbl" data-text="sponsorLabel">SUPPORTED BY</span>
@@ -313,7 +313,7 @@
           <button type="button" data-bracket="iron" role="tab">Iron Bracket</button>
           <button type="button" data-bracket="diamond" role="tab">Diamond Bracket</button>
         </div>
-        <p class="bracket-sub" id="bracketSub">Mode aktif: <b>DIAMOND BRACKET</b> · jadwal 27-28 DECEMBER · 16:00 WIB</p>
+        <p class="bracket-sub" id="bracketSub">Mode aktif: <b>DIAMOND BRACKET</b> · jadwal 26-27 DECEMBER · 16:00 WIB</p>
         <label style="margin-top:0">Pemain Quarterfinal · Manual IGN</label>
         <div class="qf-edit-list" id="playerInputs"></div>
         <p class="note">Penempatan Quarterfinal diatur manual lewat pasangan di atas: <b>Player 1 vs Player 2</b> (QF 1), <b>Player 3 vs Player 4</b> (QF 2), <b>Player 5 vs Player 6</b> (QF 3), <b>Player 7 vs Player 8</b> (QF 4). Data tiap bracket tersimpan terpisah. Isi <code>TBD</code> atau <code>???</code> untuk ikon tanda tanya.</p>
@@ -397,14 +397,14 @@
   /* ================= STATE & BRACKET LOGIC ================= */
   const KEY = 'idoffsPlayoffBracket';
   const CHANNEL = 'idoffsPlayoffBracketChannel';
-  const VERSION = 4;
+  const VERSION = 5;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const clone = o => JSON.parse(JSON.stringify(o));
 
   const BRACKETS = {
     iron: { label: 'IRON BRACKET', dateValue: '19-20 DECEMBER · 16:00 WIB' },
-    diamond: { label: 'DIAMOND BRACKET', dateValue: '27-28 DECEMBER · 16:00 WIB' }
+    diamond: { label: 'DIAMOND BRACKET', dateValue: '26-27 DECEMBER · 16:00 WIB' }
   };
   const DEFAULT_SPONSOR_LOGO = 'Logo/vertical.w.png';
   const MATCH_IDS = ['qf0', 'qf1', 'qf2', 'qf3', 'sf0', 'sf1', 'final', 'third'];
@@ -505,6 +505,7 @@
         if (!legacyPairing) base.brackets[key].results = resolveBracket(src.results).results;
       }
     }
+    if (base.brackets.diamond && base.brackets.diamond.dateValue === '27-28 DECEMBER · 16:00 WIB') base.brackets.diamond.dateValue = BRACKETS.diamond.dateValue;
     base.rev = +s.rev || 0;
     return base;
   }
