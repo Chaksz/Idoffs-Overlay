@@ -42,8 +42,8 @@
   .title-logo{display:block;max-height:48px;max-width:430px;width:auto;height:auto;object-fit:contain}
 
   /* MAIN: cam kiri - syarat giveaway - cam kanan */
-  .g-main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px;align-items:stretch}
-  .cam-card{position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--red);background:transparent}
+  .g-main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 960px minmax(0,1fr);gap:24px;align-items:stretch}
+  .cam-card{position:relative;min-width:0;min-height:0;align-self:center;width:100%;height:600px;overflow:hidden;border:1px solid var(--red);background:transparent}
   .cam-card:before,.cam-card:after{position:absolute;z-index:2;width:22px;height:22px;content:"";pointer-events:none;border:3px solid rgba(255,255,255,.72)}
   .cam-card:before{left:10px;top:10px;border-right:0;border-bottom:0}
   .cam-card:after{right:10px;bottom:10px;border-left:0;border-top:0}
@@ -60,7 +60,8 @@
 
   @media(max-aspect-ratio:4/3){
     .stage{padding:20px}
-    .g-main{grid-template-columns:minmax(0,1fr) 560px minmax(0,1fr);gap:14px}
+    .g-main{grid-template-columns:minmax(0,1fr) 760px minmax(0,1fr);gap:14px}
+    .cam-card{height:520px}
     .g-title{font-size:64px}
     .cam-name{font-size:36px;padding:60px 18px 18px}
   }
@@ -70,7 +71,8 @@
   html.control body{display:block}
   html.control .pv{position:relative;width:min(calc(100vw - 32px),1280px);aspect-ratio:16/9;margin:16px auto 0;overflow:hidden;border:1px solid #41494a;background:repeating-conic-gradient(#1b2222 0 25%,#101414 0 50%) 0 0/24px 24px}
   html.control .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:top left;padding:36px 60px 34px}
-  html.control .pv .g-main{grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px}
+  html.control .pv .g-main{grid-template-columns:minmax(0,1fr) 960px minmax(0,1fr);gap:24px}
+  html.control .pv .cam-card{height:600px}
   html.control .pv .g-title{font-size:82px}
   html.control .pv .cam-name{font-size:46px;padding:74px 26px 24px}
   html.control #cp{display:block}
@@ -105,7 +107,8 @@
   html.obspanel body{display:block}
   html.obspanel .pv{position:absolute;left:0;top:0;width:1920px;height:1080px;margin:0;overflow:hidden;border:0;background:transparent}
   html.obspanel .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform:none;padding:36px 60px 34px}
-  html.obspanel .pv .g-main{grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px}
+  html.obspanel .pv .g-main{grid-template-columns:minmax(0,1fr) 960px minmax(0,1fr);gap:24px}
+  html.obspanel .pv .cam-card{height:600px}
   html.obspanel .pv .g-title{font-size:82px}
   html.obspanel .pv .cam-name{font-size:46px;padding:74px 26px 24px}
   html.obspanel #cp{display:block;position:absolute;left:0;top:1080px;width:100%;height:calc(100% - 1080px);overflow-y:auto;overflow-x:hidden;background:#101414;border-top:2px solid var(--red);padding:14px 16px 28px}
@@ -174,7 +177,7 @@
         <input type="file" id="reqInput" accept="image/*">
         <div class="preview-image"><img class="req" id="reqPreview" alt="Preview syarat" hidden></div>
         <div class="actions"><button type="button" id="reqClear">Hapus gambar</button></div>
-        <p class="note">Resolusi disarankan <b>1000 × 1200 px</b> (rasio 5:6, PNG/JPG). Gambar ditampilkan <b>object-fit: contain</b> di tengah — tidak terpotong. Maks 2 MB.</p>
+        <p class="note">Resolusi disarankan <b>1200 × 1000 px</b> (rasio 6:5, PNG/JPG). Gambar ditampilkan <b>object-fit: contain</b> di tengah — tidak terpotong. Maks 2 MB.</p>
       </section>
 
       <section class="card">
