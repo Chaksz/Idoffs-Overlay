@@ -33,13 +33,15 @@
   .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:20px}
 
   /* HEADER: judul Giveaway + logo di bawahnya */
-  .g-head{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px 20px 0}
+  .g-head{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px 20px 0}
   .event-kicker{font:13px var(--pixel);letter-spacing:.1em;color:#d9d4d0;text-transform:uppercase}
   .g-title{margin:7px 0 0;font:82px/1 var(--display);letter-spacing:.045em;text-transform:uppercase;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.45),0 0 30px rgba(217,32,39,.28)}
   .title-line{width:190px;height:4px;margin:10px 0 9px;background:var(--red);box-shadow:0 0 18px rgba(217,32,39,.55)}
   .title-logo-wrap{height:48px;display:flex;align-items:center;justify-content:center}
   .title-logo-wrap[hidden]{display:none}
   .title-logo{display:block;max-height:48px;max-width:430px;width:auto;height:auto;object-fit:contain}
+  .id-logo{position:absolute;right:0;top:4px;display:block;width:180px;max-height:48px;height:auto;object-fit:contain}
+  .id-logo[hidden]{display:none}
 
   /* MAIN: cam kiri - syarat giveaway - cam kanan */
   .g-main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 960px minmax(0,1fr);gap:24px;align-items:stretch}
@@ -63,6 +65,7 @@
     .g-main{grid-template-columns:minmax(0,1fr) 760px minmax(0,1fr);gap:14px}
     .cam-card{height:520px}
     .g-title{font-size:64px}
+    .id-logo{width:150px}
     .cam-name{font-size:36px;padding:60px 18px 18px}
   }
 
@@ -129,8 +132,9 @@
 <main class="stage">
   <div class="frame">
     <header class="g-head">
+      <img class="id-logo" id="idLogo" src="Logo/IDoffs Logo.png" alt="IDOFFS">
       <div class="event-kicker" data-bind="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</div>
-      <h1 class="g-title" data-bind="title">GIVEAWAY</h1>
+      <h1 class="g-title" data-bind="title">Giveaway by Infinitas</h1>
       <div class="title-line"></div>
       <div class="title-logo-wrap" id="titleLogoWrap">
         <img class="title-logo" id="titleLogo" src="Logo/vertical.w.png" alt="Logo">
@@ -169,6 +173,11 @@
         <div class="preview-image"><img id="logoPreview" alt="Preview logo" hidden></div>
         <div class="actions"><button type="button" id="logoClear">Pakai logo default (Logo/vertical.w.png)</button></div>
         <p class="note">Logo default: <code>Logo/vertical.w.png</code> (Talon Games × Infinitas). Maks 512 KB.</p>
+        <label>Logo IDOFFS (kanan atas)</label>
+        <input type="file" id="idLogoInput" accept="image/*">
+        <div class="preview-image"><img id="idLogoPreview" alt="Preview logo IDOFFS" hidden></div>
+        <div class="actions"><button type="button" id="idLogoClear">Pakai logo IDOFFS default (Logo/IDoffs Logo.png)</button></div>
+        <p class="note">Logo default: <code>Logo/IDoffs Logo.png</code>. Maks 512 KB.</p>
       </section>
 
       <section class="card">
@@ -176,8 +185,8 @@
         <label>Gambar syarat giveaway</label>
         <input type="file" id="reqInput" accept="image/*">
         <div class="preview-image"><img class="req" id="reqPreview" alt="Preview syarat" hidden></div>
-        <div class="actions"><button type="button" id="reqClear">Hapus gambar</button></div>
-        <p class="note">Resolusi disarankan <b>1200 × 1000 px</b> (rasio 6:5, PNG/JPG). Gambar ditampilkan <b>object-fit: contain</b> di tengah — tidak terpotong. Maks 2 MB.</p>
+        <div class="actions"><button type="button" id="reqClear">Pakai gambar default (asset/giveaway.png)</button></div>
+        <p class="note">Default: <code>asset/giveaway.png</code>. Resolusi disarankan <b>1200 × 1000 px</b> (rasio 6:5, PNG/JPG). Gambar ditampilkan <b>object-fit: contain</b> di tengah — tidak terpotong. Maks 2 MB.</p>
       </section>
 
       <section class="card">
@@ -206,9 +215,11 @@
   const CHANNEL_NAME = 'idoffsGiveawayChannel';
   const CASTER_KEY = 'idoffsCasterPanel';
   const DEFAULT_LOGO = 'Logo/vertical.w.png';
+  const DEFAULT_SYARAT = 'asset/giveaway.png';
+  const DEFAULT_ID_LOGO = 'Logo/IDoffs Logo.png';
   const DEFAULT_FIELDS = {
     eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
-    title: 'GIVEAWAY'
+    title: 'Giveaway by Infinitas'
   };
   const CASTER_FALLBACK = { caster1Name: 'Couriway', caster2Name: 'Rosebeams' };
   const $ = s => document.querySelector(s);
@@ -217,10 +228,11 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const defaultState = () => ({
-    version: 1,
+    version: 2,
     fields: { ...DEFAULT_FIELDS },
-    syaratImage: '',
+    syaratImage: DEFAULT_SYARAT,
     logoImage: DEFAULT_LOGO,
+    logoIdImage: DEFAULT_ID_LOGO,
     accent: '#d92027',
     backgroundImage: ''
   });
@@ -228,13 +240,17 @@
   function normalize(s) {
     const base = defaultState();
     if (!s || typeof s !== 'object') return base;
+    const prevVersion = +s.version || 0;
     const out = Object.assign(base, s);
     out.fields = Object.assign({ ...DEFAULT_FIELDS }, s.fields || {});
-    if (typeof out.syaratImage !== 'string') out.syaratImage = '';
+    if (prevVersion < 2 && (!out.fields.title || String(out.fields.title).trim().toUpperCase() === 'GIVEAWAY')) out.fields.title = DEFAULT_FIELDS.title;
+    if (typeof out.syaratImage !== 'string') out.syaratImage = DEFAULT_SYARAT;
+    if (prevVersion < 2 && !s.syaratImage) out.syaratImage = DEFAULT_SYARAT;
     if (typeof out.logoImage !== 'string' || !out.logoImage) out.logoImage = DEFAULT_LOGO;
+    if (typeof out.logoIdImage !== 'string' || !out.logoIdImage) out.logoIdImage = DEFAULT_ID_LOGO;
     if (!/^#[0-9a-f]{6}$/i.test(String(out.accent || ''))) out.accent = '#d92027';
     if (typeof out.backgroundImage !== 'string') out.backgroundImage = '';
-    out.version = 1;
+    out.version = 2;
     return out;
   }
 
@@ -263,7 +279,7 @@
     }
   }
   function saveState() {
-    state.version = 1;
+    state.version = 2;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       lastRaw = localStorage.getItem(STORAGE_KEY) || JSON.stringify(state);
@@ -335,6 +351,12 @@
     if (logoSrc) { if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc; }
     else logo.removeAttribute('src');
 
+    const idLogo = $('#idLogo');
+    const idLogoSrc = s.logoIdImage || DEFAULT_ID_LOGO;
+    idLogo.hidden = !idLogoSrc;
+    if (idLogoSrc) { if (idLogo.getAttribute('src') !== idLogoSrc) idLogo.src = idLogoSrc; }
+    else idLogo.removeAttribute('src');
+
     const reqImg = $('#reqImg'), reqEmpty = $('#reqEmpty');
     if (s.syaratImage) {
       reqImg.hidden = false;
@@ -360,6 +382,11 @@
     logoPrev.hidden = !logoSrc;
     if (logoSrc) { if (logoPrev.getAttribute('src') !== logoSrc) logoPrev.src = logoSrc; }
     else logoPrev.removeAttribute('src');
+    const idLogoPrev = $('#idLogoPreview');
+    const idLogoSrc = s.logoIdImage || DEFAULT_ID_LOGO;
+    idLogoPrev.hidden = !idLogoSrc;
+    if (idLogoSrc) { if (idLogoPrev.getAttribute('src') !== idLogoSrc) idLogoPrev.src = idLogoSrc; }
+    else idLogoPrev.removeAttribute('src');
     const reqPrev = $('#reqPreview');
     reqPrev.hidden = !s.syaratImage;
     if (s.syaratImage) { if (reqPrev.getAttribute('src') !== s.syaratImage) reqPrev.src = s.syaratImage; }
@@ -402,8 +429,10 @@
   }));
   $('#logoInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 512 * 1024, e.target, img => { state.logoImage = img; }, 'logo'));
   $('#logoClear').addEventListener('click', () => { state.logoImage = DEFAULT_LOGO; $('#logoInput').value = ''; saveState(); render(); });
+  $('#idLogoInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 512 * 1024, e.target, img => { state.logoIdImage = img; }, 'logo IDOFFS'));
+  $('#idLogoClear').addEventListener('click', () => { state.logoIdImage = DEFAULT_ID_LOGO; $('#idLogoInput').value = ''; saveState(); render(); });
   $('#reqInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 2 * 1024 * 1024, e.target, img => { state.syaratImage = img; }, 'gambar syarat'));
-  $('#reqClear').addEventListener('click', () => { state.syaratImage = ''; $('#reqInput').value = ''; saveState(); render(); });
+  $('#reqClear').addEventListener('click', () => { state.syaratImage = DEFAULT_SYARAT; $('#reqInput').value = ''; saveState(); render(); });
   $('#accentInput').addEventListener('input', e => { state.accent = e.target.value; saveState(); renderOverlay(); });
   $('#bgInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 512 * 1024, e.target, img => { state.backgroundImage = img; }, 'gambar latar'));
   $('#bgClear').addEventListener('click', () => { state.backgroundImage = ''; $('#bgInput').value = ''; saveState(); render(); });
