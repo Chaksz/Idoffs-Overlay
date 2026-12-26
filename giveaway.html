@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IDOFFS Giveaway Overlay</title>
+<script>
+  const giveawayQuery=new URLSearchParams(location.search);
+  function resolveGiveawayMode(){
+    if(giveawayQuery.has('control'))return 'control';
+    if(giveawayQuery.has('overlay'))return 'overlay';
+    if(window.obsstudio){
+      /* OBS Browser Source 1920x1500 -> overlay 1920x1080 di atas, panel kontrol di bawahnya (hanya terlihat lewat Interact) */
+      return innerHeight>1080?'obspanel':'overlay';
+    }
+    if(innerWidth===1920&&innerHeight===1080)return 'overlay';
+    return 'control';
+  }
+  const giveawayRenderMode=resolveGiveawayMode();
+  const giveawayOverlay=()=>giveawayRenderMode==='overlay';
+  document.documentElement.classList.toggle('control',giveawayRenderMode==='control');
+  document.documentElement.classList.toggle('obspanel',giveawayRenderMode==='obspanel');
+</script>
+<style>
+  @font-face{font-family:MinecraftTen;src:url('fonts/MinecraftTen.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:Minecraft;src:url('fonts/Minecraft.ttf') format('truetype');font-display:swap}
+  :root{--ink:#f7f5f2;--muted:#aaa4a1;--red:#d92027;--red-dark:#781317;--line:rgba(255,255,255,.16);--panel:rgba(10,12,13,.9);--pixel:Minecraft,monospace;--display:MinecraftTen,Impact,sans-serif}
+  *{box-sizing:border-box}
+  html,body{width:100%;height:100%;margin:0}
+  body{display:grid;place-items:center;overflow:hidden;background:transparent;color:var(--ink);font-family:Arial,sans-serif}
+  .stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;padding:36px 60px 34px;background:transparent}
+  .stage:before{position:absolute;inset:0;z-index:0;content:"";pointer-events:none;background:var(--stage-background);clip-path:url(#giveawayBgClip)}
+  .frame{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:20px}
+
+  /* HEADER: judul Giveaway + logo di bawahnya */
+  .g-head{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px 20px 0}
+  .event-kicker{font:13px var(--pixel);letter-spacing:.1em;color:#d9d4d0;text-transform:uppercase}
+  .g-title{margin:7px 0 0;font:82px/1 var(--display);letter-spacing:.045em;text-transform:uppercase;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.45),0 0 30px rgba(217,32,39,.28)}
+  .title-line{width:190px;height:4px;margin:10px 0 9px;background:var(--red);box-shadow:0 0 18px rgba(217,32,39,.55)}
+  .title-logo-wrap{height:48px;display:flex;align-items:center;justify-content:center}
+  .title-logo-wrap[hidden]{display:none}
+  .title-logo{display:block;max-height:48px;max-width:430px;width:auto;height:auto;object-fit:contain}
+
+  /* MAIN: cam kiri - syarat giveaway - cam kanan */
+  .g-main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px;align-items:stretch}
+  .cam-card{position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--red);background:transparent}
+  .cam-card:before,.cam-card:after{position:absolute;z-index:2;width:22px;height:22px;content:"";pointer-events:none;border:3px solid rgba(255,255,255,.72)}
+  .cam-card:before{left:10px;top:10px;border-right:0;border-bottom:0}
+  .cam-card:after{right:10px;bottom:10px;border-left:0;border-top:0}
+  .cam-name{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:74px 26px 24px;background:linear-gradient(0deg,rgba(8,10,11,.78),rgba(8,10,11,0));font:46px/1 var(--display);letter-spacing:.025em;text-transform:uppercase;text-shadow:2px 2px #000,0 0 14px rgba(0,0,0,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .req-card{position:relative;z-index:1;min-width:0;min-height:0;padding:16px;display:flex;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--red);box-shadow:0 18px 42px rgba(0,0,0,.5)}
+  .req-frame{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09)}
+  .req-frame img{display:block;width:100%;height:100%;object-fit:contain}
+  .req-frame img[hidden]{display:none}
+  .req-empty{padding:26px;text-align:center;font:34px/1.25 var(--display);letter-spacing:.07em;color:#8e8381;text-transform:uppercase}
+  .req-empty[hidden]{display:none}
+
+  .preview-label{margin:12px auto 0;color:#b9b3b0;font:13px Arial,sans-serif;text-align:center}
+  html.overlay .preview-label,html.obspanel .preview-label{display:none}
+
+  @media(max-aspect-ratio:4/3){
+    .stage{padding:20px}
+    .g-main{grid-template-columns:minmax(0,1fr) 560px minmax(0,1fr);gap:14px}
+    .g-title{font-size:64px}
+    .cam-name{font-size:36px;padding:60px 18px 18px}
+  }
+
+  /* CONTROL / BROWSER PREVIEW */
+  html.control,html.control body{width:auto;height:auto;min-height:100%;overflow:auto;background:#101414}
+  html.control body{display:block}
+  html.control .pv{position:relative;width:min(calc(100vw - 32px),1280px);aspect-ratio:16/9;margin:16px auto 0;overflow:hidden;border:1px solid #41494a;background:repeating-conic-gradient(#1b2222 0 25%,#101414 0 50%) 0 0/24px 24px}
+  html.control .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:top left;padding:36px 60px 34px}
+  html.control .pv .g-main{grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px}
+  html.control .pv .g-title{font-size:82px}
+  html.control .pv .cam-name{font-size:46px;padding:74px 26px 24px}
+  html.control #cp{display:block}
+
+  #cp{display:none;--card:#171d1e;--card2:#202829;--edge:#384243;--accent:#d92027;color:#f4f4f4;padding:22px 16px 32px;font:14px/1.45 Arial,sans-serif}
+  #cp .cp-inner{max-width:1280px;margin:0 auto}
+  #cp h1{font-size:21px;margin:0}
+  #cp .cp-intro{margin:5px 0 16px;color:#aab3b4}
+  #cp .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  #cp .card{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:8px;background:var(--card)}
+  #cp h2{margin:0 0 12px;color:#e4e9e9;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+  #cp label{display:block;margin:9px 0 4px;color:#b8c0c0;font-size:12px}
+  #cp input[type=text],#cp input[type=url]{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:inherit}
+  #cp input[type=file]{width:100%;color:#b8c0c0;font:12px Arial,sans-serif}
+  #cp input[type=color]{width:50px;height:34px;padding:2px;border:1px solid var(--edge);border-radius:5px;background:var(--card2)}
+  #cp button{padding:8px 11px;border:1px solid var(--edge);border-radius:5px;background:var(--card2);color:#fff;font:600 13px Arial,sans-serif;cursor:pointer}
+  #cp button:hover{border-color:var(--accent)}
+  #cp .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #cp .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #cp .note{margin:8px 0 0;color:#9da8a9;font-size:12px}
+  #cp .preview-image{display:flex;align-items:center;gap:10px;margin-top:10px}
+  #cp .preview-image img{width:64px;height:48px;object-fit:contain;background:rgba(0,0,0,.25)}
+  #cp .preview-image img[hidden]{display:none}
+  #cp .preview-image img.req{width:82px;height:98px}
+  #cp .status{min-height:20px;margin-top:12px;color:#c5d0d0;font-size:12px}
+  #cp .status.error{color:#ff8585}
+  #cp .source-status{margin:8px 0 0;padding:9px 10px;border-left:3px solid var(--accent);background:var(--card2);color:#c5d0d0;font-size:12px}
+  @media(max-width:700px){#cp .row{grid-template-columns:1fr}}
+
+  /* OBS Interact Mode: Browser Source 1920x1500, canvas 1920x1080 -> hanya overlay yang tampil. */
+  html.obspanel,html.obspanel body{width:100%;height:100%;overflow:hidden;background:transparent}
+  html.obspanel body{display:block}
+  html.obspanel .pv{position:absolute;left:0;top:0;width:1920px;height:1080px;margin:0;overflow:hidden;border:0;background:transparent}
+  html.obspanel .pv .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform:none;padding:36px 60px 34px}
+  html.obspanel .pv .g-main{grid-template-columns:minmax(0,1fr) 680px minmax(0,1fr);gap:24px}
+  html.obspanel .pv .g-title{font-size:82px}
+  html.obspanel .pv .cam-name{font-size:46px;padding:74px 26px 24px}
+  html.obspanel #cp{display:block;position:absolute;left:0;top:1080px;width:100%;height:calc(100% - 1080px);overflow-y:auto;overflow-x:hidden;background:#101414;border-top:2px solid var(--red);padding:14px 16px 28px}
+  html.obspanel #cp .cp-inner{max-width:1888px}
+  html.obspanel #cp .cp-intro{margin:4px 0 10px}
+  html.obspanel #cp h1{font-size:18px}
+</style>
+</head>
+<body>
+<div class="pv">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <clipPath id="giveawayBgClip" clipPathUnits="objectBoundingBox">
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M0 0H1V1H0Z"></path>
+    </clipPath>
+  </defs>
+</svg>
+<main class="stage">
+  <div class="frame">
+    <header class="g-head">
+      <div class="event-kicker" data-bind="eventKicker">IDOFFS · INDONESIAN MCSR TOURNAMENT</div>
+      <h1 class="g-title" data-bind="title">GIVEAWAY</h1>
+      <div class="title-line"></div>
+      <div class="title-logo-wrap" id="titleLogoWrap">
+        <img class="title-logo" id="titleLogo" src="Logo/vertical.w.png" alt="Logo">
+      </div>
+    </header>
+    <section class="g-main" aria-label="Giveaway">
+      <article class="cam-card" data-cam="left" aria-label="Kamera komentator kiri">
+        <div class="cam-name" data-caster="1">Couriway</div>
+      </article>
+      <article class="req-card" aria-label="Syarat giveaway">
+        <div class="req-frame" id="reqFrame">
+          <div class="req-empty" id="reqEmpty">SYARAT GIVEAWAY</div>
+          <img id="reqImg" alt="Syarat giveaway" hidden>
+        </div>
+      </article>
+      <article class="cam-card" data-cam="right" aria-label="Kamera komentator kanan">
+        <div class="cam-name" data-caster="2">Rosebeams</div>
+      </article>
+    </section>
+  </div>
+</main>
+</div>
+<div class="preview-label">Preview overlay (live) — di OBS 1920×1080 hanya overlay yang tampil</div>
+
+<section id="cp" aria-label="Kontrol panel Giveaway">
+  <div class="cp-inner">
+    <h1>Giveaway · Control Panel <span class="status" id="cpStatus">Tersimpan otomatis</span></h1>
+    <p class="cp-intro">Overlay giveaway: judul <b>Giveaway</b> + logo di bawahnya di tengah atas, gambar syarat giveaway di tengah, kamera komentator di kiri &amp; kanan (hanya nama, tanpa sub nama). Kamera kiri/kanan berupa area transparan untuk Browser Source OBS.</p>
+    <div class="control-grid">
+      <section class="card">
+        <h2>Header &amp; Branding</h2>
+        <label>Label event (kicker)</label><input type="text" data-field="eventKicker" autocomplete="off">
+        <label>Judul</label><input type="text" data-field="title" autocomplete="off">
+        <label>Logo di bawah judul</label>
+        <input type="file" id="logoInput" accept="image/*">
+        <div class="preview-image"><img id="logoPreview" alt="Preview logo" hidden></div>
+        <div class="actions"><button type="button" id="logoClear">Pakai logo default (Logo/vertical.w.png)</button></div>
+        <p class="note">Logo default: <code>Logo/vertical.w.png</code> (Talon Games × Infinitas). Maks 512 KB.</p>
+      </section>
+
+      <section class="card">
+        <h2>Syarat Giveaway</h2>
+        <label>Gambar syarat giveaway</label>
+        <input type="file" id="reqInput" accept="image/*">
+        <div class="preview-image"><img class="req" id="reqPreview" alt="Preview syarat" hidden></div>
+        <div class="actions"><button type="button" id="reqClear">Hapus gambar</button></div>
+        <p class="note">Resolusi disarankan <b>1000 × 1200 px</b> (rasio 5:6, PNG/JPG). Gambar ditampilkan <b>object-fit: contain</b> di tengah — tidak terpotong. Maks 2 MB.</p>
+      </section>
+
+      <section class="card">
+        <h2>Komentator</h2>
+        <div class="source-status" id="casterStatus">Mengikuti Tab Desk global…</div>
+        <p class="note">Nama kiri/kanan otomatis mengikuti <b>Tab Desk → Caster 1 &amp; 2</b> di AIO / <code>caster_panel.html</code>. Hanya nama yang ditampilkan (tanpa role, nomor caster, atau pronouns).</p>
+      </section>
+
+      <section class="card">
+        <h2>Tampilan</h2>
+        <div class="row">
+          <div><label>Warna aksen</label><input type="color" id="accentInput" value="#d92027"></div>
+          <div><label>Gambar latar</label><input type="file" id="bgInput" accept="image/*"></div>
+        </div>
+        <div class="actions"><button type="button" id="bgClear">Pakai latar default</button></div>
+        <p class="note">Latar default: <code>background.png</code>. Area kamera kiri &amp; kanan otomatis berlubang transparan.</p>
+      </section>
+    </div>
+    <div class="actions"><button type="button" id="resetAll">Pulihkan semua default</button></div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'idoffsGiveawayOverlay';
+  const CHANNEL_NAME = 'idoffsGiveawayChannel';
+  const CASTER_KEY = 'idoffsCasterPanel';
+  const DEFAULT_LOGO = 'Logo/vertical.w.png';
+  const DEFAULT_FIELDS = {
+    eventKicker: 'IDOFFS · INDONESIAN MCSR TOURNAMENT',
+    title: 'GIVEAWAY'
+  };
+  const CASTER_FALLBACK = { caster1Name: 'Couriway', caster2Name: 'Rosebeams' };
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const defaultState = () => ({
+    version: 1,
+    fields: { ...DEFAULT_FIELDS },
+    syaratImage: '',
+    logoImage: DEFAULT_LOGO,
+    accent: '#d92027',
+    backgroundImage: ''
+  });
+
+  function normalize(s) {
+    const base = defaultState();
+    if (!s || typeof s !== 'object') return base;
+    const out = Object.assign(base, s);
+    out.fields = Object.assign({ ...DEFAULT_FIELDS }, s.fields || {});
+    if (typeof out.syaratImage !== 'string') out.syaratImage = '';
+    if (typeof out.logoImage !== 'string' || !out.logoImage) out.logoImage = DEFAULT_LOGO;
+    if (!/^#[0-9a-f]{6}$/i.test(String(out.accent || ''))) out.accent = '#d92027';
+    if (typeof out.backgroundImage !== 'string') out.backgroundImage = '';
+    out.version = 1;
+    return out;
+  }
+
+  let state = defaultState();
+  let lastRaw = '';
+  let lastCasterRaw = '';
+  let casterNames = { ...CASTER_FALLBACK };
+  let statusMsg = '', statusErr = false;
+
+  function setStatus(msg, isErr) {
+    statusMsg = msg || '';
+    statusErr = !!isErr;
+    const el = $('#cpStatus');
+    if (!el) return;
+    el.textContent = statusMsg || 'Tersimpan otomatis';
+    el.className = 'status' + (statusErr ? ' error' : '');
+  }
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || '';
+      lastRaw = raw;
+      if (!raw) { state = defaultState(); return; }
+      state = normalize(JSON.parse(raw));
+    } catch (e) {
+      setStatus('Gagal membaca pengaturan: ' + (e.message || e), true);
+    }
+  }
+  function saveState() {
+    state.version = 1;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      lastRaw = localStorage.getItem(STORAGE_KEY) || JSON.stringify(state);
+      setStatus('Pengaturan tersimpan di browser ini.');
+    } catch (e) {
+      setStatus('Gagal menyimpan pengaturan: ' + (e.message || e), true);
+    }
+    if (bc) { try { bc.postMessage({ state }); } catch {} }
+  }
+  function readCasterNames() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CASTER_KEY) || 'null');
+      const f = raw && typeof raw === 'object' ? (raw.fields || {}) : {};
+      return {
+        caster1Name: String(f.caster1Name || '').trim() || CASTER_FALLBACK.caster1Name,
+        caster2Name: String(f.caster2Name || '').trim() || CASTER_FALLBACK.caster2Name
+      };
+    } catch { return { ...CASTER_FALLBACK }; }
+  }
+  function applyAccent(hex) {
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#d92027';
+    const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const dark = '#' + [r, g, b].map(v => Math.round(v * .48).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--red', c);
+    document.documentElement.style.setProperty('--red-dark', dark);
+  }
+  function fitPreview() {
+    const preview = $('.pv'), stage = $('.stage');
+    if (giveawayRenderMode === 'obspanel') {
+      stage.style.transform = '';
+      preview.style.height = '';
+      return;
+    }
+    if (giveawayOverlay()) {
+      const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+      stage.style.transform = scale < .999 ? `scale(${scale})` : '';
+      return;
+    }
+    const scale = preview.clientWidth / 1920;
+    stage.style.transform = `scale(${scale})`;
+    preview.style.height = Math.round(1080 * scale) + 'px';
+  }
+  function syncCameraCutouts() {
+    const stage = $('.stage'), stageRect = stage.getBoundingClientRect();
+    const holes = $$('.cam-card').map(card => {
+      const rect = card.getBoundingClientRect();
+      const x1 = (rect.left - stageRect.left) / stageRect.width;
+      const y1 = (rect.top - stageRect.top) / stageRect.height;
+      const x2 = (rect.right - stageRect.left) / stageRect.width;
+      const y2 = (rect.bottom - stageRect.top) / stageRect.height;
+      return `M${x1} ${y1}H${x2}V${y2}H${x1}Z`;
+    });
+    $('#giveawayBgClip path').setAttribute('d', `M0 0H1V1H0Z ${holes.join(' ')}`);
+  }
+  function renderOverlay() {
+    const s = state;
+    const stage = $('.stage');
+    stage.style.setProperty('--stage-background', s.backgroundImage
+      ? `linear-gradient(120deg,rgba(6,14,15,.86),rgba(8,10,11,.72)),url("${s.backgroundImage}")`
+      : 'linear-gradient(120deg,rgba(6,14,15,.86),rgba(8,10,11,.72)),url("background.png")');
+    applyAccent(s.accent);
+    for (const k of Object.keys(DEFAULT_FIELDS)) {
+      $$(`[data-bind="${k}"]`).forEach(el => { el.textContent = s.fields[k] ?? ''; });
+    }
+    const logoWrap = $('#titleLogoWrap'), logo = $('#titleLogo');
+    const logoSrc = s.logoImage || DEFAULT_LOGO;
+    logo.hidden = !logoSrc;
+    logoWrap.hidden = !logoSrc;
+    if (logoSrc) { if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc; }
+    else logo.removeAttribute('src');
+
+    const reqImg = $('#reqImg'), reqEmpty = $('#reqEmpty');
+    if (s.syaratImage) {
+      reqImg.hidden = false;
+      if (reqImg.getAttribute('src') !== s.syaratImage) reqImg.src = s.syaratImage;
+      reqEmpty.hidden = true;
+    } else {
+      reqImg.hidden = true;
+      reqImg.removeAttribute('src');
+      reqEmpty.hidden = false;
+    }
+    $$('[data-caster="1"]').forEach(el => { el.textContent = casterNames.caster1Name; });
+    $$('[data-caster="2"]').forEach(el => { el.textContent = casterNames.caster2Name; });
+    fitPreview();
+    syncCameraCutouts();
+  }
+  function renderPanel() {
+    const s = state;
+    $$('#cp [data-field]').forEach(input => {
+      if (document.activeElement !== input) input.value = s.fields[input.dataset.field] ?? '';
+    });
+    const logoPrev = $('#logoPreview');
+    const logoSrc = s.logoImage || DEFAULT_LOGO;
+    logoPrev.hidden = !logoSrc;
+    if (logoSrc) { if (logoPrev.getAttribute('src') !== logoSrc) logoPrev.src = logoSrc; }
+    else logoPrev.removeAttribute('src');
+    const reqPrev = $('#reqPreview');
+    reqPrev.hidden = !s.syaratImage;
+    if (s.syaratImage) { if (reqPrev.getAttribute('src') !== s.syaratImage) reqPrev.src = s.syaratImage; }
+    else reqPrev.removeAttribute('src');
+    const color = $('#accentInput');
+    if (document.activeElement !== color) color.value = /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '#d92027';
+    const cs = $('#casterStatus');
+    if (cs) cs.innerHTML = `Kiri: <b>${esc(casterNames.caster1Name)}</b> · Kanan: <b>${esc(casterNames.caster2Name)}</b>`;
+    if (statusMsg) setStatus(statusMsg, statusErr);
+  }
+  function render() {
+    renderOverlay();
+    renderPanel();
+  }
+  function readImage(file, maxBytes, input, onSuccess, label) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { if (input) input.value = ''; setStatus('Pilih file gambar yang valid.', true); return; }
+    if (file.size > maxBytes) { if (input) input.value = ''; setStatus('Ukuran ' + label + ' maksimal ' + Math.round(maxBytes / 1024) + ' KB.', true); return; }
+    const reader = new FileReader();
+    reader.onerror = () => { if (input) input.value = ''; setStatus('Gagal membaca ' + label + '.', true); };
+    reader.onabort = () => { if (input) input.value = ''; setStatus('Pembacaan ' + label + ' dibatalkan.', true); };
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') { if (input) input.value = ''; setStatus('Gagal membaca ' + label + '.', true); return; }
+      onSuccess(reader.result);
+      saveState();
+      render();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(CHANNEL_NAME); } catch {}
+  let cbc = null;
+  try { if ('BroadcastChannel' in window) cbc = new BroadcastChannel(CASTER_KEY); } catch {}
+
+  $$('#cp [data-field]').forEach(input => input.addEventListener('input', () => {
+    state.fields[input.dataset.field] = input.value;
+    saveState();
+    renderOverlay();
+  }));
+  $('#logoInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 512 * 1024, e.target, img => { state.logoImage = img; }, 'logo'));
+  $('#logoClear').addEventListener('click', () => { state.logoImage = DEFAULT_LOGO; $('#logoInput').value = ''; saveState(); render(); });
+  $('#reqInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 2 * 1024 * 1024, e.target, img => { state.syaratImage = img; }, 'gambar syarat'));
+  $('#reqClear').addEventListener('click', () => { state.syaratImage = ''; $('#reqInput').value = ''; saveState(); render(); });
+  $('#accentInput').addEventListener('input', e => { state.accent = e.target.value; saveState(); renderOverlay(); });
+  $('#bgInput').addEventListener('change', e => readImage(e.target.files && e.target.files[0], 512 * 1024, e.target, img => { state.backgroundImage = img; }, 'gambar latar'));
+  $('#bgClear').addEventListener('click', () => { state.backgroundImage = ''; $('#bgInput').value = ''; saveState(); render(); });
+  $('#resetAll').addEventListener('click', () => {
+    if (!confirm('Pulihkan semua pengaturan Giveaway ke default?')) return;
+    state = defaultState();
+    saveState();
+    render();
+  });
+  if (bc) bc.onmessage = e => { if (e.data && e.data.state) { state = normalize(e.data.state); render(); } };
+  if (cbc) cbc.onmessage = () => { casterNames = readCasterNames(); renderOverlay(); renderPanel(); };
+  addEventListener('storage', e => {
+    if (e.key === STORAGE_KEY) { try { state = normalize(JSON.parse(e.newValue)); render(); } catch {} }
+    if (e.key === CASTER_KEY) { casterNames = readCasterNames(); renderOverlay(); renderPanel(); }
+  });
+  setInterval(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || '';
+      if (raw !== lastRaw) { loadState(); render(); }
+      const craw = localStorage.getItem(CASTER_KEY) || '';
+      if (craw !== lastCasterRaw) { lastCasterRaw = craw; casterNames = readCasterNames(); renderOverlay(); renderPanel(); }
+    } catch {}
+  }, 500);
+  addEventListener('resize', () => { fitPreview(); syncCameraCutouts(); });
+
+  lastCasterRaw = (() => { try { return localStorage.getItem(CASTER_KEY) || ''; } catch { return ''; } })();
+  casterNames = readCasterNames();
+  loadState();
+  render();
+})();
+</script>
+</body>
+</html>
