@@ -459,6 +459,29 @@
     </div>
 
     <div class="card">
+      <h2>Stream Delay</h2>
+      <div class="row">
+        <div><label>Delay overlay (detik)</label><input type="number" id="delayInput" min="0" max="600" step="0.1" value="0"></div>
+        <div><label>Preset</label>
+          <div class="actions" style="margin:0">
+            <button type="button" data-delay-preset="0">0</button>
+            <button type="button" data-delay-preset="15">15</button>
+            <button type="button" data-delay-preset="30">30</button>
+            <button type="button" data-delay-preset="60">60</button>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="delayMinus">−1 dtk</button>
+        <button type="button" id="delayMinusHalf">−0.5</button>
+        <button type="button" id="delayPlusHalf">+0.5</button>
+        <button type="button" id="delayPlus">+1 dtk</button>
+      </div>
+      <p class="note" id="delayStatus">Delay 0 dtk — overlay realtime.</p>
+      <p class="note">Hanya untuk data otomatis spectate_match.json (timer, item, split, finish, pemain, seed). Di AIO: tombol <b>Start Match · Auto Sync Delay</b> mengisi delay otomatis dari selisih timer baru dan klik.</p>
+    </div>
+
+    <div class="card">
       <h2>Layout</h2>
       <div class="seg" id="layoutSeg">
         <button data-layout="1">Layout 1</button>
@@ -618,6 +641,7 @@ const DEFAULT = {
   auto: { players: false, seed: false, items: false, splits: false, timer: false },   // true = ambil dari spectate_match.json
   autoSwap: false,                          // tukar urutan pemain otomatis
   jsonPath: '',
+  streamDelayMs: 0,
   rev: 0
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -630,6 +654,8 @@ function readStored(){
       if (out.c2 === 'Commentator 2') out.c2 = 'Caster 2';
       if (out.matchInfo === 'GRAND FINALS · BO3') out.matchInfo = 'QUARTERFINAL · BO3';
       if (out.sponsor === 'Sponsor') out.sponsor = 'Infinitas.id';
+      const d = Number(out.streamDelayMs);
+      out.streamDelayMs = Number.isFinite(d) ? Math.max(0, Math.min(600000, d)) : 0;
       return out;
     }
   } catch {}
@@ -647,6 +673,96 @@ let renderPanel = () => {}, renderPanelLive = () => {};
 /* =================== DATA LIVE (spectate_match.json) =================== */
 const LIVE_KEY = KEY + ':live';
 let live = (() => { try { return JSON.parse(localStorage.getItem(LIVE_KEY)) || {}; } catch { return {}; } })();
+
+/* =================== STREAM DELAY (snapshot replay + virtual clock) =================== */
+const LIVE_BUF_KEY = LIVE_KEY + ':buf';
+const LIVE_BUF_MAX_AGE = 11 * 60 * 1000;
+const STREAM_DELAY_MAX = 600000;
+let liveBuf = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LIVE_BUF_KEY));
+    if (!Array.isArray(arr)) return [];
+    const now = Date.now();
+    return arr.filter(s => s && typeof s === 'object' && Number.isFinite(+s.at) && now - (+s.at) <= LIVE_BUF_MAX_AGE)
+      .map(s => ({ ...s, at: +s.at })).sort((a, b) => a.at - b.at);
+  } catch { return []; }
+})();
+let bufSaveTimer = 0;
+
+function getDelayMs() {
+  const n = Number(state.streamDelayMs);
+  return Number.isFinite(n) && n > 0 ? Math.max(0, Math.min(STREAM_DELAY_MAX, n)) : 0;
+}
+function snapshotOfLive(l) {
+  return {
+    at: +l.at || 0,
+    startTime: +l.startTime || 0,
+    players: Array.isArray(l.players) ? l.players.map(p => ({ uuid: String(p?.uuid || ''), nickname: String(p?.nickname || '') })) : [],
+    names: Array.isArray(l.names) ? l.names.slice(0, 2).map(String) : [],
+    all: Array.isArray(l.all) ? l.all.slice() : [],
+    inv: l.inv && typeof l.inv === 'object' ? l.inv : {},
+    adv: l.adv && typeof l.adv === 'object' ? l.adv : {},
+    completes: Array.isArray(l.completes) ? l.completes.map(c => ({ player: String(c?.player || ''), time: +c?.time || 0 })) : [],
+    seed: String(l.seed || '')
+  };
+}
+function snapSig(snap) {
+  return JSON.stringify({ startTime: snap.startTime, players: snap.players, names: snap.names, all: snap.all, inv: snap.inv, adv: snap.adv, completes: snap.completes, seed: snap.seed });
+}
+function saveBufNow() {
+  bufSaveTimer = 0;
+  try { localStorage.setItem(LIVE_BUF_KEY, JSON.stringify(liveBuf)); } catch {}
+}
+function scheduleSaveBuf() {
+  if (bufSaveTimer) return;
+  bufSaveTimer = setTimeout(saveBufNow, 400);
+}
+function pushLiveSnap(l) {
+  if (!l || !l.at) return;
+  const snap = snapshotOfLive(l);
+  const last = liveBuf[liveBuf.length - 1];
+  if (last && snapSig(last) === snapSig(snap)) return;
+  if (last && last.at === snap.at) liveBuf[liveBuf.length - 1] = snap;
+  else liveBuf.push(snap);
+  const cutoff = Date.now() - Math.max(LIVE_BUF_MAX_AGE, getDelayMs() + 30000);
+  while (liveBuf.length > 1 && liveBuf[1].at < cutoff) liveBuf.shift();
+  if (liveBuf.length > 1500) liveBuf.splice(0, liveBuf.length - 1500);
+  scheduleSaveBuf();
+}
+function snapAtOrBefore(t) {
+  let lo = 0, hi = liveBuf.length - 1, found = null;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (liveBuf[mid].at <= t) { found = liveBuf[mid]; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  return found;
+}
+function activeLiveView(now) {
+  now = now || Date.now();
+  const delay = getDelayMs();
+  if (!delay || !live.at) return { lv: live, virtualNow: now, delay: 0 };
+  const target = now - delay;
+  let snap = snapAtOrBefore(target);
+  if (!snap && liveBuf.length && liveBuf[0].at <= target + 800) snap = liveBuf[0];
+  if (snap) return { lv: snap, virtualNow: target, delay };
+  // Cold start: belum ada snapshot <= target. Pakai snapshot paling awal (atau live saat ini bila buffer kosong).
+  // Timer/split/finish tetap dipotong oleh virtualNow sehingga tidak menampilkan kejadian masa depan.
+  const base = liveBuf[0] || snapshotOfLive(live);
+  return { lv: base, virtualNow: target, delay, fallback: true };
+}
+function delayedViewKey() {
+  const delay = getDelayMs();
+  if (!delay || !live.at) return 'raw';
+  const target = Date.now() - delay;
+  let snap = snapAtOrBefore(target);
+  if (!snap && liveBuf.length && liveBuf[0].at <= target + 800) snap = liveBuf[0];
+  return snap ? 'snap:' + snap.at : 'fallback';
+}
+if (live && live.at && Date.now() - live.at <= LIVE_BUF_MAX_AGE) pushLiveSnap(live);
+window.addEventListener('beforeunload', () => {
+  if (bufSaveTimer) { clearTimeout(bufSaveTimer); saveBufNow(); }
+});
 const MATCH_TYPE = { CASUAL: 'Casual', RANKED: 'Ranked', PRIVATE: 'Private Room', EVENT: 'Event', RUSH: 'Rush' };
 const GAME_MODE = { most_percent: 'Most %', scout_route: 'Scout Route' };
 // JSON tidak punya field "seed type", jadi diturunkan dari matchType / category / gameMode.
@@ -720,23 +836,25 @@ function liveFromJson(j){
 const isAuto = k => !!state.auto?.[k] && !!live.at;
 // nilai yang dipakai overlay: otomatis (kalau aktif & ada data) atau manual
 function V(k){
-  if ((k === 'p1' || k === 'p2') && state.auto?.players && live.names?.length) {
+  const lv = activeLiveView().lv;
+  if ((k === 'p1' || k === 'p2') && state.auto?.players && lv.names?.length) {
     const idx = (k === 'p1' ? 0 : 1) ^ (state.autoSwap ? 1 : 0);
-    return live.names[idx] ?? state[k];
+    return lv.names[idx] ?? state[k];
   }
-  if (k === 'seed' && state.auto?.seed && live.seed) return live.seed;
+  if (k === 'seed' && state.auto?.seed && lv.seed) return lv.seed;
   return state[k];
 }
 // UUID pemain di posisi p1/p2: cocokkan nama, kalau tidak ketemu pakai urutan roster
 function uuidFor(p){
-  const list = live.players || [];
+  const lv = activeLiveView().lv;
+  const list = lv.players || [];
   const name = String(V(p) || '').toLowerCase();
-  const hit = list.find(x => x.nickname.toLowerCase() === name);
+  const hit = list.find(x => String(x?.nickname || '').toLowerCase() === name);
   if (hit) return hit.uuid;
   return list[(p === 'p1' ? 0 : 1) ^ (state.autoSwap ? 1 : 0)]?.uuid;
 }
 function itemsFor(p){
-  if (isAuto('items')) { const u = uuidFor(p); return fixItems(u && live.inv?.[u]); }
+  if (isAuto('items')) { const lv = activeLiveView().lv; const u = uuidFor(p); return fixItems(u && lv.inv?.[u]); }
   return fixItems(state.items?.[p]);
 }
 const msToSplit = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s/60)%60;
@@ -744,29 +862,38 @@ const msToSplit = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600),
 function splitTypeOf(name){ return SPLIT_TYPES[String(name || '').trim().toLowerCase()]; }
 // baris split final: otomatis untuk split yang dikenal, manual untuk sisanya
 function splitRows(){
+  const view = activeLiveView();
+  const lv = view.lv;
+  const elapsedMax = view.delay > 0 ? Math.max(0, view.virtualNow - (+lv.startTime || 0)) : Infinity;
   return (state.splits || []).map(r => {
     const type = splitTypeOf(r.name);
     if (!isAuto('splits') || !type) return { ...r, auto: false };
-    const t = u => { const v = u && live.adv?.[u]?.[type]; return v != null ? msToSplit(v) : ''; };
+    const t = u => { const v = u && lv.adv?.[u]?.[type]; return (v != null && (+v) <= elapsedMax) ? msToSplit(v) : ''; };
     return { name: r.name, a: t(uuidFor('p1')), b: t(uuidFor('p2')), auto: true };
   });
 }
 // timer otomatis: berjalan sejak startTime, berhenti di waktu finish pertama
 function timerInfo(){
   if (isAuto('timer')) {
-    if (live.completes?.length) return { ms: Math.min(...live.completes.map(c => c.time)), running: false };
-    if (live.startTime > 0) return { ms: Date.now() - live.startTime, running: true };
+    const view = activeLiveView();
+    const lv = view.lv;
+    const elapsedMax = view.delay > 0 ? Math.max(0, view.virtualNow - (+lv.startTime || 0)) : Infinity;
+    const completes = (lv.completes || []).filter(c => (+c.time || 0) <= elapsedMax);
+    if (completes.length) return { ms: Math.min(...completes.map(c => c.time)), running: false };
+    if (lv.startTime > 0) return { ms: Math.max(0, view.virtualNow - lv.startTime), running: true };
     return { ms: 0, running: false };
   }
   return { ms: currentMs(), running: !!state.timer?.running };
 }
 function setLive(l){
   if (!l || typeof l !== 'object' || l.at === live.at) return;
+  pushLiveSnap(l);
   live = l;
   window.renderOverlay?.(); renderPanelLive();
 }
 function publishLive(l){
   live = l;
+  pushLiveSnap(l);
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(l)); } catch {}
   if (bc) bc.postMessage({ live: l });
   window.renderOverlay?.(); renderPanelLive();
@@ -874,7 +1001,15 @@ addEventListener('resize', fitMode);
     loadHeads();
   }
   window.renderOverlay = render;
-  function apply(s){ if (s && typeof s === 'object' && (s.rev ?? 0) !== state.rev) { state = Object.assign(clone(DEFAULT), s); render(); renderPanel(); } }
+  function apply(s){
+    if (s && typeof s === 'object' && (s.rev ?? 0) !== state.rev) {
+      const next = Object.assign(clone(DEFAULT), s);
+      const d = Number(next.streamDelayMs);
+      next.streamDelayMs = Number.isFinite(d) ? Math.max(0, Math.min(STREAM_DELAY_MAX, d)) : 0;
+      state = next;
+      render(); renderPanel();
+    }
+  }
 
   // tiga jalur sinkron: BroadcastChannel, event storage, dan polling localStorage
   if (bc) bc.onmessage = e => e.data?.live ? setLive(e.data.live) : apply(e.data);
@@ -888,10 +1023,14 @@ addEventListener('resize', fitMode);
   });
 
   render();
+  let lastViewKey = null;
   (function tick(){
     const t = timerInfo();
     timerEl.textContent = fmt(t.ms);
     timerEl.classList.toggle('running', t.running);
+    const vk = delayedViewKey();
+    if (lastViewKey !== null && vk !== lastViewKey) { window.renderOverlay?.(); renderPanelLive?.(); }
+    lastViewKey = vk;
     requestAnimationFrame(tick);
   })();
 }
@@ -952,6 +1091,7 @@ addEventListener('resize', fitMode);
     st.innerHTML = jsonErr ? `<span style="color:#ff7070">Gagal baca: ${esc(jsonErr)}</span> — memakai data terakhir.`
       : live.at ? `Data terakhir: <b>${new Date(live.at).toLocaleTimeString()}</b> · pemain: ${esc((live.all || []).join(', ') || '-')} · ${esc(live.seed || '')}`
       : 'Belum ada data.';
+    renderDelayUI();
   }
   setInterval(renderAuto, 1000);
 
@@ -1001,6 +1141,49 @@ addEventListener('resize', fitMode);
   $$('#boSeg button').forEach(b => b.addEventListener('click', () => {
     state.bestOf = +b.dataset.bo; save(); renderScore();
   }));
+
+  // ---- stream delay ----
+  function renderDelayUI(){
+    const dms = getDelayMs();
+    const inp = $('#delayInput');
+    if (inp && document.activeElement !== inp) inp.value = (dms / 1000).toFixed(dms % 1000 ? 1 : 0);
+    const st = $('#delayStatus');
+    if (!st) return;
+    if (!dms) { st.textContent = 'Delay 0 dtk — overlay realtime.'; return; }
+    const sec = dms / 1000;
+    if (!live.at) { st.textContent = 'Delay ' + sec.toFixed(1) + ' dtk — menunggu data live spectate_match.json.'; return; }
+    const target = Date.now() - dms;
+    const ready = !!snapAtOrBefore(target) || (liveBuf.length > 0 && liveBuf[0].at <= target + 800);
+    if (ready) {
+      st.textContent = 'Delay aktif: ' + sec.toFixed(1) + ' dtk · buffer siap (tampilan stream ' + new Date(target).toLocaleTimeString() + ').';
+    } else {
+      const oldest = liveBuf[0]?.at || Date.now();
+      const have = Math.min(sec, Math.max(0, (Date.now() - oldest) / 1000));
+      st.textContent = 'Delay aktif: ' + sec.toFixed(1) + ' dtk · mengisi buffer… ' + have.toFixed(1) + '/' + sec.toFixed(1) + ' dtk';
+    }
+  }
+  function setStreamDelay(ms){
+    const clean = Math.max(0, Math.min(STREAM_DELAY_MAX, Math.round(+ms || 0)));
+    if (state.streamDelayMs === clean) { renderDelayUI(); return; }
+    state.streamDelayMs = clean;
+    save();
+    renderDelayUI();
+  }
+  $('#delayInput').addEventListener('input', () => {
+    if ($('#delayInput').value === '') return;
+    const v = parseFloat($('#delayInput').value);
+    if (Number.isFinite(v)) setStreamDelay(v * 1000);
+  });
+  $('#delayInput').addEventListener('change', () => {
+    const v = parseFloat($('#delayInput').value);
+    setStreamDelay(Number.isFinite(v) ? v * 1000 : getDelayMs());
+    renderDelayUI();
+  });
+  $$('[data-delay-preset]').forEach(b => b.addEventListener('click', () => { setStreamDelay(+b.dataset.delayPreset * 1000); renderDelayUI(); }));
+  $('#delayMinus').addEventListener('click', () => setStreamDelay(getDelayMs() - 1000));
+  $('#delayMinusHalf').addEventListener('click', () => setStreamDelay(getDelayMs() - 500));
+  $('#delayPlusHalf').addEventListener('click', () => setStreamDelay(getDelayMs() + 500));
+  $('#delayPlus').addEventListener('click', () => setStreamDelay(getDelayMs() + 1000));
 
   // ---- items ----
   function renderItems(){
@@ -1131,7 +1314,7 @@ addEventListener('resize', fitMode);
   });
   $('#wsPort').value = localStorage.getItem(KEY + ':wsPort') || '4455';
 
-  function renderAll(){ renderFields(); renderImageInput('logoImg','logoImagePreview'); renderImageInput('sponsorImg','sponsorImagePreview'); renderLabels(); renderScore(); renderLayout(); renderSplits(); renderTimerBtn(); renderAuto(); }
+  function renderAll(){ renderFields(); renderImageInput('logoImg','logoImagePreview'); renderImageInput('sponsorImg','sponsorImagePreview'); renderLabels(); renderScore(); renderLayout(); renderSplits(); renderTimerBtn(); renderAuto(); renderDelayUI(); }
   renderPanel = renderAll;
   renderPanelLive = () => { renderLabels(); renderAuto(); if (isAuto('splits') && !$('#splitsBody').contains(document.activeElement)) renderSplits(); };
   renderAll();

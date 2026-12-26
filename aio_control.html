@@ -225,6 +225,16 @@
         <p class="note" id="m2BracketNote" style="margin-top:8px;color:#b79c99">Bracket: —</p>
         <p class="note">Nama terkunci dari Tab Jadwal · skor sinkron dua arah.</p>
       </div>
+      <div class="card wide">
+        <h2>Stream Delay · Auto Sync</h2>
+        <p class="note" id="startSyncNote">Menunggu data live spectate_match.json…</p>
+        <p class="note" id="delayReadout">Delay overlay: 0 dtk (realtime)</p>
+        <div class="actions" style="margin-top:8px">
+          <button type="button" class="primary" id="btnStartSync" disabled>Start Match · Auto Sync Delay</button>
+          <button type="button" id="btnDelayReset">Reset Delay (0)</button>
+        </div>
+        <p class="note">Klik <b>Start Match</b> tepat saat stream menampilkan timer match baru di <b>00:00.0</b>. Delay overlay <code>tournament.html</code> disetel otomatis dari selisih timer JSON dan klik.</p>
+      </div>
     </div>
   </section>
 
@@ -292,6 +302,7 @@
         <li><b>Tab Jadwal:</b> pilih Match 1–4 di grid 2×2 untuk membuka editornya (round, waktu, P1, P2, BO3/BO5, skor). Timer countdown ada di bawah jadwal (Start/Pause/Set, preset 5/10/15m, toggle tampil).</li>
         <li><b>Tab Match:</b> klik Match 1–4 untuk memilih match aktif dan langsung menerapkannya ke <code>tournament.html</code> (nama, BO, Match Info, skor, highlight pindah). Nama terkunci dari Tab Jadwal; skor di Tab Jadwal &amp; Tab Match satu sumber. Edit skor di <code>starting_brb.html</code> juga terbaca balik ke AIO &amp; tournament.</li>
         <li><b>Playoff Bracket (Diamond):</b> begitu skor di Tab Jadwal / Tab Match mencapai batas kemenangan BO (mis. 3 untuk BO5), pemenang otomatis dipilih di <code>playoff_bracket.html</code> dan lanjut ke babak berikutnya. Stage di AIO harus cocok: Quarterfinal 1–4, Semifinal 1–2, 3rd Place Match, atau Grand Final; nama pemain di bracket harus sama dengan AIO. Kalau skor diturunkan sebelum selesai, hasil auto di bracket ikut dibatalkan.</li>
+        <li><b>Stream Delay (tournament.html):</b> atur delay overlay di kartu Stream Delay pada panel <code>tournament.html</code>, atau di AIO Tab Match klik <b>Start Match · Auto Sync Delay</b> tepat saat stream menampilkan timer match baru di <b>00:00.0</b>. AIO menghitung selisih timer JSON vs klik lalu menyetel delay otomatis. Delay hanya memengaruhi data otomatis <code>spectate_match.json</code> (timer, item, split, finish, pemain, seed); mode manual tidak berubah.</li>
         <li><b>Tab Pick/Ban:</b> pilih A = P1/P2 (tidak mengubah urutan nama di tournament). Urutan Diamond BO3: A PICK (Game 1) → B PICK (Game 2) → A BAN → B BAN → sisa seed otomatis Decider. Klik seed sesuai langkah; Undo/Reset tersedia. Seed type tournament otomatis mengikuti seed game aktif berdasarkan total skor di Tab Match. Pool 5 seed (tanpa Jungle Temple).</li>
         <li><b>Tab Pick/Ban · BO5:</b> otomatis memakai sistem Diamond BO5: A BAN → B BAN → A PICK (Game 1) → Loser Pick (Game 2) → Loser Pick (Game 3) → <b>bans unlock</b> → Loser Pick (Game 4) → Loser Pick (Game 5). Pemenang tiap game otomatis tercatat saat skor di Tab Match diisi; loser pick mengikuti pemenang game sebelumnya. Seed yang sudah dimainkan boleh dipilih ulang, dengan aturan: picker tidak boleh memilih seed type yang sudah pernah ia menangkan, dan satu seed type tidak boleh dipilih 3 kali berturut-turut. 2 seed yang di-ban terkunci sampai bans unlock setelah Game 3.</li>
         <li><b>Tab Stats:</b> nama otomatis dari match aktif. <b>Ambil / Refresh P1 &amp; P2</b> mengambil data MCSR Ranked (Season/All-time) untuk <code>playoff-stats.html</code>; <b>Ambil Last Match</b> mengambil match terakhir P1 vs P2 untuk <code>last-seed.html</code>.</li>
@@ -358,6 +369,7 @@
     caster: 'idoffsCasterPanel',
     interview: 'idoffsPostMatchInterview',
     bracket: 'idoffsPlayoffBracket',
+    live: 'mcTourneyState:live',
     aio: 'idoffsAioPanel'
   };
   const CHANNEL_NAMES = {
@@ -437,7 +449,7 @@
     splits: SPLIT_NAMES.map(name => ({ name, a: '', b: '' })),
     timer: { running: false, start: 0, elapsed: 0 },
     auto: { players: false, seed: false, items: false, splits: false, timer: false },
-    autoSwap: false, jsonPath: '', rev: 0
+    autoSwap: false, jsonPath: '', streamDelayMs: 0, rev: 0
   };
 
   const DIAMOND_SEQ = 'A-PICK B-PICK A-BAN B-BAN DECIDER';
@@ -526,7 +538,7 @@
     smallSponsorName: '', smallSponsorLogo: 'Logo/Hotsauce.png',
     accent: '#d92027', logo: ''
   };
-  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {}, bracketAuto: {} };
+  const AIO_DEFAULT = { activeTab: 'schedule', activeMatch: 0, editMatch: 0, drafts: {}, seedBackup: {}, bracketAuto: {}, lastLiveStartTime: 0, startSync: null };
 
   /* =================== READERS =================== */
   function readBrb() {
@@ -590,6 +602,8 @@
     if (base.c2 === 'Commentator 2') base.c2 = 'Caster 2';
     if (base.matchInfo === 'GRAND FINALS · BO3') base.matchInfo = 'QUARTERFINAL · BO3';
     if (base.sponsor === 'Sponsor') base.sponsor = 'Infinitas.id';
+    const sd = Number(base.streamDelayMs);
+    base.streamDelayMs = Number.isFinite(sd) ? Math.max(0, Math.min(600000, sd)) : 0;
     return base;
   }
   function readPickBan() {
@@ -711,6 +725,8 @@
     if (!s.drafts || typeof s.drafts !== 'object') s.drafts = {};
     if (!s.seedBackup || typeof s.seedBackup !== 'object') s.seedBackup = {};
     if (!s.bracketAuto || typeof s.bracketAuto !== 'object' || Array.isArray(s.bracketAuto)) s.bracketAuto = {};
+    s.lastLiveStartTime = +s.lastLiveStartTime || 0;
+    if (!s.startSync || typeof s.startSync !== 'object') s.startSync = null;
     return s;
   }
 
@@ -718,9 +734,10 @@
   let aio = readAio();
   const S = {
     brb: readBrb(), tourney: readTourney(), pb: readPickBan(), stats: readStats(), last: readLast(),
-    caster: readCaster(), interview: readInterview()
+    caster: readCaster(), interview: readInterview(), live: parseJSON(readRaw(KEYS.live)) || {}
   };
   ['brb', 'tourney', 'pickban', 'stats', 'last', 'caster', 'interview'].forEach(kind => { RAW[KEYS[kind]] = readRaw(KEYS[kind]); });
+  RAW[KEYS.live] = readRaw(KEYS.live);
 
   function saveAio() { try { localStorage.setItem(KEYS.aio, JSON.stringify(aio)); } catch {} }
 
@@ -1201,6 +1218,71 @@
   });
   setInterval(() => { renderTimerPanel(); }, 250);
 
+  /* =================== STREAM DELAY · START MATCH AUTO SYNC =================== */
+  function tourneyDelayMs(t) {
+    const n = Number(t?.streamDelayMs);
+    return Number.isFinite(n) && n > 0 ? Math.max(0, Math.min(600000, n)) : 0;
+  }
+  function setOverlayDelayMs(ms) {
+    const t = readTourney();
+    t.streamDelayMs = Math.max(0, Math.min(600000, Math.round(+ms || 0)));
+    writeTourney(t);
+  }
+  function noteLiveStart() {
+    const st = +S.live?.startTime || 0;
+    if (st !== (+aio.lastLiveStartTime || 0)) {
+      aio.lastLiveStartTime = st;
+      saveAio();
+    }
+  }
+  function renderStartSync() {
+    const btn = $('#btnStartSync'), note = $('#startSyncNote'), readout = $('#delayReadout');
+    if (!btn) return;
+    const lv = S.live || {};
+    const delayMs = tourneyDelayMs(S.tourney);
+    if (readout) readout.textContent = 'Delay overlay: ' + (delayMs / 1000).toFixed(delayMs % 1000 ? 1 : 0) + ' dtk' + (delayMs > 0 ? ' (aktif)' : ' (realtime)');
+    const st = +lv.startTime || 0;
+    const finished = Array.isArray(lv.completes) && lv.completes.length > 0;
+    const synced = !!(aio.startSync && +aio.startSync.startTime === st && st > 0);
+    btn.disabled = !(lv.at && st > 0 && !finished && !synced);
+    if (!note) return;
+    if (!lv.at) { note.textContent = 'Menunggu data live spectate_match.json (pastikan tournament.html terbuka / path JSON terisi)…'; return; }
+    if (finished) { note.textContent = 'Match di data live sudah selesai — kalibrasi hanya bisa saat timer match baru mulai.'; return; }
+    if (!st) { note.textContent = 'Data live ada, menunggu timer match mulai (startTime)…'; return; }
+    if (synced) {
+      note.innerHTML = 'Match ini sudah tersinkron: delay <b>' + ((+aio.startSync.delayMs || 0) / 1000).toFixed(1) + ' dtk</b>. Kalibrasi berikutnya otomatis aktif di timer match baru.';
+      return;
+    }
+    const elapsed = Math.max(0, (Date.now() - st) / 1000);
+    note.innerHTML = 'Klik <b>Start Match</b> saat stream menampilkan <b>00:00.0</b>. Timer JSON sekarang: <b>' + elapsed.toFixed(1) + ' dtk</b>.' + (elapsed <= 5 ? ' <b>Timer baru terdeteksi!</b>' : '');
+  }
+  $('#btnStartSync').addEventListener('click', () => {
+    const fresh = parseJSON(readRaw(KEYS.live)) || {};
+    S.live = fresh;
+    noteLiveStart();
+    const st = +fresh.startTime || 0;
+    if (!fresh.at || !st) { setGlobal('Data live belum siap — belum ada timer match', true); renderStartSync(); return; }
+    if (Array.isArray(fresh.completes) && fresh.completes.length) { setGlobal('Match sudah selesai — kalibrasi hanya saat timer match baru', true); renderStartSync(); return; }
+    if (aio.startSync && +aio.startSync.startTime === st) { setGlobal('Delay match ini sudah tersinkron — Reset Delay dulu untuk kalibrasi ulang', true); renderStartSync(); return; }
+    const gapMs = Math.round(Date.now() - st);
+    if (!Number.isFinite(gapMs) || gapMs < 0 || gapMs > 600000) {
+      setGlobal('Gap ' + (gapMs / 1000).toFixed(1) + ' dtk tidak masuk akal — klik tepat saat stream menampilkan 00:00.0', true);
+      renderStartSync(); return;
+    }
+    setOverlayDelayMs(gapMs);
+    aio.startSync = { startTime: st, delayMs: gapMs, clickedAt: Date.now() };
+    saveAio();
+    renderStartSync();
+    setGlobal('Start Match: delay overlay ' + (gapMs / 1000).toFixed(1) + ' dtk tersinkron');
+  });
+  $('#btnDelayReset').addEventListener('click', () => {
+    setOverlayDelayMs(0);
+    aio.startSync = null;
+    saveAio();
+    renderStartSync();
+    setGlobal('Delay overlay direset ke 0 dtk');
+  });
+
   /* =================== TAB 2: MATCH SETTING =================== */
   function renderTab2() {
     if (!S.tourney) return;
@@ -1228,6 +1310,7 @@
     s2.max = activeSnap.score.p1 >= maxWins ? activeSnap.score.p2 : maxWins;
     const bnote = $('#m2BracketNote');
     if (bnote) bnote.textContent = bracketHintForMatch(getActiveMatch());
+    renderStartSync();
     // tab1 active card badge & seed? renderSchedule handles active
   }
 
@@ -1932,8 +2015,16 @@
       t.matchInfo !== `${snap.stage.toUpperCase()} · BO${snap.bo}`;
   }
   function pollExternal() {
+    // live spectate_match.json (untuk Auto Sync Delay)
+    let raw = readRaw(KEYS.live);
+    if (raw !== RAW[KEYS.live]) {
+      RAW[KEYS.live] = raw;
+      S.live = parseJSON(raw) || {};
+      noteLiveStart();
+      renderStartSync();
+    }
     // BRB / schedule
-    let raw = readRaw(KEYS.brb);
+    raw = readRaw(KEYS.brb);
     if (raw !== RAW[KEYS.brb]) {
       RAW[KEYS.brb] = raw;
       S.brb = readBrb();
@@ -1951,6 +2042,7 @@
       S.tourney = readTourney();
       renderTab2();
       renderTab3();
+      renderStartSync();
     }
     // pickban
     raw = readRaw(KEYS.pickban);
@@ -1986,6 +2078,7 @@
       S.interview = readInterview();
       renderDesk();
     }
+    renderStartSync();
   }
   setInterval(pollExternal, 450);
   ['brb', 'tourney', 'pickban', 'stats', 'last', 'caster', 'interview'].forEach(kind => {
@@ -2029,6 +2122,7 @@
     setTimerInputs(Math.floor(dur / 60), dur % 60);
   }
   renderAll();
+  try { noteLiveStart(); renderStartSync(); } catch {}
   // Samakan Round/Stage & BO di playoff-stats dan last-seed dengan match aktif saat AIO dibuka
   try { syncStageToStatsAndLast(); } catch {}
   try {
