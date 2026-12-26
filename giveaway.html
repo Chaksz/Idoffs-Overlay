@@ -8,11 +8,11 @@
   const giveawayQuery=new URLSearchParams(location.search);
   function resolveGiveawayMode(){
     if(giveawayQuery.has('control'))return 'control';
+    /* OBS Browser Source 1920x1500 (Interact): overlay 1920x1080 di atas + panel kontrol di y=1080..1500.
+       Sengaja dicek dari ukuran viewport juga supaya tetap aktif walau window.obsstudio tidak terdeteksi. */
+    if(innerWidth>=1900&&innerHeight>1080&&innerHeight<=2000)return 'obspanel';
+    if(window.obsstudio)return innerHeight>1080?'obspanel':'overlay';
     if(giveawayQuery.has('overlay'))return 'overlay';
-    if(window.obsstudio){
-      /* OBS Browser Source 1920x1500 -> overlay 1920x1080 di atas, panel kontrol di bawahnya (hanya terlihat lewat Interact) */
-      return innerHeight>1080?'obspanel':'overlay';
-    }
     if(innerWidth===1920&&innerHeight===1080)return 'overlay';
     return 'control';
   }
